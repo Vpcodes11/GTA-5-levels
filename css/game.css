@@ -85,3 +85,7 @@ kbd{font:600 13px Archivo,sans-serif;background:rgba(255,244,230,.16);border:1px
 /* death: colour drains while the body falls */
 canvas { transition: filter .6s; }
 body.dying canvas { filter: grayscale(.9) contrast(1.08) brightness(.85); }
+
+/* graphics quality menu on the start screen */
+.gfx { display: flex; align-items: center; justify-content: center; gap: .6em; margin: .4em 0 .8em; font-size: .9rem; opacity: .9; }
+.gfx select { font: inherit; padding: .3em .6em; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: inherit; }

@@ -1,5 +1,5 @@
 // Story missions, the gun shop, the respray garage, the safehouse and hidden cash.
-import { T, $, mc_, std, pick } from './util.js';
+import { T, $, mc_, std, pick, paint } from './util.js';
 import { S } from './state.js';
 import { scene, nodeX, nodeZ, LO } from './world.js';
 import { cars, makeCar, enterCar, exitCar, removeCar, resetAI, CARC } from './cars.js';
@@ -181,7 +181,7 @@ export function missionTick(dt, t) {
       latch.spray = true; const c = S.myCar;
       if (S.wanted === 0 && c.hp >= 100) toast('Fresh Coat: nothing to fix.');
       else if (S.money < 100) toast('Fresh Coat: you need $100.');
-      else { S.money -= 100; money$(); clearWanted(); c.hp = 100; c.body.material = mc_(pick(CARC)); fade(); sfx('cash'); toast('Fresh Coat: new paint, no questions asked. −$100'); }
+      else { S.money -= 100; money$(); clearWanted(); c.hp = 100; c.body.material = paint(pick(CARC)); fade(); sfx('cash'); toast('Fresh Coat: new paint, no questions asked. −$100'); }
     }
   } else if (!(S.myCar && near(S.myCar, PLACES.spray, 7))) latch.spray = false;
   if (foot && near(S.pos, PLACES.safe, 1.6)) { if (!latch.safe) { latch.safe = true; S.health = 100; toast(save() ? 'Game saved' : 'Could not save in this browser'); sfx('cash'); } } else if (!near(P0, PLACES.safe, 3)) latch.safe = false;

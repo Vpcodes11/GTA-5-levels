@@ -1,11 +1,14 @@
 // The city: renderer, sky, light, time of day, buildings, props, collision grid and road grid.
-import { T, R, pick, clamp, std, $, rnd } from './util.js';
+import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
+import { QS, onQuality } from './quality.js';
 
-export const renderer = new T.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+// film-style tone curve: bright skies and lights roll off softly instead of clipping
+renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 export const scene = new T.Scene();
 scene.fog = new T.Fog(0xf7c28c, 140, 560);
 export const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
@@ -68,15 +71,52 @@ const skyU = { sd: { value: sunDir }, md: { value: moonDir }, top: { value: new 
 export const sky = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({
   side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'varying vec3 v;uniform vec3 sd,md,top,hor;uniform float glow,night;float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}void main(){float h=v.y;vec3 c=h>0.?mix(hor,top,pow(h,.5)):hor*.92;float s=max(dot(v,sd),0.);c+=glow*(vec3(1.,.85,.6)*pow(s,300.)*1.5+vec3(1.,.7,.4)*pow(s,8.)*.3);if(h>0.)c+=step(.9975,hs(floor(v*260.)))*night*smoothstep(0.,.25,h)*.9;c+=night*vec3(.92,.94,1.)*smoothstep(.9993,.9996,dot(v,md));gl_FragColor=vec4(c,1.);}'
+  fragmentShader: 'varying vec3 v;uniform vec3 sd,md,top,hor;uniform float glow,night;float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}void main(){float h=v.y;vec3 c=h>0.?mix(hor,top,pow(h,.5)):hor*.92;float s=max(dot(v,sd),0.);c+=glow*(vec3(1.,.85,.6)*pow(s,300.)*1.5+vec3(1.,.7,.4)*pow(s,8.)*.3);if(h>0.)c+=step(.9975,hs(floor(v*260.)))*night*smoothstep(0.,.25,h)*.9;c+=night*vec3(.92,.94,1.)*smoothstep(.9993,.9996,dot(v,md));gl_FragColor=vec4(c*1.25,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
 }));
 scene.add(sky);
 const hemi = new T.HemisphereLight(0xc9dcff, 0x9a7350, 0.62); scene.add(hemi);
 export const sun = new T.DirectionalLight(0xffdcb0, 1.05);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 400 });
-sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+sun.castShadow = true; sun.shadow.mapSize.setScalar(QS().shadow);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = .04; scene.add(sun, sun.target);
 export const headlight = new T.SpotLight(0xfff0d0, 0, 55, 0.55, 0.5, 1); scene.add(headlight, headlight.target);
+// light from the sky: our own sky shader rendered into an environment map, so reflections and ambient light
+// match the time of day. Redrawn every quarter of a game hour.
+const pmrem = new T.PMREMGenerator(renderer), envScene = new T.Scene();
+envScene.add(new T.Mesh(sky.geometry, sky.material));
+const envGround = new T.Mesh(new T.CircleGeometry(880, 24), new T.MeshBasicMaterial({ color: 0x555048 }));
+envGround.rotation.x = -Math.PI / 2; envGround.position.y = -40; envScene.add(envGround);
+// a ring of skyline silhouettes that only reflections see: gives car paint and glass something to mirror
+const envCity = new T.MeshBasicMaterial({ color: 0x333333 });
+{ const rr = rnd; for (let i = 0; i < 46; i++) {
+  const a = i / 46 * Math.PI * 2 + rr() * .1, d = 300 + rr() * 200, h = 30 + rr() * rr() * 260, w = 30 + rr() * 50;
+  const b = new T.Mesh(new T.BoxGeometry(w, h, w), envCity); b.position.set(Math.cos(a) * d, h / 2 - 40, Math.sin(a) * d); b.lookAt(0, h / 2 - 40, 0); envScene.add(b);
+} }
+let envRT = null, envHour = -99;
+function updateEnv() {
+  const d = Math.abs(S.hour - envHour), dh = Math.min(d, 24 - d); if (dh < .25 && envRT) return;
+  envHour = S.hour; envGround.material.color.copy(hemi.groundColor).multiplyScalar(.5); envCity.color.copy(skyU.hor.value).multiplyScalar(.28 + .1 * (1 - nf));
+  const rt = pmrem.fromScene(envScene, 0, 1, 1000); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture;
+}
+// street lamps near the player cast real light at night (how many depends on the quality setting)
+export const lampHeads = [];
+const lampLights = [];
+for (let i = 0; i < 8; i++) { const l = new T.PointLight(0xffc98a, 0, 17, 2); l.visible = false; scene.add(l); lampLights.push(l); }
+let lampT = 0;
+export function lampsTick(dt, x, z) {
+  const n = nf > .05 ? QS().lamps : 0;
+  if ((lampT -= dt) < 0) {
+    lampT = .4;
+    const near8 = n ? lampHeads.map(h => [h, (h.x - x) ** 2 + (h.z - z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n) : [];
+    lampLights.forEach((l, i) => { const h = near8[i]; l.visible = !!h; if (h) l.position.set(h[0].x, 6.05, h[0].z); });
+  }
+  for (const l of lampLights) l.intensity = nf * 75;
+}
+onQuality(q => {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr));
+  if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.setScalar(q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  lampT = 0;
+});
 export const lampMat = std(0xfff2c8, { emissive: 0xffd890, emissiveIntensity: .1 });
 export const headMat = std(0xfff6dc, { emissive: 0xfff0c0, emissiveIntensity: .12 });
 
@@ -91,14 +131,16 @@ export function applyTime() {
   const hour = S.hour; let i = 0; while (KF[i + 1][0] <= hour) i++;
   const a = KF[i], b = KF[i + 1], f = (hour - a[0]) / (b[0] - a[0]), L = (k, dst) => dst.copy(a[k]).lerp(b[k], f);
   L(1, skyU.top.value); L(2, skyU.hor.value); L(2, scene.fog.color); L(3, hemi.color); L(4, hemi.groundColor);
-  hemi.intensity = a[5] + (b[5] - a[5]) * f; L(6, sun.color); sun.intensity = a[7] + (b[7] - a[7]) * f;
+  hemi.intensity = (a[5] + (b[5] - a[5]) * f) * 1.1; L(6, sun.color); sun.intensity = (a[7] + (b[7] - a[7]) * f) * Math.PI;
   const an = (hour - 5.5) / 13.5 * Math.PI; sunDir.set(Math.cos(an), Math.sin(an) * .85, .55).normalize();
   lightDir.copy(sunDir.y > .04 ? sunDir : moonDir);
   skyU.glow.value = clamp(sunDir.y * 6 + .3, 0, 1);
   nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
   skyU.night.value = nf;
-  for (const m of facadeMats) m.emissiveIntensity = nf * .95;
-  lampMat.emissiveIntensity = .1 + nf * 1.4; for (const m of mats.ads) m.emissiveIntensity = .05 + nf * .7; headMat.emissiveIntensity = .12 + nf * 1.3;
+  for (const m of facadeMats) m.emissiveIntensity = nf * .5;
+  updateEnv(); scene.environmentIntensity = .75 - nf * .3;
+  renderer.toneMappingExposure = .9 + nf * .2;
+  lampMat.emissiveIntensity = .1 + nf * 3; for (const m of mats.ads) m.emissiveIntensity = .05 + nf * .7; headMat.emissiveIntensity = .12 + nf * 1.3;
 }
 
 // ---------- sea ----------
@@ -119,14 +161,17 @@ function plane(w, d, mat, x, y, z) { const m = new T.Mesh(new T.PlaneGeometry(w,
 
 function facade(glass) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 256; return c; };
-  const c = mk(), e = mk(), g = c.getContext('2d'), q = e.getContext('2d');
+  // c: colour, e: night window glow, r: surface finish (green = roughness, blue = metalness; glass is smooth and mirror-like)
+  const c = mk(), e = mk(), r = mk(), g = c.getContext('2d'), q = e.getContext('2d'), h = r.getContext('2d');
   q.fillStyle = '#000'; q.fillRect(0, 0, 256, 256);
+  h.fillStyle = glass ? 'rgb(0,30,190)' : 'rgb(0,235,0)'; h.fillRect(0, 0, 256, 256);
   for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
     const X = cx * 64, Y = cy * 64;
     if (glass) {
       g.fillStyle = '#a9c3d6'; g.fillRect(X, Y, 64, 64);
       const gr = g.createLinearGradient(X, Y, X + 64, Y + 64); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(40,60,90,.35)');
       g.fillStyle = gr; g.fillRect(X, Y, 64, 64); g.fillStyle = '#e9eef2'; g.fillRect(X, Y, 64, 4); g.fillRect(X, Y, 2, 64); g.fillRect(X + 32, Y, 2, 64);
+      h.fillStyle = 'rgb(0,150,40)'; h.fillRect(X, Y, 64, 4); h.fillRect(X, Y, 2, 64); h.fillRect(X + 32, Y, 2, 64);
       for (const wx of [2, 34]) if (rnd() < .45) { q.fillStyle = pick(['#ffd88a', '#ffe9b8', '#cfe6ff']); q.fillRect(X + wx, Y + 4, 30, 60); }
     } else {
       g.fillStyle = '#fff'; g.fillRect(X, Y, 64, 64);
@@ -134,22 +179,23 @@ function facade(glass) {
         g.fillStyle = '#d8d2c8'; g.fillRect(X + wx - 2, Y + 12, 24, 40);
         const gr = g.createLinearGradient(0, Y + 14, 0, Y + 50); gr.addColorStop(0, '#88a7bf'); gr.addColorStop(1, '#3d5468');
         g.fillStyle = gr; g.fillRect(X + wx, Y + 14, 20, 36); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X + wx, Y + 14, 20, 3);
+        h.fillStyle = 'rgb(0,35,150)'; h.fillRect(X + wx, Y + 14, 20, 36);
         if (rnd() < .4) { q.fillStyle = pick(['#ffc870', '#ffdca0', '#ffe9c8']); q.fillRect(X + wx, Y + 14, 20, 36); }
       }
     }
   }
-  const Tx = cv => { const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
-  return [Tx(c), Tx(e)];
+  const Tx = (cv, col = true) => { const t = new T.CanvasTexture(cv); if (col) srgb(t); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+  return [Tx(c), Tx(e), Tx(r, false)];
 }
 
 export let mapBase;
 export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
-  plane(2400, 64, mats.sand = std(0xf0d9a6), 0, -0.02, 148);
-  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42), 0, 0, (CITY.z0 + CITY.z1) / 2);
+  plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
+  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
   plane(320, 6, std(0xa47b52), 0, 0.02, 119);
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
-  const sea = new T.Mesh(seaGeo, new T.MeshPhongMaterial({ color: 0x2a86a8, specular: 0xffd6a8, shininess: 60, flatShading: true }));
+  const sea = new T.Mesh(seaGeo, new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
   seaBase = seaGeo.attributes.position.array.slice();
   foam = plane(2400, 3, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 }), 0, -0.01, SHORE);
@@ -159,9 +205,10 @@ export function buildWorld() {
   for (let k = 0; k < 7; k++) { const z = nodeZ(k); for (let x = CITY.x0 + 3; x < CITY.x1 - 3; x += 5) { if ([0, 1, 2, 3, 4, 5, 6, 7].some(i => Math.abs(x - nodeX(i)) < 7)) continue; dash.push([x, z, 1]); } }
   { const im = new T.InstancedMesh(new T.BoxGeometry(0.22, 0.02, 2.6), std(0xf2c230), dash.length), o = new T.Object3D(); dash.forEach(([x, z, r], i) => { o.position.set(x, 0.01, z); o.rotation.y = r ? Math.PI / 2 : 0; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.receiveShadow = true; scene.add(im); }
 
-  const [texW, emW] = facade(0), [texG, emG] = facade(1);
-  const wallMats = [0xf1e3c8, 0xe9b48f, 0xf2c6c2, 0xcfe3d4, 0xfaf6ee, 0xd9d4cc, 0xe8d08f].map(c => std(c, { map: texW, emissiveMap: emW, emissive: 0xffffff, emissiveIntensity: 0 }));
-  const glassMats = [0xbcd4ea, 0x9fd0cf, 0xe6d3a8, 0xb8bfd6].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0 }));
+  const [texW, emW, rmW] = facade(0), [texG, emG, rmG] = facade(1);
+  const fin = rm => ({ roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1 });
+  const wallMats = [0xf1e3c8, 0xe9b48f, 0xf2c6c2, 0xcfe3d4, 0xfaf6ee, 0xd9d4cc, 0xe8d08f].map(c => std(c, { map: texW, emissiveMap: emW, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmW) }));
+  const glassMats = [0xbcd4ea, 0x9fd0cf, 0xe6d3a8, 0xb8bfd6].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmG) }));
   facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
   const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
   function building(x, z, w, d, h, glass, base = 0.18) {
@@ -188,7 +235,7 @@ export function buildWorld() {
     stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 5 });
   }
   const poleGeo = new T.CylinderGeometry(0.07, 0.1, 6.5, 6), armGeo = new T.BoxGeometry(0.08, 0.08, 1.8), lampGeo = new T.BoxGeometry(0.3, 0.12, 0.6), poleMat = std(0x55585e);
-  function lamp(x, z, ry) { const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; g.add(M('pole', poleGeo, poleMat, 0, 3.25, 0), M('arm', armGeo, poleMat, 0, 6.4, 0.85), M('lampb', lampGeo, lampMat, 0, 6.32, 1.6)); stamp(g); addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 6.6 }); }
+  function lamp(x, z, ry) { lampHeads.push({ x: x + Math.sin(ry) * 1.6, z: z + Math.cos(ry) * 1.6 }); const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; g.add(M('pole', poleGeo, poleMat, 0, 3.25, 0), M('arm', armGeo, poleMat, 0, 6.4, 0.85), M('lampb', lampGeo, lampMat, 0, 6.32, 1.6)); stamp(g); addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 6.6 }); }
 
   for (const i of IS) for (const j of JS) {
     const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
@@ -220,7 +267,7 @@ export function buildWorld() {
     const c = document.createElement('canvas'); c.width = 768; c.height = 384; const g = c.getContext('2d');
     const gr = g.createLinearGradient(0, 0, 768, 384); gr.addColorStop(0, bg); gr.addColorStop(1, '#1c1222'); g.fillStyle = gr; g.fillRect(0, 0, 768, 384);
     g.fillStyle = fg; g.textAlign = 'center'; g.font = '900 120px Impact, Anton, sans-serif'; g.fillText(a, 384, 190); g.font = '700 44px Archivo, sans-serif'; g.fillText(b, 384, 270);
-    const t = new T.CanvasTexture(c); mats.ads.push(std(0xffffff, { map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0 }));
+    const t = srgb(new T.CanvasTexture(c)); mats.ads.push(std(0xffffff, { map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0 }));
   });
   const postMat = std(0x55585e), backMat = std(0x3a3c40), postGeo = new T.BoxGeometry(.3, 3, .3), panelGeo = new T.PlaneGeometry(12, 6), backGeo = new T.BoxGeometry(12.4, 6.4, .3);
   let n = 0;

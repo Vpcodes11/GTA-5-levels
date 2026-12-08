@@ -1,5 +1,5 @@
 // Cars: models, driving physics, damage and explosions, traffic, police and racing AI, entering and leaving.
-import { T, R, pick, clamp, wrap, mc_, std } from './util.js';
+import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
 import { scene, slabAt, CITY, SHORE, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid } from './world.js';
 import { S, plPos } from './state.js';
 import { peds, pl, knock } from './people.js';
@@ -11,17 +11,17 @@ import { toast, setHelp } from './hud.js';
 
 export const cars = [];
 const CG = { body: new T.BoxGeometry(1.9, .62, 4.3), cab: new T.BoxGeometry(1.72, .58, 2.2), wheel: new T.CylinderGeometry(.36, .36, .3, 10), lamp: new T.BoxGeometry(1.5, .14, .06), stripe: new T.BoxGeometry(1.94, .3, 1.9), bar: new T.BoxGeometry(.5, .14, .32), spoiler: new T.BoxGeometry(1.8, .08, .45) };
-const tailMat = std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .4 }), glassC = std(0x23303e), tyre = std(0x1b1c20), burnt = mc_(0x1c1a18);
+const tailMat = std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .4 }), glassC = std(0x0d1218, { roughness: .06, metalness: .35, envMapIntensity: 1.8 }), tyre = std(0x1b1c20, { roughness: .95 }), burnt = mc_(0x1c1a18);
 export const sirR = std(0x400000, { emissive: 0xff1010, emissiveIntensity: 0 }), sirB = std(0x000040, { emissive: 0x2060ff, emissiveIntensity: 0 });
 export const CARC = [0xc8312b, 0xf2f2ee, 0x1d1f24, 0x2f6db3, 0xe6b422, 0x7a8288, 0x2e7d5b, 0xd96a26, 0x7b2d8a, 0x9fd3e0];
 
 export function makeCar(x, z, h, kind, color, sport) {
   const g = new T.Group(), police = kind === 'police';
   const add = (geo, mat, px, py, pz, sh) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
-  const body = add(CG.body, mc_(police ? 0x15171c : color || pick(CARC)), 0, .62, 0, true);
+  const body = add(CG.body, paint(police ? 0x15171c : color || pick(CARC)), 0, .62, 0, true);
   const cab = add(CG.cab, glassC, 0, sport ? 1.12 : 1.22, -.2, true); if (sport) cab.scale.set(1, .7, .9);
   if (sport) add(CG.spoiler, mc_(0x111111), 0, 1.15, -1.95);
-  if (police) { add(CG.stripe, mc_(0xf4f4f0), 0, .66, .1); add(CG.bar, sirR, -.27, 1.58, -.2); add(CG.bar, sirB, .27, 1.58, -.2); }
+  if (police) { add(CG.stripe, paint(0xf4f4f0), 0, .66, .1); add(CG.bar, sirR, -.27, 1.58, -.2); add(CG.bar, sirB, .27, 1.58, -.2); }
   add(CG.lamp, headMat, 0, .66, 2.16); add(CG.lamp, tailMat, 0, .66, -2.16);
   const wheels = [];
   for (const sx of [-.92, .92]) for (const sz of [1.4, -1.35]) { const piv = new T.Group(); piv.position.set(sx, .36, sz); const w = new T.Mesh(CG.wheel, tyre); w.rotation.z = Math.PI / 2; piv.add(w); g.add(piv); wheels.push([piv, w, sz > 0]); }

@@ -1,13 +1,14 @@
 // Visual effects: smoke, fire, sparks, blood, bullet tracers, muzzle flashes and explosion light.
-import { T, R } from './util.js';
+import { T, R, srgb } from './util.js';
 import { scene } from './world.js';
 
 const parts = [];
 let tracers = [], flash, boom;
+const BOOM = 900; // explosion flash, in physical light units
 function dot(color) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c);
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return srgb(new T.CanvasTexture(c));
 }
 export function initFx() {
   const tex = dot();
@@ -35,7 +36,7 @@ export function sparks(x, y, z) { for (let i = 0; i < 4; i++) emit(x, y, z, 0xff
 export function explosion(x, y, z) {
   for (let i = 0; i < 26; i++) emit(x, y + 1, z, i % 3 ? 0xff7a20 : 0xffd060, R(1.5, 3), R(.5, 1.1), R(-7, 7), R(2, 9), R(-7, 7), 1.8);
   for (let i = 0; i < 14; i++) emit(x, y + 1.5, z, 0x222222, R(2, 3), R(2, 3.5), R(-2, 2), R(2, 5), R(-2, 2), 2.5);
-  boom.position.set(x, y + 3, z); boom.intensity = 6;
+  boom.position.set(x, y + 3, z); boom.intensity = BOOM;
 }
 export function tracer(ax, ay, az, bx, by, bz) {
   const t = tracers.find(t => t.life <= 0) || tracers[0];
@@ -52,5 +53,5 @@ export function fxTick(dt) {
   }
   for (const t of tracers) if (t.life > 0 && (t.life -= dt) <= 0) t.l.visible = false;
   if (flash.visible && (flash.life -= dt) <= 0) flash.visible = false;
-  if (boom.intensity > 0) boom.intensity = Math.max(0, boom.intensity - dt * 8);
+  if (boom.intensity > 0) boom.intensity = Math.max(0, boom.intensity - dt * BOOM * 1.33);
 }

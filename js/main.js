@@ -1,7 +1,7 @@
 // Entry point: input, the player on foot and at the wheel, the camera, and the frame loop.
 import { T, $, R, clamp, wrap } from './util.js';
 import { S, plPos } from './state.js';
-import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf } from './world.js';
+import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf, lampsTick } from './world.js';
 import { pl, peds, initPeds, pedTick, animate, knock, fallTick } from './people.js';
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
@@ -15,9 +15,14 @@ import { loadAssets } from './assets.js';
 import { loadCharacters, pedModels } from './characters.js';
 import { upgrade } from './people.js';
 import { pick } from './util.js';
+import { initPost, render } from './post.js';
+import { Q, setQuality, nextQuality } from './quality.js';
 
 $('app').appendChild(renderer.domElement);
-buildWorld(); initPeds(); initCars(); initFx(); initMissions(); initHUD();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initMissions(); initHUD();
+// graphics quality: the start screen menu, or G at any time
+const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
+const qName = { low: 'Low', medium: 'Medium', high: 'High' };
 $('load').remove();
 loadAssets().then(f => { window.__assets = f; });
 loadCharacters().then(f => {
@@ -29,6 +34,7 @@ loadCharacters().then(f => {
 // ---------- input ----------
 const K = S.keys; let trigger = false;
 addEventListener('keydown', e => {
+  if (e.code === 'KeyG' && !e.repeat && !S.shopOpen) { nextQuality(); gfx.value = Q.level; toast('Graphics: ' + qName[Q.level]); }
   K[e.code] = true;
   if (e.code === 'Space') { S.jumpQ = true; e.preventDefault(); }
   if (e.repeat || !S.playing) return;
@@ -129,7 +135,7 @@ function inCar(dt) {
 }
 
 // ---------- frame ----------
-const clock = new T.Clock(), tmp = new T.Vector3(), off = new T.Vector3(), camT = new T.Vector3().copy(S.pos);
+const timer = new T.Timer(), tmp = new T.Vector3(), off = new T.Vector3(), camT = new T.Vector3().copy(S.pos);
 let topT = 0;
 // ---------- death: the body falls in slow motion, the colour drains, then the hospital ----------
 function startDying() {
@@ -189,12 +195,12 @@ function step(dt) {
   const fov = aim ? 48 : 62 + (c ? Math.min(Math.abs(c.v), 36) * .35 : 0);
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   sky.position.copy(camera.position);
-  const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z);
-  if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 2.2; } else headlight.intensity = 0;
+  const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z); lampsTick(dt, F.x, F.z);
+  if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;
   seaTick(t);
   if (S.playing) { hudTick(dt); drawMap(getBlips(), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t); }
 }
-function frame() { const dt = Math.min(clock.getDelta(), .05); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05); step(dt); render(); requestAnimationFrame(frame); }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 window.__game = { S, pl, cars, peds, agents, step, begin, save, camera, fire: () => { trigger = true; S.firing = true; } };
 frame();

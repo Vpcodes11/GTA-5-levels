@@ -60,16 +60,19 @@
       <li>right mouse aims, click attacks</li>
       <li><kbd>R</kbd> radio</li>
       <li>hold <kbd>T</kbd> to speed up time</li>
+      <li><kbd>G</kbd> graphics quality</li>
     </ul>
+    <label class="gfx">Graphics <select id="gfx"><option value="low">Low (phones, older laptops)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
     <small>An original city, story and characters, made in the style of open-world crime games. Progress saves in this browser only.</small>
   </div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script>if(!window.THREE)document.getElementById('load').textContent='The 3D engine could not load. Check your connection and reload.'</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+} }
+</script>
 <script type="module" src="js/main.js"></script>
+<script>setTimeout(() => { if (!window.__game) document.getElementById('load').textContent = 'The 3D engine could not load. Check your connection and reload.'; }, 20000);</script>
 </body>
 </html>

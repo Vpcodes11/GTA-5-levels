@@ -3,13 +3,12 @@ const {chromium}=require('playwright');
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const p=await b.newPage({viewport:{width:1280,height:720}});
  const errs=[];p.on('pageerror',e=>errs.push('PAGE '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join('|')));p.on('console',m=>{if((m.type()==='error'||m.type()==='warning')&&!/404|ERR_FAILED|Failed to load|GPU stall|GL Driver/.test(m.text()))errs.push(m.type()+' '+m.text().slice(0,160))});
- await p.route('**/three.min.js',r=>r.fulfill({path:'package/build/three.min.js',contentType:'text/javascript'}));
- await p.route('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/**',r=>{const u=new URL(r.request().url());r.fulfill({path:'package'+u.pathname.replace('/npm/three@0.128.0',''),contentType:'text/javascript'})});
+   await p.route('https://cdn.jsdelivr.net/npm/three@0.186.1/**',r=>{const u=new URL(r.request().url());r.fulfill({path:__dirname+'/three186/package'+u.pathname.replace('/npm/three@0.186.1',''),contentType:'text/javascript'})});
  await p.route('**/fonts.googleapis.com/**',r=>r.abort());
- await p.goto('http://localhost:8765/index.html');await p.waitForTimeout(6000);
+ await p.goto('http://localhost:8765/index.html');await p.waitForFunction(()=>window.__game&&window.__game.pl.rig,null,{timeout:90000});await p.waitForTimeout(1500);
  console.log(await p.evaluate(()=>{const g=__game;g.begin(false);for(let i=0;i<5;i++)g.step(.033);const r=g.pl.rig;let n=0,sk=new Set();r.obj.traverse(o=>{if(o.isBone)n++;if(o.isSkinnedMesh)sk.add(o.skeleton.bones[0].parent&&o.skeleton.bones[0].uuid)});return 'bones '+n+' synth '+r.synth+' tracks '+r.acts.walk.getClip().tracks.length+' bonesfound '+Object.keys(r.bones).length}));
  // close camera rig
- await p.evaluate(()=>{const g=__game,S=g.S;const base=THREE.Object3D.prototype.lookAt;window.__cam={on:true,a:0,d:2.6,h:1.2};g.camera.lookAt=function(x,y,z){const C=__cam;if(!C.on)return base.call(this,x,y,z);const F=(S.face||0)+C.a;this.position.set(S.pos.x+Math.sin(F)*C.d,S.pos.y+C.h,S.pos.z+Math.cos(F)*C.d);base.call(this,S.pos.x,S.pos.y+C.h-.25,S.pos.z)}});
+ await p.evaluate(()=>{const g=__game,S=g.S;const base=__game.camera.constructor.prototype.lookAt;window.__cam={on:true,a:0,d:2.6,h:1.2};g.camera.lookAt=function(x,y,z){const C=__cam;if(!C.on)return base.call(this,x,y,z);const F=(S.face||0)+C.a;this.position.set(S.pos.x+Math.sin(F)*C.d,S.pos.y+C.h,S.pos.z+Math.cos(F)*C.d);base.call(this,S.pos.x,S.pos.y+C.h-.25,S.pos.z)}});
  // idle over time (manual steps, 1.2 s apart)
  for(let i=0;i<5;i++){await p.evaluate(()=>{for(let k=0;k<36;k++)__game.step(.033)});await p.screenshot({path:'i_'+i+'.png',clip:{x:440,y:60,width:400,height:640}})}
  // aim close-up from the side

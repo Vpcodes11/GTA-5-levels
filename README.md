@@ -1,6 +1,6 @@
 # Sunreach Bay
 
-An open-world crime game for the browser: a coastal city with traffic, pedestrians, police chases, missions, weapons, radio stations, a day/night cycle and save games. Built with Three.js (r128) and plain JavaScript modules, with no build step.
+An open-world crime game for the browser: a coastal city with traffic, pedestrians, police chases, missions, weapons, radio stations, a day/night cycle and save games. Built with Three.js (0.186, loaded through an import map) and plain JavaScript modules, with no build step.
 
 ## Run it
 
@@ -25,6 +25,7 @@ Then open http://localhost:8000.
 | Left mouse | Punch / shoot |
 | R | Change radio station (in a car) |
 | T (hold) | Speed up time |
+| G | Graphics quality: Low, Medium, High (also on the start screen) |
 
 ## Layout
 
@@ -41,6 +42,7 @@ Then open http://localhost:8000.
 | `js/missions.js` | Missions, cash pickups, gun shop, respray |
 | `js/hud.js`, `js/audio.js`, `js/fx.js`, `js/save.js` | HUD and map, sound and radio, effects, saving |
 | `js/assets.js` | Optional texture and image slots in `assets/` |
+| `js/quality.js`, `js/post.js` | Graphics quality levels; post-processing (ambient occlusion, bloom, colour grade, anti-aliasing) |
 | `assets/characters/` | Character models (`player.glb`; add `cop`, `gang`, `ped-1` … `ped-6`) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |

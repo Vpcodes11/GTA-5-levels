@@ -1,6 +1,8 @@
 // Real 3D characters. Drop rigged models (.glb or .fbx, e.g. from Mixamo) into assets/characters and
 // animations into assets/animations; any slot without a file keeps the built-in box character.
 import { T, R, clamp } from './util.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const CHAR_SLOTS = ['player', 'cop', 'gang', 'ped-1', 'ped-2', 'ped-3', 'ped-4', 'ped-5', 'ped-6'];
 const ANIMS = ['idle', 'walk', 'run', 'jump', 'punch', 'fall'];
@@ -10,12 +12,16 @@ const shared = {};        // animation name -> clip
 // models stored as hosted assets (the page host serves .glb only that way); local files are the fallback
 const HOSTED = { player: '/_blob/71cd23eed201e88ec96a0a49453996e7' };
 
-function tryLoad(url, kind) {
-  return new Promise(res => {
-    const glb = kind ? kind === 'glb' : url.endsWith('.glb'), L = glb ? (THREE.GLTFLoader && new THREE.GLTFLoader()) : (THREE.FBXLoader && new THREE.FBXLoader());
-    if (!L) return res(null);
-    L.load(url, d => res(glb ? { scene: d.scene, clips: d.animations } : { scene: d, clips: d.animations }), undefined, () => res(null));
-  });
+// the FBX loader is only fetched if an .fbx file is actually present
+let fbx = null;
+const fbxLoader = () => fbx || (fbx = import('three/addons/loaders/FBXLoader.js').then(m => new m.FBXLoader()).catch(() => null));
+const exists = url => fetch(url, { method: 'HEAD' }).then(r => r.ok, () => false);
+async function tryLoad(url, kind) {
+  const glb = kind ? kind === 'glb' : url.endsWith('.glb');
+  if (!glb && !(await exists(url))) return null;
+  const L = glb ? new GLTFLoader() : await fbxLoader();
+  if (!L) return null;
+  return new Promise(res => L.load(url, d => res(glb ? { scene: d.scene, clips: d.animations } : { scene: d, clips: d.animations }), undefined, () => res(null)));
 }
 const loadAny = base => tryLoad(base + '.glb').then(r => r || tryLoad(base + '.fbx'));
 // keep animations in place: remove sideways drift from the hips track
@@ -34,7 +40,7 @@ function prep(d) {
     if (o.isMesh || o.isSkinnedMesh) {
       o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
       // converted models often arrive half-metallic, which renders near-black without reflections: make it cloth and skin
-      for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial) { m.metalness = 0; m.roughness = Math.max(m.roughness, .78); if (m.map) m.map.encoding = T.LinearEncoding; if (m.transparent) { m.alphaTest = .35; m.depthWrite = true; } m.needsUpdate = true; }
+      for (const m of [].concat(o.material)) if (m && m.isMeshStandardMaterial) { m.metalness = 0; m.roughness = Math.max(m.roughness, .78); if (m.transparent) { m.alphaTest = .35; m.depthWrite = true; } m.needsUpdate = true; }
     }
     if (o.isBone && !left && /left(up)?arm$|leftshoulder$/i.test(o.name)) left = o;
     if (o.isBone && !right && /right(up)?arm$|rightshoulder$/i.test(o.name)) right = o;
@@ -46,7 +52,6 @@ function prep(d) {
   return wrapG;
 }
 export async function loadCharacters() {
-  if (!THREE.GLTFLoader && !THREE.FBXLoader) return [];
   const found = [];
   await Promise.all(ANIMS.map(async n => { const d = await loadAny('assets/animations/' + n); if (d && d.clips && d.clips[0]) { shared[n] = inPlace(d.clips[0]); found.push('anim:' + n); } }));
   await Promise.all(CHAR_SLOTS.map(async s => { const d = (HOSTED[s] && await tryLoad(HOSTED[s], 'glb')) || await loadAny('assets/characters/' + s); if (d) { models[s] = prep(d); found.push(s); } }));
@@ -79,8 +84,8 @@ const BONES = {
 };
 const v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion();
 export function makeRig(slot) {
-  const tpl = models[slot]; if (!tpl || !THREE.SkeletonUtils) return null;
-  const obj = THREE.SkeletonUtils.clone(tpl), mixer = new T.AnimationMixer(obj), acts = {}, bones = {};
+  const tpl = models[slot]; if (!tpl) return null;
+  const obj = cloneSkinned(tpl), mixer = new T.AnimationMixer(obj), acts = {}, bones = {};
   for (const n of ANIMS) {
     let c = shared[n] || tpl.userData.clips.find(c => MATCH[n].test(c.name));
     if (!c && n === 'idle') {

@@ -95,8 +95,13 @@ export function makeRig(slot) {
     if (c) { const a = mixer.clipAction(c); if (n === 'jump' || n === 'punch' || n === 'fall') a.setLoop(T.LoopRepeat); a.play(); a.setEffectiveWeight(0); a.time = R(0, c.duration); acts[n] = a; }
   }
   obj.traverse(o => { if (o.isBone) for (const k in BONES) if (!bones[k] && BONES[k].test(o.name)) bones[k] = o; });
+  const fingers = [];
+  bones.hand?.traverse(bone => {
+    const joint = /righthand(index|middle|ring|pinky)([123])$/i.exec(bone.name);
+    if (bone.isBone && joint) fingers.push([bone, joint[1].toLowerCase() === 'index' ? .22 : Number(joint[2]) === 1 ? .45 : .62]);
+  });
   const synth = !!(acts.idle && acts.idle.getClip() === idleCache.get(tpl));
-  return { obj, mixer, acts, bones, synth, saved: new Map(), t: R(0, 9), air: false, punch: 0, down: null,
+  return { obj, mixer, acts, bones, fingers, synth, saved: new Map(), t: R(0, 9), air: false, punch: 0, down: null,
     look: { y: 0, p: 0, ty: 0, tp: 0, next: R(1, 4) }, w: { idle: 1, walk: 0, run: 0, jump: 0, punch: 0, fall: 0 } };
 }
 // Bones turned in code must be put back before the next frame: the mixer only rewrites a bone when its animated
@@ -114,7 +119,7 @@ function aimBone(bone, child, dir, k) {
   bone.quaternion.slerp(q3, k); bone.updateMatrixWorld(true);
 }
 const dirV = new T.Vector3();
-export function rigUpdate(r, dt, hs, air, aim, punch, yaw) {
+export function rigUpdate(r, dt, hs, air, aim, punch, yaw, armed) {
   restore(r);
   const a = r.acts, tgt = { idle: 0, walk: 0, run: 0, jump: 0, punch: 0, fall: 0 };
   if (r.down) { r.down = null; for (const n in r.w) r.w[n] = n === 'idle' ? 1 : 0; if (a.fall) a.fall.setLoop(T.LoopRepeat); }
@@ -144,6 +149,10 @@ export function rigUpdate(r, dt, hs, air, aim, punch, yaw) {
     dirV.set(Math.sin(yaw), aim ? 0 : -.1, Math.cos(yaw)).normalize();
     const k = aim ? 1 : Math.sin(Math.min(1, punch / .35) * Math.PI);
     aimBone(r.bones.arm, r.bones.fore, dirV, k); aimBone(r.bones.fore, r.bones.hand, dirV, k);
+    if (aim && armed) {
+      axes(r);
+      for (const [bone, curl] of r.fingers) rotW(bone, AX.x, curl);
+    }
   }
 }
 

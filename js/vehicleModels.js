@@ -1,0 +1,113 @@
+// Visual rigs built from the licensed GLBs. Driving and collision live in cars.js.
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { T } from './util.js';
+
+const specs = {
+  sport: {
+    file: 'harbor-supercar.glb', name: 'Harbor supercar', yaw: Math.PI / 2,
+    tire: /^Low-profile tyre carcass/, paint: 'paint',
+    wheelPart: /^(Low-profile tyre|Barrel shadow|Brake caliper|Centre-lock|Continuous circumferential|Cross-drilled|Deep wheel barrel|Directional tread|Forged split-spoke|Machined alloy)/,
+  },
+  sedan: {
+    file: 'traffic-sedan.glb', name: 'Traffic sedan', yaw: Math.PI / 2,
+    tire: /^107 reused Sculpted_tyre/, paint: 'paint',
+    wheelPart: /^(107 reused |Brake caliper|Brake rotor hat|Rotor drill recess|Siped tread blocks|Ventilated brake rotor)/,
+  },
+};
+
+const templates = {};
+export async function loadVehicleModels() {
+  const loader = new GLTFLoader();
+  await Promise.all(Object.entries(specs).map(async ([key, spec]) => {
+    try {
+      const url = new URL('../assets/vehicles/' + spec.file, import.meta.url);
+      const { scene } = await loader.loadAsync(url.href);
+      templates[key] = prepare(scene, spec);
+    } catch (error) {
+      console.warn('Using the procedural fallback for ' + spec.name, error);
+    }
+  }));
+}
+
+const sourceName = part => part.userData.name || part.parent.userData.name || part.name;
+
+function prepare(model, spec) {
+  model.rotation.y = spec.yaw;
+  model.position.y = -new T.Box3().setFromObject(model, true).min.y;
+  model.updateMatrixWorld(true);
+  const parts = [];
+  model.traverse(part => { if (part.isMesh) parts.push(part); });
+  const axles = parts.filter(part => spec.tire.test(sourceName(part))).map(part => {
+    const bounds = new T.Box3().setFromObject(part, true);
+    return { center: bounds.getCenter(new T.Vector3()), radius: (bounds.max.y - bounds.min.y) / 2,
+      fixed: new Map(), rolling: new Map() };
+  });
+  if (axles.length !== 4) throw new Error('Expected four wheel groups.');
+  axles.sort((a, b) => b.center.z - a.center.z || a.center.x - b.center.x);
+  const coachwork = new Map();
+  for (const part of parts) {
+    let batches = coachwork;
+    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
+    geometry.applyMatrix4(part.matrixWorld);
+    if (spec.wheelPart.test(sourceName(part))) {
+      const center = new T.Box3().setFromObject(part, true).getCenter(new T.Vector3());
+      const axle = axles.reduce((closest, candidate) =>
+        candidate.center.distanceToSquared(center) < closest.center.distanceToSquared(center) ? candidate : closest);
+      geometry.translate(-axle.center.x, -axle.center.y, -axle.center.z);
+      batches = sourceName(part).startsWith('Brake caliper') ? axle.fixed : axle.rolling;
+    }
+    const attributes = Object.keys(geometry.attributes).sort().join(',');
+    const key = part.material.uuid + attributes;
+    if (!batches.has(key)) batches.set(key, { material: part.material, geometries: [] });
+    batches.get(key).geometries.push(geometry);
+  }
+  const root = new T.Group();
+  root.name = spec.name;
+  addBatches(root, coachwork);
+  axles.forEach(({ center, fixed, rolling }, index) => {
+    const pivot = new T.Group(), spin = new T.Group();
+    pivot.name = 'axle-' + index;
+    spin.name = 'wheel-spin';
+    pivot.position.copy(center);
+    root.add(pivot);
+    pivot.add(spin);
+    addBatches(pivot, fixed);
+    addBatches(spin, rolling);
+  });
+  return { root, spec, radius: axles[0].radius };
+}
+
+function addBatches(group, batches) {
+  for (const { material, geometries } of batches.values()) {
+    const mesh = new T.Mesh(mergeGeometries(geometries), material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+}
+
+export function makeVehicleModel(sport, color) {
+  const template = templates[sport ? 'sport' : 'sedan'];
+  if (!template) return null;
+  const root = template.root.clone();
+  const paint = [];
+  root.traverse(node => {
+    if (!node.isMesh || node.material.name !== template.spec.paint) return;
+    node.material = node.material.clone();
+    node.material.name = 'Vehicle paint';
+    // This texture carries the source finish colour. Use the game's paint colour for resprays.
+    node.material.map = null;
+    node.material.metalness = .34;
+    node.material.roughness = .28;
+    paint.push(node.material);
+  });
+  function repaint(value) { for (const finish of paint) finish.color.setHex(value); }
+  repaint(color);
+  const wheels = [0, 1, 2, 3].map(i => {
+    const pivot = root.getObjectByName('axle-' + i);
+    return [pivot, pivot.getObjectByName('wheel-spin'), i < 2];
+  });
+  return { root, wheels, repaint, radius: template.radius,
+    dispose() { for (const finish of paint) finish.dispose(); } };
+}

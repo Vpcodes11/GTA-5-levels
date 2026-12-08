@@ -9,6 +9,8 @@ import { agents, damagePlayer } from './combat.js';
 import { sfx, stationName } from './audio.js';
 import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
+import { makeVehicleModel } from './vehicleModels.js';
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
 export const cars = [];
 // Car bodies are drawn in code: a side profile with wheel arches is extruded to the car's width with rounded edges,
@@ -66,26 +68,81 @@ const tailMat = std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .4 }), gl
 const trimMat = std(0x141518, { roughness: .55 }), rimMat = std(0xb9bec4, { metalness: .9, roughness: .28 });
 export const sirR = std(0x400000, { emissive: 0xff1010, emissiveIntensity: 0 }), sirB = std(0x000040, { emissive: 0x2060ff, emissiveIntensity: 0 });
 export const CARC = [0xc8312b, 0xf2f2ee, 0x1d1f24, 0x2f6db3, 0xe6b422, 0x7a8288, 0x2e7d5b, 0xd96a26, 0x7b2d8a, 0x9fd3e0];
+// Police trim for the modelled sedan: a light bar and door decals projected onto the paint.
+const cruiserBar = new T.BoxGeometry(.39, .07, .18);
+const cruiserMount = new T.BoxGeometry(.87, .035, .21);
+let cruiserDecals;
+let cruiserDoorMaterial;
+function addCruiserTrim(model, add) {
+  add(cruiserMount, mc_(0x161b22), 0, 1.442, .05, true);
+  add(cruiserBar, sirR, -.21, 1.49, .05);
+  add(cruiserBar, sirB, .21, 1.49, .05);
+  if (!cruiserDoorMaterial) {
+    const surface = document.createElement('canvas');
+    surface.width = 512;
+    surface.height = 92;
+    const ctx = surface.getContext('2d');
+    ctx.fillStyle = '#e4dfcf';
+    ctx.fillRect(0, 0, 512, 92);
+    ctx.fillStyle = '#253044';
+    ctx.fillRect(0, 79, 512, 13);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 45px sans-serif';
+    ctx.fillText('POLICE', 256, 47);
+    ctx.font = 'bold 17px sans-serif';
+    ctx.fillText('SUNREACH BAY', 256, 70);
+    const map = new T.CanvasTexture(surface);
+    map.colorSpace = T.SRGBColorSpace;
+    cruiserDoorMaterial = std(0xffffff, { map, roughness: .5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  }
+  if (!cruiserDecals) {
+    cruiserDecals = [];
+    model.updateMatrixWorld(true);
+    for (const side of [-1, 1]) for (const part of model.children) {
+      if (part.material?.name !== 'Vehicle paint') continue;
+      const position = new T.Vector3(side * .91, .78, -.12);
+      const orientation = new T.Euler(0, side * Math.PI / 2, 0);
+      const geometry = new DecalGeometry(part, position, orientation, new T.Vector3(1.56, .24, .18));
+      if (geometry.attributes.position.count) cruiserDecals.push(geometry);
+    }
+  }
+  for (const geometry of cruiserDecals) add(geometry, cruiserDoorMaterial, 0, 0, 0);
+}
 
+// Sedans, police cruisers and sports cars use the modelled GLBs when they have loaded; SUVs, and every style
+// if the models are missing, use the procedural bodies above.
 export function makeCar(x, z, h, kind, color, sport) {
-  const g = new T.Group(), police = kind === 'police', style = sport ? 'sport' : police ? 'sedan' : Math.random() < .28 ? 'suv' : 'sedan', G = styleGeo(style);
+  const g = new T.Group(), police = kind === 'police', style = sport ? 'sport' : police ? 'sedan' : Math.random() < .28 ? 'suv' : 'sedan';
+  const colorValue = police ? 0x15171c : color || pick(CARC), model = style === 'suv' ? null : makeVehicleModel(sport, colorValue);
   const add = (geo, mat, sh) => { const m = new T.Mesh(geo, mat); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
-  const body = add(G.body, paint(police ? 0x15171c : color || pick(CARC)), true);
-  add(G.glass, glassC); add(G.trim, trimMat); add(G.head, headMat); add(G.tail, tailMat);
-  if (police) { add(policeGeo.doors, paint(0xf4f4f0)); add(policeGeo.bar, trimMat); add(policeGeo.siren, sirR).position.set(-.27, 1.62, -.15); add(policeGeo.siren, sirB).position.set(.27, 1.62, -.15); }
+  const addAt = (geo, mat, px, py, pz, sh) => { const m = add(geo, mat, sh); m.position.set(px, py, pz); return m; };
   const wheels = [];
-  for (const sx of [-.86, .86]) for (const sz of [1.4, -1.35]) {
-    const piv = new T.Group(); piv.position.set(sx, .36, sz);
-    const w = new T.Mesh(tyreGeo, tyre); w.rotation.z = Math.PI / 2; w.castShadow = true;
-    const rim = new T.Mesh(rimGeo, rimMat); w.add(rim); piv.add(w); g.add(piv); wheels.push([piv, w, sz > 0]);
+  let body;
+  if (model) {
+    g.add(model.root); wheels.push(...model.wheels);
+    if (police) addCruiserTrim(model.root, addAt);
+  } else {
+    const G = styleGeo(style);
+    body = add(G.body, paint(colorValue), true);
+    add(G.glass, glassC); add(G.trim, trimMat); add(G.head, headMat); add(G.tail, tailMat);
+    if (police) { add(policeGeo.doors, paint(0xf4f4f0)); add(policeGeo.bar, trimMat); add(policeGeo.siren, sirR).position.set(-.27, 1.62, -.15); add(policeGeo.siren, sirB).position.set(.27, 1.62, -.15); }
+    for (const sx of [-.86, .86]) for (const sz of [1.4, -1.35]) {
+      const piv = new T.Group(); piv.position.set(sx, .36, sz);
+      const w = new T.Mesh(tyreGeo, tyre); w.rotation.z = Math.PI / 2; w.castShadow = true;
+      const rim = new T.Mesh(rimGeo, rimMat); w.add(rim); piv.add(w); g.add(piv); wheels.push([piv, w, sz > 0]);
+    }
   }
   scene.add(g);
-  const c = { g, body, wheels, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
+  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
   cars.push(c); place(c, 0); return c;
 }
-export function removeCar(c) { scene.remove(c.g); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
+export function repaintCar(c, color) {
+  if (c.model) c.model.repaint(color);
+  else c.body.material = paint(color);
+}
+export function removeCar(c) { scene.remove(c.g); c.model?.dispose(); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
 export function place(c, dt) {
-  c.spin += c.v * dt / .36; c.g.position.set(c.x, slabAt(c.x, c.z) ? .18 : c.z > CITY.z1 ? .02 : 0, c.z); c.g.rotation.y = c.h;
+  c.spin += c.v * dt / (c.model ? c.model.radius : .36); c.g.position.set(c.x, slabAt(c.x, c.z) ? .18 : c.z > CITY.z1 ? .02 : 0, c.z); c.g.rotation.y = c.h;
   for (const [p, w, f] of c.wheels) { p.rotation.y = f ? c.steer * .5 : 0; w.rotation.x = c.spin; }
   if (!c.dead && c.hp < 35 && Math.random() < dt * (c.hp < 15 ? 14 : 6)) smoke(c.x + Math.sin(c.h) * 1.8, 1.2, c.z + Math.cos(c.h) * 1.8, c.hp < 15);
   if (c.dead && Math.random() < dt * 3) smoke(c.x, 1.2, c.z, true);
@@ -105,7 +162,7 @@ export function damageCar(c, amt, byPlayer) {
   if (c.hp <= 0) explode(c, byPlayer);
 }
 export function explode(c, byPlayer) {
-  c.dead = true; c.hp = 0; c.v *= .2; c.body.material = burnt; explosion(c.x, .5, c.z); sfx('boom', c.x, c.z);
+  c.dead = true; c.hp = 0; c.v *= .2; if (c.model) c.model.repaint(0x1c1a18); else c.body.material = burnt; explosion(c.x, .5, c.z); sfx('boom', c.x, c.z);
   if (c.police && byPlayer) crime(3); else if (byPlayer) crime(1);
   S.shake = Math.max(S.shake, 1 / (1 + Math.hypot(c.x - plPos().x, c.z - plPos().z) / 10));
   for (const o of cars) if (o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 7) damageCar(o, 45, byPlayer);

@@ -2,7 +2,7 @@
 import { T, $, R, clamp, wrap } from './util.js';
 import { S, plPos } from './state.js';
 import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf, lampsTick } from './world.js';
-import { pl, peds, initPeds, pedTick, animate, knock, fallTick } from './people.js';
+import { pl, peds, initPeds, pedTick, animate, knock, fallTick, equipPlayerModel } from './people.js';
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
 import { policeTick, copDist, endRun } from './police.js';
@@ -16,10 +16,12 @@ import { loadCharacters, pedModels } from './characters.js';
 import { upgrade } from './people.js';
 import { pick } from './util.js';
 import { initPost, render } from './post.js';
+import { loadVehicleModels } from './vehicleModels.js';
 import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 
 $('app').appendChild(renderer.domElement);
+await loadVehicleModels();
 buildWorld(); initPost(); initPeds(); initCars(); initFx(); initMissions(); initHUD();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
@@ -119,7 +121,7 @@ function onFoot(dt) {
   const hs = Math.hypot(v.x, v.z);
   if (aim || S.punchT > 0 || (S.firing && S.weapon > 0)) S.face += wrap(S.yaw + Math.PI - S.face) * (1 - Math.exp(-20 * dt));
   else if (hs > .4) S.face += wrap(Math.atan2(v.x, v.z) - S.face) * (1 - Math.exp(-14 * dt));
-  pl.g.position.copy(p); pl.g.rotation.y = S.face; pl.gun.visible = S.weapon > 0;
+  pl.g.position.copy(p); pl.g.rotation.y = S.face; equipPlayerModel(S.weapon);
   animate(pl, hs, !S.onGround, dt, aim || (S.firing && S.weapon > 0), S.punchT);
   if (free) playerAttack(dt, trigger, S.firing);
   const nc = free && nearestCar(); $('prompt').hidden = !nc;

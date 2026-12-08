@@ -3,10 +3,10 @@ import { T, R, pick, mc_ } from './util.js';
 import { scene, blocks, ground } from './world.js';
 import { S, plPos } from './state.js';
 import { makeRig, rigUpdate, rigDown } from './characters.js';
+import { makeHandheld } from './handheldModels.js';
 
 export const SKIN = [0xf1c8a4, 0xd9a066, 0xb97c55, 0x8d5a3b, 0x5e3a26];
 const SHIRTS = [0xd9534f, 0x3f7cc4, 0xf0c84a, 0x57a773, 0xeeeeee, 0x9b59b6, 0xf08a4b, 0x2b2b33, 0x6fc3d0], PANTS = [0x2f4058, 0x3b3b3b, 0xc7b694, 0x5a4636, 0x1f2a44], HAIR = [0x2a1c14, 0x111111, 0x6b4a2b, 0xc9a15a, 0x888888];
-const gunGeo = new T.BoxGeometry(.1, .14, .42), gunMat = mc_(0x18181a);
 
 export function person(sc, pc, kc, hc, shadow, hat) {
   const g = new T.Group(), body = new T.Group(); g.add(body);
@@ -16,7 +16,9 @@ export function person(sc, pc, kc, hc, shadow, hat) {
   const limb = (x, y) => { const l = new T.Group(); l.position.set(x, y, 0); body.add(l); return l; };
   const legs = [-.15, .15].map(x => { const l = limb(x, .92); bx(.24, .84, .26, pc, 0, -.42, 0, l, true); bx(.26, .1, .36, 0x1e1e22, 0, -.86, .05, l); return l; });
   const arms = [-.41, .41].map(x => { const l = limb(x, 1.6); bx(.2, .26, .22, sc, 0, -.1, 0, l); bx(.16, .6, .18, kc, 0, -.48, 0, l); return l; });
-  const gun = new T.Mesh(gunGeo, gunMat); gun.position.set(0, -.78, .14); gun.visible = false; arms[1].add(gun);
+  const gun = new T.Group();
+  gun.add(makeHandheld());
+  gun.position.set(0, -.76, .09); gun.visible = false; arms[1].add(gun);
   scene.add(g);
   return { g, body, legs, arms, gun, phase: R(0, 6) };
 }
@@ -25,12 +27,12 @@ const hv = new T.Vector3();
 // swap the box body for a real 3D character if a model is loaded for this slot
 export function upgrade(p, slot) {
   if (p.rig) return true; const r = makeRig(slot); if (!r) return false;
-  p.body.visible = false; p.g.add(r.obj); p.rig = r; p.g.add(p.gun); p.gun.rotation.set(0, 0, 0); p.gun.scale.set(.55, .7, .5); return true;
+  p.body.visible = false; p.g.add(r.obj); p.rig = r; p.g.add(p.gun); p.gun.rotation.set(0, 0, 0); return true;
 }
 export function animate(p, hs, air, dt, aim, punch) {
   if (p.rig) {
-    rigUpdate(p.rig, dt, hs, air, aim, punch || 0, p.g.rotation.y);
-    if (p.gun.visible && p.rig.bones.hand) { p.g.updateMatrixWorld(true); hv.setFromMatrixPosition(p.rig.bones.hand.matrixWorld); p.g.worldToLocal(hv); p.gun.position.set(hv.x, hv.y - .03, hv.z + .07); }
+    rigUpdate(p.rig, dt, hs, air, aim, punch || 0, p.g.rotation.y, p.gun.visible);
+    if (p.gun.visible && p.rig.bones.hand) { p.g.updateMatrixWorld(true); hv.setFromMatrixPosition(p.rig.bones.hand.matrixWorld); p.g.worldToLocal(hv); p.gun.position.set(hv.x, hv.y - .015, hv.z + (aim ? .092 : .032)); }
     return;
   }
   p.phase += hs * dt * 1.7; const amp = Math.min(hs / 9.5, 1) * .95;
@@ -42,10 +44,19 @@ export function animate(p, hs, air, dt, aim, punch) {
     p.legs[0].rotation.x = .5; p.legs[1].rotation.x = -.35; p.arms[0].rotation.x = p.arms[1].rotation.x = -.5; p.arms[0].rotation.z = -.5; p.arms[1].rotation.z = .5; p.body.rotation.x = .05;
   }
   if (aim) { p.arms[1].rotation.x = -Math.PI / 2; p.arms[1].rotation.z = 0; p.arms[0].rotation.x = -1.2; p.arms[0].rotation.z = -.35; }
+  p.gun.rotation.x = aim ? Math.PI / 2 : .35;
   if (punch > 0) { p.arms[1].rotation.x = -Math.PI / 2 * Math.sin(Math.min(1, punch / .35) * Math.PI); }
 }
 
 export const pl = person(0xf4f1ea, 0x2f4058, 0xb97c55, 0x2a1c14, true);
+const playerSmg = makeHandheld(true);
+playerSmg.visible = false;
+pl.gun.add(playerSmg);
+export function equipPlayerModel(weapon) {
+  pl.gun.visible = weapon > 0;
+  pl.gun.children[0].visible = weapon === 1;
+  playerSmg.visible = weapon === 2;
+}
 export const peds = [];
 const PH = 14.4, PER = PH * 8;
 const pedPos = s => { s = ((s % PER) + PER) % PER; const k = Math.floor(s / (2 * PH)), u = s - k * 2 * PH - PH; return k === 0 ? [u, -PH, 1, 0] : k === 1 ? [PH, u, 0, 1] : k === 2 ? [-u, PH, -1, 0] : [-PH, -u, 0, -1]; };

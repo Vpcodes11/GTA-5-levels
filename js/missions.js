@@ -1,11 +1,11 @@
 // Story missions and their cutscenes, the people who give them, the gun shop, the respray garage, the safehouse and hidden cash.
-import { T, $, mc_, std, pick, paint } from './util.js';
+import { T, $, mc_, std, pick } from './util.js';
 import { S, plPos } from './state.js';
 import { scene, nodeX, nodeZ, LO, ground } from './world.js';
 import { pl, person, upgrade, animate } from './people.js';
 import { pedModels } from './characters.js';
 import { playCine, cineOn, talkShots } from './cutscene.js';
-import { cars, makeCar, enterCar, exitCar, removeCar, resetAI, CARC } from './cars.js';
+import { cars, makeCar, enterCar, exitCar, removeCar, resetAI, CARC, repaintCar } from './cars.js';
 import { spawnAgent, clearAgents } from './combat.js';
 import { crime, clearWanted } from './police.js';
 import { say, banner, toast, setObjective, money$, renderStars, fade } from './hud.js';
@@ -362,7 +362,7 @@ export function missionTick(dt, t) {
       latch.spray = true; const c = S.myCar;
       if (S.wanted === 0 && c.hp >= 100) toast('Fresh Coat: nothing to fix.');
       else if (S.money < 100) toast('Fresh Coat: you need $100.');
-      else { S.money -= 100; money$(); clearWanted(); c.hp = 100; c.body.material = paint(pick(CARC)); fade(); sfx('cash'); toast('Fresh Coat: new paint, no questions asked. −$100'); }
+      else { S.money -= 100; money$(); clearWanted(); c.hp = 100; repaintCar(c, pick(CARC)); fade(); sfx('cash'); toast('Fresh Coat: new paint, no questions asked. −$100'); }
     }
   } else if (!(S.myCar && near(S.myCar, PLACES.spray, 7))) latch.spray = false;
   if (foot && near(S.pos, PLACES.safe, 1.6)) { if (!latch.safe) { latch.safe = true; S.health = 100; toast(save() ? 'Game saved' : 'Could not save in this browser'); sfx('cash'); } } else if (!near(P0, PLACES.safe, 3)) latch.safe = false;

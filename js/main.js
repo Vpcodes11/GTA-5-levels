@@ -2,13 +2,13 @@
 import { T, $, R, clamp, wrap } from './util.js';
 import { S, plPos } from './state.js';
 import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf } from './world.js';
-import { pl, peds, initPeds, pedTick, animate } from './people.js';
+import { pl, peds, initPeds, pedTick, animate, knock, fallTick } from './people.js';
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
 import { policeTick, copDist, endRun } from './police.js';
 import { initMissions, missionTick, getBlips, closeShop, setLatch } from './missions.js';
-import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast } from './hud.js';
-import { initAudio, audioTick, STATIONS } from './audio.js';
+import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast, banner, fade } from './hud.js';
+import { initAudio, audioTick, STATIONS, sfx } from './audio.js';
 import { initFx, fxTick } from './fx.js';
 import { loadSave, applySave, wipeSave, save } from './save.js';
 import { loadAssets } from './assets.js';
@@ -131,11 +131,29 @@ function inCar(dt) {
 // ---------- frame ----------
 const clock = new T.Clock(), tmp = new T.Vector3(), off = new T.Vector3(), camT = new T.Vector3().copy(S.pos);
 let topT = 0;
+// ---------- death: the body falls in slow motion, the colour drains, then the hospital ----------
+function startDying() {
+  if (S.myCar) exitCar(true);
+  S.dying = 2.6; S.firing = S.aiming = false; $('prompt').hidden = true;
+  Object.assign(pl, { x: S.pos.x, y: S.pos.y, z: S.pos.z }); pl.g.rotation.y = S.face;
+  knock(pl, S.vel.x * .5, Math.max(1.5, S.vel.y), S.vel.z * .5, 99);
+  banner('WASTED', 'The hospital bill was $100', '#e2483b', 4.5); sfx('fail');
+  document.body.classList.add('dying');
+}
+function dyingTick(dt) {
+  fallTick(pl, dt); S.pos.set(pl.x, pl.y, pl.z);
+  S.yaw += dt * .5; S.pitch += (.55 - S.pitch) * (1 - Math.exp(-1.5 * dt));
+}
+function finishDying() {
+  S.dying = 0; pl.state = undefined; pl.g.rotation.set(0, S.face, 0);
+  document.body.classList.remove('dying'); endRun('wasted', true); fade();
+}
 function step(dt) {
+  const real = dt; if (S.dying > 0) { dt *= .4; S.dying -= real; if (S.dying <= 0) finishDying(); }
   S.t += dt; const t = S.t;
   if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
   applyTime(); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
-  if (S.myCar) inCar(dt); else onFoot(dt);
+  if (S.dying > 0) dyingTick(dt); else if (S.myCar) inCar(dt); else onFoot(dt);
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;
@@ -148,7 +166,7 @@ function step(dt) {
   if (S.playing) {
     policeTick(dt, t); missionTick(dt, t);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
-    if (S.health <= 0) endRun('wasted');
+    if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
   }
   fxTick(dt); audioTick(t, copDist);

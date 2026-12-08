@@ -45,7 +45,7 @@ export function policeTick(dt, t) {
       ? ps < 2 && cops.some(c => c !== S.myCar && d2p(c, T0) < 5.5) && (S.wanted < 3 || officers.some(a => d2p(a, T0) < 4))
       : (ps < 3 && officers.some(a => d2p(a, T0) < 1.7)) || (ps < 2 && cops.some(c => c.driver && d2p(c, T0) < 4.5 && Math.abs(c.v) < 4));
     if (close) S.bustT += dt; else S.bustT = Math.max(0, S.bustT - dt);
-    if (S.bustT > 2.2) endRun('busted');
+    if (S.bustT > 2.2 && !(S.dying > 0)) endRun('busted');
   } else {
     for (const c of cops) if (c !== S.myCar && (!c.driver || cops.length > 2) && d2p(c, T0) > 90) { removeCar(c); break; }
   }
@@ -78,13 +78,13 @@ function roadblock() {
   }
   toast('Roadblock ahead!');
 }
-export function endRun(kind) {
+export function endRun(kind, quiet) {
   if (S.myCar) exitCar(true);
   const busted = kind === 'busted', cost = busted ? 200 : 100;
   S.money = Math.max(0, S.money - cost); money$();
   if (busted) { S.ammo.pistol = Math.floor(S.ammo.pistol / 2); S.ammo.smg = Math.floor(S.ammo.smg / 2); }
   else S.armor = 0;
-  banner(busted ? 'BUSTED' : 'WASTED', busted ? 'Bail cost $200 and half your ammo' : 'The hospital bill was $100', busted ? '#7fb2ff' : '#e2483b', 4); sfx('fail');
+  if (!quiet) { banner(busted ? 'BUSTED' : 'WASTED', busted ? 'Bail cost $200 and half your ammo' : 'The hospital bill was $100', busted ? '#7fb2ff' : '#e2483b', 4); sfx('fail'); }
   failMission(busted ? 'You were arrested.' : 'You were killed.', 4300);
   clearWanted(); clearAgents('cop'); S.health = 100; S.vel.set(0, 0, 0); S.yaw = busted ? Math.PI : 0.4;
   if (busted) S.pos.set(44, .2, -116.6); else S.pos.set(15.6, .2, 0);

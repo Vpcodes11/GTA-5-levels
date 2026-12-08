@@ -2,7 +2,7 @@
 import { T, R, pick, mc_ } from './util.js';
 import { scene, blocks, ground } from './world.js';
 import { S, plPos } from './state.js';
-import { makeRig, rigUpdate } from './characters.js';
+import { makeRig, rigUpdate, rigDown } from './characters.js';
 
 export const SKIN = [0xf1c8a4, 0xd9a066, 0xb97c55, 0x8d5a3b, 0x5e3a26];
 const SHIRTS = [0xd9534f, 0x3f7cc4, 0xf0c84a, 0x57a773, 0xeeeeee, 0x9b59b6, 0xf08a4b, 0x2b2b33, 0x6fc3d0], PANTS = [0x2f4058, 0x3b3b3b, 0xc7b694, 0x5a4636, 0x1f2a44], HAIR = [0x2a1c14, 0x111111, 0x6b4a2b, 0xc9a15a, 0x888888];
@@ -25,12 +25,12 @@ const hv = new T.Vector3();
 // swap the box body for a real 3D character if a model is loaded for this slot
 export function upgrade(p, slot) {
   if (p.rig) return true; const r = makeRig(slot); if (!r) return false;
-  p.body.visible = false; p.g.add(r.obj); p.rig = r; p.g.add(p.gun); p.gun.rotation.set(0, 0, 0); return true;
+  p.body.visible = false; p.g.add(r.obj); p.rig = r; p.g.add(p.gun); p.gun.rotation.set(0, 0, 0); p.gun.scale.set(.55, .7, .5); return true;
 }
 export function animate(p, hs, air, dt, aim, punch) {
   if (p.rig) {
     rigUpdate(p.rig, dt, hs, air, aim, punch || 0, p.g.rotation.y);
-    if (p.gun.visible && p.rig.bones.hand) { p.g.updateMatrixWorld(true); hv.setFromMatrixPosition(p.rig.bones.hand.matrixWorld); p.g.worldToLocal(hv); p.gun.position.set(hv.x, hv.y, hv.z + .12); }
+    if (p.gun.visible && p.rig.bones.hand) { p.g.updateMatrixWorld(true); hv.setFromMatrixPosition(p.rig.bones.hand.matrixWorld); p.g.worldToLocal(hv); p.gun.position.set(hv.x, hv.y - .03, hv.z + .07); }
     return;
   }
   p.phase += hs * dt * 1.7; const amp = Math.min(hs / 9.5, 1) * .95;
@@ -67,7 +67,10 @@ function startFlee(p, x, z) {
 export function fallTick(p, dt) {
   p.vy -= 20 * dt; p.x += p.vx * dt; p.z += p.vz * dt; p.y += p.vy * dt;
   const g = ground(p.x, p.z, p.y); if (p.y <= g) { p.y = g; p.vx *= .85; p.vz *= .85; p.vy = 0; }
-  p.g.rotation.x += (-Math.PI / 2 - p.g.rotation.x) * Math.min(1, dt * 7); p.g.position.set(p.x, p.y + .2, p.z); p.t -= dt;
+  // a death animation lays the body down itself; otherwise tip the body over (a limp pose is layered on real characters)
+  const clip = p.rig && rigDown(p.rig, dt);
+  if (!clip) p.g.rotation.x += (-Math.PI / 2 - p.g.rotation.x) * Math.min(1, dt * (p.rig ? 5 : 7));
+  p.g.position.set(p.x, p.y + (clip ? 0 : p.rig ? .14 : .2), p.z); p.gun.visible = false; p.t -= dt;
 }
 export function pedTick(p, dt) {
   const T0 = plPos(), dP = Math.hypot(p.x - T0.x, p.z - T0.z);

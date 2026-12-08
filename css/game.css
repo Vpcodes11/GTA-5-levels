@@ -82,3 +82,6 @@ kbd{font:600 13px Archivo,sans-serif;background:rgba(255,244,230,.16);border:1px
 }
 @media (prefers-reduced-motion:reduce){#area{transition:none}#stars.flash span.on{animation:none}}
 #say img{width:64px;height:64px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px;border:2px solid var(--gold)}
+/* death: colour drains while the body falls */
+canvas { transition: filter .6s; }
+body.dying canvas { filter: grayscale(.9) contrast(1.08) brightness(.85); }

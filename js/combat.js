@@ -24,7 +24,7 @@ export function spawnAgent(team, x, z) {
 export function removeAgent(a) { scene.remove(a.g); const i = agents.indexOf(a); if (i >= 0) agents.splice(i, 1); }
 export function clearAgents(team) { for (const a of agents.slice()) if (!team || a.team === team) removeAgent(a); }
 export function damagePlayer(amt) {
-  if (!S.playing) return;
+  if (!S.playing || S.dying > 0) return;
   if (S.armor > 0) { const a = Math.min(S.armor, amt * .7); S.armor -= a; amt -= a; }
   S.health -= amt; S.hurt = .6; S.shake = Math.max(S.shake, .25);
 }

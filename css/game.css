@@ -1,0 +1,84 @@
+/* VOICE: a game's title card at golden hour, warm and confident, HUD kept quiet.
+   IDEA: the open-world game itself, with the city as the page.
+   PICTURE: the live 3D city fills the screen. The title sits on a warm scrim at the bottom.
+   COLOUR and TYPE: sunset orange #ff7a35, deep plum ink #1c1222, Anton titles, Archivo HUD text.
+   LAYOUT: canvas full bleed. Minimap bottom-left, money, stars and weapon top-right, objective top-centre, speed bottom-right. */
+:root{color-scheme:dark;--sun:#ff7a35;--ink:#1c1222;--cream:#fff4e6;--cash:#8ee07a;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#f2b98a;font:16px/1.5 Archivo,system-ui,sans-serif;color:var(--cream)}
+#app,#app canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#3b5d9c,#f7b27a);font:800 18px Archivo,sans-serif;z-index:9}
+[hidden]{display:none!important}
+.sh{text-shadow:0 2px 6px rgba(0,0,0,.6)}
+kbd{font:600 13px Archivo,sans-serif;background:rgba(255,244,230,.16);border:1px solid rgba(255,244,230,.35);border-radius:4px;padding:1px 6px;margin-right:4px;color:var(--cream)}
+
+#start{position:fixed;inset:0;display:flex;align-items:flex-end;z-index:5;background:linear-gradient(180deg,transparent 30%,rgba(28,18,34,.88) 100%)}
+#start .card{padding:clamp(20px,5vw,64px);max-width:860px}
+#start h1{font:400 clamp(56px,11vw,128px)/.95 Anton,Impact,sans-serif;margin:0;letter-spacing:.01em;text-shadow:0 4px 0 var(--sun),0 10px 30px rgba(0,0,0,.35)}
+#start p{font-size:17px;max-width:60ch;margin:14px 0 22px;color:#ffe9d6}
+.btns{display:flex;flex-wrap:wrap;gap:14px}
+.big{font:400 26px Anton,Impact,sans-serif;letter-spacing:.04em;background:var(--sun);color:var(--ink);border:0;border-radius:6px;padding:12px 36px;min-height:52px;cursor:pointer;box-shadow:0 6px 0 #b94a14}
+.big.alt{background:var(--cream);box-shadow:0 6px 0 #b9a48c}
+.big:hover{filter:brightness(1.08)}.big:focus-visible{outline:3px solid var(--cream);outline-offset:3px}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;padding:0;margin:22px 0 0;font-size:14px;color:#ffd9bd}
+#start small{display:block;margin-top:14px;font-size:13px;color:#e8c4ad}
+
+#map{position:fixed;left:20px;bottom:36px;width:180px;height:180px;border-radius:50%;border:3px solid rgba(255,244,230,.9);box-shadow:0 6px 18px rgba(0,0,0,.35);background:#b9a874}
+.bar{position:fixed;left:30px;width:160px;height:6px;border-radius:3px;background:rgba(0,0,0,.4);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;transition:width .3s}
+#hp{bottom:22px}#hp i{background:var(--cash)}#ar{bottom:12px}#ar i{background:#6fb7ff}
+#tr{position:fixed;right:22px;top:16px;text-align:right}
+#clock{font:600 15px Archivo,sans-serif;color:#ffe2c9}
+#money{font:400 34px/1.1 Anton,Impact,sans-serif;color:var(--cash);letter-spacing:.02em}
+#stars{font-size:26px;letter-spacing:2px;line-height:1}
+#stars span{color:rgba(255,244,230,.18);-webkit-text-stroke:1px rgba(0,0,0,.5)}
+#stars span.on{color:#fff}
+#stars.flash span.on{animation:fl .5s steps(2) infinite}
+@keyframes fl{50%{color:rgba(255,244,230,.25)}}
+#wpn{margin-top:8px;font-weight:800;font-size:15px}#wpn span{font:400 22px Anton,Impact,sans-serif;margin-left:8px;color:var(--gold)}
+#obj{position:fixed;left:50%;top:16px;transform:translateX(-50%);max-width:min(560px,56vw);background:rgba(28,18,34,.62);border-left:4px solid var(--gold);padding:8px 14px;border-radius:6px;font-weight:600;font-size:15px}
+#obj em{font-style:normal;color:var(--gold);margin-left:8px;white-space:nowrap}
+#say{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(660px,86vw);text-align:center;font-size:17px;font-weight:600}
+#say b{color:var(--gold)}
+#prompt,#toast{position:fixed;left:50%;transform:translateX(-50%);background:rgba(28,18,34,.62);padding:6px 14px;border-radius:6px;font-size:15px;white-space:nowrap}
+#prompt{bottom:58px}#toast{top:64px;font-weight:600}
+#area{position:fixed;right:22px;bottom:104px;text-align:right;transition:opacity .8s}
+#area b{display:block;font:400 clamp(26px,4vw,40px)/1.05 Anton,Impact,sans-serif;letter-spacing:.02em}
+#speed{position:fixed;right:22px;bottom:44px;text-align:right;font:400 44px/1 Anton,Impact,sans-serif}
+#speed small{font:600 14px Archivo,sans-serif;margin-left:4px;color:#ffe2c9}
+#speed .cb{display:block;margin:6px 0 0 auto;width:120px;height:5px;border-radius:3px;background:rgba(0,0,0,.4);overflow:hidden}#carhp{display:block;height:100%}
+#help{position:fixed;right:22px;bottom:14px;text-align:right;font-size:12.5px;opacity:.8}
+#banner{position:fixed;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;background:radial-gradient(closest-side,rgba(28,18,34,.55),transparent)}
+#banner b{font:400 clamp(48px,9vw,96px)/1 Anton,Impact,sans-serif;letter-spacing:.03em}
+#banner span{font-weight:800;font-size:20px;margin-top:8px}
+#cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#cross::before{left:10px;top:0;width:2px;height:22px}#cross::after{top:10px;left:0;height:2px;width:22px}
+#cross.aim{transform:scale(.7)}
+#hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(closest-side,transparent 55%,rgba(200,20,20,.7))}
+#fade{position:fixed;inset:0;pointer-events:none;opacity:0;background:#000}
+#shop{position:fixed;inset:0;display:grid;place-items:center;background:rgba(10,8,14,.55);z-index:6}
+#shop .panel{width:min(460px,92vw);background:#1c1222;border-top:6px solid #4aa3ff;border-radius:10px;padding:22px 22px 18px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+#shop h2{font:400 38px/1 Anton,Impact,sans-serif;margin:0 0 4px;letter-spacing:.02em}
+#shop p{margin:0 0 14px;color:#cdbfd4;font-size:14px}
+#shopList{list-style:none;padding:0;margin:0 0 16px;display:grid;gap:10px}
+#shopList li{display:flex;align-items:center;gap:12px;background:rgba(255,244,230,.06);border-radius:8px;padding:10px 12px}
+#shopList li div{flex:1;display:grid}#shopList span{font-size:13px;color:#cdbfd4}
+#shopList button{min-width:92px;min-height:44px;border:0;border-radius:6px;background:var(--cash);color:var(--ink);font:800 16px Archivo,sans-serif;cursor:pointer}
+#shopList button:disabled{background:#4a4050;color:#9a8fa0;cursor:not-allowed}
+#shopList button:focus-visible,#shopClose:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+#shop footer{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+#shopClose{min-height:44px;padding:0 18px;border:1px solid rgba(255,244,230,.4);background:transparent;color:var(--cream);border-radius:6px;font:600 15px Archivo,sans-serif;cursor:pointer}
+#joy,#btns{display:none}
+@media (max-width:700px){#obj{top:auto;bottom:250px;max-width:90vw;font-size:14px}#area{bottom:auto;top:150px}#toast{top:auto;bottom:300px}}
+@media (pointer:coarse){
+ #help{display:none}#map{width:120px;height:120px;left:14px;top:56px;bottom:auto}#hp{left:20px;top:186px;bottom:auto;width:110px}#ar{left:20px;top:196px;bottom:auto;width:110px}
+ #speed{bottom:auto;top:200px;font-size:34px}#say{bottom:210px}#prompt{bottom:180px}
+ #joy{display:block;position:fixed;left:30px;bottom:30px;width:130px;height:130px;border-radius:50%;background:rgba(255,244,230,.15);border:2px solid rgba(255,244,230,.4)}
+ #knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,244,230,.7)}
+ #btns{display:grid;grid-template-columns:repeat(3,62px);gap:10px;position:fixed;right:18px;bottom:24px}
+ #btns button{width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,244,230,.5);background:rgba(28,18,34,.45);color:var(--cream);font:800 12px Archivo,sans-serif}
+ #btns button.on{background:var(--sun);color:var(--ink)}
+}
+@media (prefers-reduced-motion:reduce){#area{transition:none}#stars.flash span.on{animation:none}}
+#say img{width:64px;height:64px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px;border:2px solid var(--gold)}

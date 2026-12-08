@@ -1,0 +1,182 @@
+// Entry point: input, the player on foot and at the wheel, the camera, and the frame loop.
+import { T, $, R, clamp, wrap } from './util.js';
+import { S, plPos } from './state.js';
+import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf } from './world.js';
+import { pl, peds, initPeds, pedTick, animate } from './people.js';
+import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
+import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
+import { policeTick, copDist, endRun } from './police.js';
+import { initMissions, missionTick, getBlips, closeShop, setLatch } from './missions.js';
+import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast } from './hud.js';
+import { initAudio, audioTick, STATIONS } from './audio.js';
+import { initFx, fxTick } from './fx.js';
+import { loadSave, applySave, wipeSave, save } from './save.js';
+import { loadAssets } from './assets.js';
+import { loadCharacters, pedModels } from './characters.js';
+import { upgrade } from './people.js';
+import { pick } from './util.js';
+
+$('app').appendChild(renderer.domElement);
+buildWorld(); initPeds(); initCars(); initFx(); initMissions(); initHUD();
+$('load').remove();
+loadAssets().then(f => { window.__assets = f; });
+loadCharacters().then(f => {
+  window.__chars = f; upgrade(pl, 'player');
+  const pm = pedModels(); if (pm.length) for (const p of peds) upgrade(p, pick(pm));
+  for (const a of agents) upgrade(a, a.team);
+});
+
+// ---------- input ----------
+const K = S.keys; let trigger = false;
+addEventListener('keydown', e => {
+  K[e.code] = true;
+  if (e.code === 'Space') { S.jumpQ = true; e.preventDefault(); }
+  if (e.repeat || !S.playing) return;
+  if (S.shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closeShop(); return; }
+  if (e.code === 'KeyE' || e.code === 'KeyF') S.useQ = true;
+  if (e.code === 'Digit1') S.weapon = 0;
+  if (e.code === 'Digit2' && S.owned[1]) S.weapon = 1;
+  if (e.code === 'Digit3' && S.owned[2]) S.weapon = 2;
+  if (e.code === 'KeyQ') cycleWeapon();
+  if (e.code === 'KeyR' && S.myCar) { S.station = S.station >= STATIONS.length - 1 ? -1 : S.station + 1; radioToast(); }
+});
+addEventListener('keyup', e => { K[e.code] = false; });
+addEventListener('blur', () => { for (const k in K) K[k] = false; S.firing = false; S.aiming = false; });
+function cycleWeapon() { for (let i = 1; i <= 3; i++) { const w = (S.weapon + i) % 3; if (S.owned[w]) { S.weapon = w; return; } } }
+const cv = renderer.domElement, locked = () => document.pointerLockElement === cv;
+function lock() { try { const r = cv.requestPointerLock && cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+addEventListener('mousemove', e => { if (S.playing && locked()) { S.yaw -= e.movementX * .0026 * (S.aiming ? .6 : 1); S.pitch = clamp(S.pitch + e.movementY * .002 * (S.aiming ? .6 : 1), -.35, 1.25); S.lookIdle = 0; } });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousedown', e => {
+  if (!S.playing || S.shopOpen || e.target !== cv) return;
+  if (!locked()) { lock(); return; }
+  if (e.button === 0) { S.firing = true; trigger = true; } if (e.button === 2) S.aiming = true;
+});
+addEventListener('mouseup', e => { if (e.button === 0) S.firing = false; if (e.button === 2) S.aiming = false; });
+addEventListener('wheel', e => { if (S.playing && locked() && !S.myCar) cycleWeapon(); }, { passive: true });
+let drag = null;
+cv.addEventListener('pointerdown', e => { if (!S.playing || e.pointerType === 'mouse') return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; S.yaw -= (e.clientX - drag.x) * .006; S.pitch = clamp(S.pitch + (e.clientY - drag.y) * .004, -.35, 1.25); drag.x = e.clientX; drag.y = e.clientY; S.lookIdle = 0; });
+const endDrag = e => { if (drag && e.pointerId === drag.id) drag = null; }; cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+// touch controls
+const joyEl = $('joy'), knob = $('knob'); let jid = null;
+function joyMove(e) { const r = joyEl.getBoundingClientRect(); let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l; } S.joy.x = dx / m; S.joy.y = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+joyEl.addEventListener('pointerdown', e => { jid = e.pointerId; joyEl.setPointerCapture(jid); joyMove(e); });
+joyEl.addEventListener('pointermove', e => { if (e.pointerId === jid) joyMove(e); });
+const joyEnd = e => { if (e.pointerId !== jid) return; jid = null; S.joy.x = S.joy.y = 0; knob.style.transform = ''; }; joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+const tb = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); down(b); }); if (up) { b.addEventListener('pointerup', () => up(b)); b.addEventListener('pointercancel', () => up(b)); } };
+tb('bAct', b => { if (S.myCar) S.hand = true; else { S.touchRun = !S.touchRun; b.classList.toggle('on', S.touchRun); } }, () => { S.hand = false; });
+tb('bJump', () => { S.jumpQ = true; });
+tb('bCar', () => { S.useQ = true; });
+tb('bFire', () => { S.firing = true; trigger = true; }, () => { S.firing = false; });
+tb('bAim', b => { S.aiming = !S.aiming; b.classList.toggle('on', S.aiming); });
+tb('bWpn', () => { if (S.myCar) { S.station = S.station >= STATIONS.length - 1 ? -1 : S.station + 1; radioToast(); } else cycleWeapon(); });
+
+// ---------- start ----------
+const saved = loadSave();
+if (saved) { $('cont').hidden = false; $('cont').textContent = 'Continue · $' + (saved.money || 0).toLocaleString('en-US'); $('play').textContent = 'New game'; }
+function begin(fromSave) {
+  initAudio(); S.playing = true; $('start').hidden = true; $('hud').hidden = false;
+  if (fromSave) { applySave(saved); S.pos.set(-50, .2, 101.5); S.face = 0; S.yaw = Math.PI; setLatch('safe'); toast('Welcome back'); }
+  else { wipeSave(); say('Rico', 'Hey, it’s Rico. Meet me on the boardwalk, I’ve got work for you.', 6); }
+  setHelp(); money$(); renderStars();
+  if (!matchMedia('(pointer:coarse)').matches) lock();
+}
+$('play').addEventListener('click', () => begin(false));
+$('cont').addEventListener('click', () => begin(true));
+
+// ---------- the player ----------
+function onFoot(dt) {
+  const free = S.playing && !S.shopOpen;
+  let ix = 0, iz = 0;
+  if (free) { ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + S.joy.x; iz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + S.joy.y; }
+  const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
+  const aim = S.aiming && S.weapon > 0;
+  const spd = aim ? 2.8 : K.ShiftLeft || K.ShiftRight || S.touchRun ? 9.5 : 4.6;
+  const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw), rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw), v = S.vel, p = S.pos;
+  const k = 1 - Math.exp(-(S.onGround ? 12 : 3) * dt);
+  v.x += ((rx * ix + fx * iz) * spd - v.x) * k; v.z += ((rz * ix + fz * iz) * spd - v.z) * k;
+  if (S.jumpQ && S.onGround && free) { v.y = 7; S.onGround = false; }
+  v.y -= 22 * dt; p.x += v.x * dt; p.z += v.z * dt; p.y += v.y * dt;
+  collideCircle(p, .38);
+  for (const c of cars) {
+    const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > 16 || p.y > 1.4) continue;
+    const f2x = Math.sin(c.h), f2z = Math.cos(c.h), lf = dx * f2x + dz * f2z, ls = dx * f2z - dz * f2x, pf = 2.15 + .38 - Math.abs(lf), ps = .95 + .38 - Math.abs(ls);
+    if (pf <= 0 || ps <= 0) continue;
+    if (ps < pf) { const s = Math.sign(ls) * ps; p.x += f2z * s; p.z -= f2x * s; } else { const s = Math.sign(lf) * pf; p.x += f2x * s; p.z += f2z * s; }
+    if (Math.abs(c.v) > 5 && S.playing) { S.health -= Math.abs(c.v) * 2.2; S.hurt = .6; v.set(f2x * c.v * .5 + Math.sign(ls || 1) * f2z * 4, 5, f2z * c.v * .5 - Math.sign(ls || 1) * f2x * 4); S.onGround = false; S.shake = .4; }
+  }
+  p.x = clamp(p.x, -240, 240); p.z = clamp(p.z, -240, 170);
+  const g = ground(p.x, p.z, p.y); if (p.y <= g) { p.y = g; v.y = 0; S.onGround = true; } else if (p.y - g > .25) S.onGround = false;
+  const hs = Math.hypot(v.x, v.z);
+  if (aim || S.punchT > 0 || (S.firing && S.weapon > 0)) S.face += wrap(S.yaw + Math.PI - S.face) * (1 - Math.exp(-20 * dt));
+  else if (hs > .4) S.face += wrap(Math.atan2(v.x, v.z) - S.face) * (1 - Math.exp(-14 * dt));
+  pl.g.position.copy(p); pl.g.rotation.y = S.face; pl.gun.visible = S.weapon > 0;
+  animate(pl, hs, !S.onGround, dt, aim || (S.firing && S.weapon > 0), S.punchT);
+  if (free) playerAttack(dt, trigger, S.firing);
+  const nc = free && nearestCar(); $('prompt').hidden = !nc;
+  if (nc) $('prompt').textContent = nc.driver && nc.kind !== 'parked' ? 'Press E to pull the driver out' : 'Press E to get in';
+  if (S.useQ && nc) enterCar(nc);
+}
+function inCar(dt) {
+  const c = S.myCar; let thr = 0, st = 0;
+  if (S.playing && !S.freeze && !S.shopOpen) { thr = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + S.joy.y; st = (K.KeyA || K.ArrowLeft ? 1 : 0) - (K.KeyD || K.ArrowRight ? 1 : 0) - S.joy.x; }
+  thr = clamp(thr, -1, 1); st = clamp(st, -1, 1);
+  if (c.dead) { thr = 0; }
+  for (let s = 0; s < 2; s++) { drive(c, thr, st, K.Space || S.hand || S.freeze, dt / 2, c.maxV); carStatic(c); }
+  S.pos.set(c.x, 0, c.z); $('prompt').hidden = true;
+  if (S.useQ && Math.abs(c.v) < 6 && !S.freeze) exitCar(false);
+}
+
+// ---------- frame ----------
+const clock = new T.Clock(), tmp = new T.Vector3(), off = new T.Vector3(), camT = new T.Vector3().copy(S.pos);
+let topT = 0;
+function step(dt) {
+  S.t += dt; const t = S.t;
+  if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
+  applyTime(); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
+  if (S.myCar) inCar(dt); else onFoot(dt);
+  S.useQ = false; S.jumpQ = false; trigger = false;
+  for (const c of cars) {
+    if (c === S.myCar) continue;
+    if ((c.ai || c.race) && c.driver && !c.dead) aiCar(c, dt); else if (c.v !== 0) drive(c, 0, 0, true, dt, 0);
+    if (c.v !== 0) carStatic(c);
+  }
+  carPairs(); for (const c of cars) { place(c, dt); if ((c.driver && !c.dead) || Math.abs(c.v) > 3) hitPeds(c); }
+  for (const p of peds) pedTick(p, dt);
+  agentsTick(dt);
+  if (S.playing) {
+    policeTick(dt, t); missionTick(dt, t);
+    if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
+    if (S.health <= 0) endRun('wasted');
+    else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
+  }
+  fxTick(dt); audioTick(t, copDist);
+  // camera
+  if (!S.playing) S.yaw += dt * .06;
+  const aim = S.aiming && S.weapon > 0 && !S.myCar;
+  const c = S.myCar;
+  if (c) tmp.set(c.x, 1.7, c.z);
+  else if (aim) tmp.set(S.pos.x + Math.cos(S.yaw) * .95, S.pos.y + 1.6, S.pos.z - Math.sin(S.yaw) * .95);
+  else tmp.set(S.pos.x, S.pos.y + 1.6, S.pos.z);
+  camT.lerp(tmp, 1 - Math.exp(-(c ? 14 : aim ? 20 : 10) * dt));
+  if (c && S.lookIdle > 1.2 && c.v > 2) { S.yaw += wrap(c.h + Math.PI - S.yaw) * (1 - Math.exp(-2.5 * dt)); S.pitch += (.24 - S.pitch) * (1 - Math.exp(-2 * dt)); }
+  const want = c ? 8.5 + Math.abs(c.v) * .06 : aim ? 3.3 : (Math.hypot(S.vel.x, S.vel.z) > 6 ? 6.2 : 5.4);
+  S.camDist += (want - S.camDist) * (1 - Math.exp(-(aim ? 10 : 3) * dt));
+  off.set(Math.sin(S.yaw) * Math.cos(S.pitch), Math.sin(S.pitch), Math.cos(S.yaw) * Math.cos(S.pitch));
+  let dist = S.camDist;
+  for (let s = 1; s <= 24; s++) { tmp.copy(camT).addScaledVector(off, S.camDist * s / 24); if (solid(tmp) || tmp.y < .3) { dist = Math.max(.8, S.camDist * (s - 1) / 24); break; } }
+  camera.position.copy(camT).addScaledVector(off, dist); camera.lookAt(camT);
+  if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * 1.5); camera.position.x += R(-1, 1) * S.shake * .3; camera.position.y += R(-1, 1) * S.shake * .3; }
+  const fov = aim ? 48 : 62 + (c ? Math.min(Math.abs(c.v), 36) * .35 : 0);
+  if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
+  sky.position.copy(camera.position);
+  const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z);
+  if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 2.2; } else headlight.intensity = 0;
+  seaTick(t);
+  if (S.playing) { hudTick(dt); drawMap(getBlips(), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t); }
+}
+function frame() { const dt = Math.min(clock.getDelta(), .05); step(dt); renderer.render(scene, camera); requestAnimationFrame(frame); }
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+window.__game = { S, pl, cars, peds, agents, step, begin, save, camera, fire: () => { trigger = true; S.firing = true; } };
+frame();

@@ -1,0 +1,4 @@
+node_modules/
+*.fbx
+*.heapsnapshot
+.DS_Store

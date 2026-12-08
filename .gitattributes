@@ -1,0 +1,4 @@
+# Big binary assets: switch these to Git LFS (git lfs track) once models and textures grow past a few MB each
+*.glb binary
+*.png binary
+*.jpg binary

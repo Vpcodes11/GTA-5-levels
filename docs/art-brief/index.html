@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunreach Bay art brief</title>
+<meta name="claude:search" content="An art brief for generating the textures, billboard ads and character portraits of the Sunreach Bay browser game with an image AI. Each of 13 assets has its file name, size, where it appears in the game and a ready-to-copy prompt, with a checklist to track progress. Like a game studio's asset list or art request sheet.">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a studio's production sheet, practical and warm, matching the game's sunset colours.
+   IDEA: a numbered art request list a lead hands to an artist.
+   PICTURE: the progress strip of 13 asset tiles at the top, which fill in as each is ticked off.
+   COLOUR and TYPE: plum ink #1c1222 ground, sunset orange #ff7a35 accent, cream text, Anton headings, Archivo body.
+   LAYOUT: one calm column of cards, each with name, size, use and a prompt with Copy. */
+:root{color-scheme:dark;--bg:#1c1222;--card:#28192f;--ink:#fff4e6;--muted:#cdbfd4;--sun:#ff7a35;--gold:#ffd23f;--ok:#8ee07a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1{font:400 clamp(40px,7vw,64px)/1.02 Anton,Impact,sans-serif;margin:0 0 10px;letter-spacing:.01em;text-wrap:balance}
+h1 span{color:var(--sun)}
+.lead{font-size:17px;color:#ffe9d6;max-width:64ch;margin:0 0 22px}
+.strip{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:6px;margin:0 0 8px}
+.strip i{height:38px;border-radius:5px;background:rgba(255,244,230,.08);border:1px solid rgba(255,244,230,.14);transition:background .3s}
+.strip i.done{background:var(--ok);border-color:var(--ok)}
+.count{font-weight:600;color:var(--muted);margin:0 0 28px}
+.steps{background:var(--card);border-radius:10px;padding:18px 22px;margin:0 0 28px}
+.steps h2,.group{font:400 26px/1.1 Anton,Impact,sans-serif;letter-spacing:.02em;margin:0 0 10px}
+.steps ol{margin:0;padding-left:22px}.steps li{margin:4px 0}
+.style{border-left:4px solid var(--gold);padding:10px 14px;background:rgba(255,210,63,.07);border-radius:0 8px 8px 0;margin:0 0 30px}
+.style b{color:var(--gold)}
+.group{margin:34px 0 12px}
+.card{background:var(--card);border-radius:10px;padding:16px 18px;margin:0 0 14px;display:grid;gap:8px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.top label{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;cursor:pointer;min-height:44px}
+.top input{width:22px;height:22px;accent-color:var(--ok)}
+code{font:600 14px ui-monospace,Menlo,monospace;background:rgba(255,244,230,.1);padding:2px 7px;border-radius:4px;overflow-wrap:anywhere}
+.size{font-size:13px;font-weight:600;color:var(--bg);background:var(--gold);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.use{color:var(--muted);font-size:15px;margin:0}
+.prompt{position:relative;background:#140c18;border-radius:8px;padding:12px 14px 12px;font-size:15px;line-height:1.5;color:#f3e6da}
+.copy{float:right;margin:0 0 6px 10px;min-height:36px;padding:0 14px;border:0;border-radius:6px;background:var(--sun);color:var(--bg);font:800 14px Archivo,sans-serif;cursor:pointer}
+.copy:focus-visible,.top input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.card.done{opacity:.6}
+.note{color:var(--muted);font-size:14px;margin-top:36px}
+@media(max-width:600px){.strip{grid-template-columns:repeat(13,minmax(0,1fr));gap:3px}.strip i{height:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Sunreach Bay <span>art brief</span></h1>
+  <p class="lead">Thirteen images for ChatGPT to make. Every one has a slot waiting in the game. Until an image arrives, the game keeps its built-in art.</p>
+  <div class="strip" id="strip" aria-hidden="true"></div>
+  <p class="count" id="count">0 of 13 done</p>
+
+  <div class="steps">
+    <h2>How it works</h2>
+    <ol>
+      <li>Copy a prompt below into ChatGPT and generate the image at the size shown.</li>
+      <li>Download it and rename it to the file name on its card.</li>
+      <li>Attach the images in your chat with Claude, a few at a time or all together.</li>
+      <li>Claude fixes seams and sizes, puts them in the game, and publishes the new version.</li>
+    </ol>
+  </div>
+
+  <p class="style"><b>Style rules for every prompt:</b> a sunny, slightly stylised coastal city at golden hour. Everything must be original: no real brands or logos, no real people, and nothing copied from existing video games.</p>
+
+  <div id="list"></div>
+
+  <p class="note">The checklist is kept in this browser only. Tiling textures do not need to be perfect; Claude blends the edges so they repeat without visible seams.</p>
+</div>
+<script>
+{
+const STYLE = ' Original artwork only: no real brands, logos, real people, or anything copied from existing video games.';
+const A = [
+ ['Buildings', 'facade-wall.png', '1024 × 1024', 'Walls of ordinary buildings across the city. Lit windows at night are worked out from the glass automatically.',
+  'A flat, straight-on texture of an apartment building facade, filling the whole image edge to edge with exactly 4 columns and 4 rows of identical window bays (16 bays in total, all the same size). Each bay has two tall rectangular windows with dark blue-grey glass and light frames, set in warm cream stucco with light weathering. Even daylight, no perspective, no sky, no ground, no doors, no balconies, no shadows from outside objects. Seamless and tileable.'],
+ ['Buildings', 'facade-glass.png', '1024 × 1024', 'Downtown glass towers.',
+  'A flat, straight-on texture of a modern office tower curtain wall, filling the whole image edge to edge with exactly 4 columns and 4 rows of identical glass panels. Reflective blue-green glass with thin light-grey mullions and a soft sky reflection gradient. No perspective, no sky, no ground, no frame. Seamless and tileable.'],
+ ['Ground', 'asphalt.png', '1024 × 1024', 'Every road. The lane markings are drawn by the game, so leave them out.',
+  'A top-down, seamless, tileable texture of worn dark grey asphalt with fine aggregate, a few hairline cracks and faint oil stains. No lane markings, no text, even flat lighting, no shadows.'],
+ ['Ground', 'sidewalk.png', '1024 × 1024', 'The sidewalks around every block.',
+  'A top-down, seamless, tileable texture of light grey concrete sidewalk slabs in a grid of exactly 4 by 4 square slabs with thin joints, light wear and a few faint stains. Even flat lighting, no shadows, no objects.'],
+ ['Ground', 'sand.png', '1024 × 1024', 'The beach.',
+  'A top-down, seamless, tileable texture of warm golden beach sand with soft ripples, tiny shell fragments and footprints worn smooth. Even flat lighting, no objects, no water.'],
+ ['Ground', 'dry-grass.png', '1024 × 1024', 'The land around the city and the hills.',
+  'A top-down, seamless, tileable texture of dry golden Southern California grass mixed with patches of dusty dirt and small pebbles. Even flat lighting, no shadows, no objects.'],
+ ['Ground', 'lawn.png', '1024 × 1024', 'The city parks.',
+  'A top-down, seamless, tileable texture of a well-kept green park lawn with slight colour variation and a few clover patches. Even flat lighting, no shadows, no objects.'],
+ ['Billboards', 'billboard-1.png', '1536 × 1024 (landscape)', 'Rooftop billboard for a burger chain.',
+  'Billboard advertisement artwork for a fictional beach burger restaurant called "BIG WAVE BURGERS". A juicy burger riding a cartoon wave, bold retro Californian graphic style, large readable brand name, short slogan "Ride the flavor". Flat graphic illustration filling the whole frame, with the brand name and slogan kept in the middle band, away from the top and bottom edges. No billboard frame or scenery around it.'],
+ ['Billboards', 'billboard-2.png', '1536 × 1024 (landscape)', 'Rooftop billboard for a sunscreen.',
+  'Billboard advertisement artwork for a fictional sunscreen brand called "SOLARA SPF 50". A bright orange sun over a turquoise sea and a stylised bottle, clean summery graphic style, large readable brand name, short slogan "Stay golden". Fills the whole frame, with the brand name and slogan kept in the middle band, away from the top and bottom edges. No billboard frame or scenery around it.'],
+ ['Billboards', 'billboard-3.png', '1536 × 1024 (landscape)', 'Rooftop billboard for a car dealer.',
+  'Billboard advertisement artwork for a fictional car dealership called "KESTREL MOTORS". A sleek original sports coupe (not a real car model) on a coastal road at sunset, bold modern graphic style, large readable brand name, short slogan "Own the coast". Fills the whole frame, with the brand name and slogan kept in the middle band, away from the top and bottom edges. No billboard frame or scenery around it.'],
+ ['Billboards', 'billboard-4.png', '1536 × 1024 (landscape)', 'Rooftop billboard for an estate agent.',
+  'Billboard advertisement artwork for a fictional real estate agency called "CORAL STRAND REALTY". A pastel beach house with palm trees, friendly sunny graphic style, large readable brand name, short slogan "Your place in the sun". Fills the whole frame, with the brand name and slogan kept in the middle band, away from the top and bottom edges. No billboard frame or scenery around it.'],
+ ['Characters', 'portrait-rico.png', '1024 × 1024', 'Shown beside Rico’s lines of dialogue.',
+  'Head-and-shoulders character portrait of Rico, an original character: a charismatic fixer in his 40s from a sunny coastal city, short dark hair, light stubble, open-collared patterned short-sleeve shirt, a gold chain, confident half-smile. Stylised 3D-render look, face centred, plain sunset-orange background, no text.'],
+ ['Characters', 'portrait-dee.png', '1024 × 1024', 'Shown beside Dee’s lines during the bank job.',
+  'Head-and-shoulders character portrait of Dee, an original character: a sharp, calm heist planner in her 30s, cropped hair, dark bomber jacket, small hoop earrings, determined expression. Stylised 3D-render look, face centred, plain teal background, no text.'],
+];
+const KEY = 'sunreach-brief-done';
+let done = {}; try { done = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+const list = document.getElementById('list'), strip = document.getElementById('strip');
+let last = '';
+A.forEach(([grp, file, size, use, prompt], i) => {
+  if (grp !== last) { const h = document.createElement('h2'); h.className = 'group'; h.textContent = grp; list.append(h); last = grp; }
+  const c = document.createElement('article'); c.className = 'card'; c.id = 'a' + i;
+  c.innerHTML = '<div class="top"><label><input type="checkbox"><code></code></label><span class="size"></span></div><p class="use"></p><div class="prompt"><button class="copy" type="button">Copy</button><span></span></div>';
+  c.querySelector('code').textContent = file; c.querySelector('.size').textContent = size; c.querySelector('.use').textContent = use;
+  c.querySelector('.prompt span').textContent = prompt + STYLE;
+  const cb = c.querySelector('input'); cb.checked = !!done[file]; cb.setAttribute('aria-label', 'Done: ' + file);
+  cb.addEventListener('change', () => { done[file] = cb.checked; try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} render(); });
+  const btn = c.querySelector('.copy');
+  btn.addEventListener('click', async () => { try { await navigator.clipboard.writeText(prompt + STYLE); btn.textContent = 'Copied'; } catch (e) { btn.textContent = 'Select the text to copy'; } setTimeout(() => btn.textContent = 'Copy', 1800); });
+  list.append(c); strip.append(document.createElement('i'));
+});
+function render() {
+  const n = A.filter(a => done[a[1]]).length;
+  [...strip.children].forEach((t, i) => t.classList.toggle('done', !!done[A[i][1]]));
+  A.forEach((a, i) => document.getElementById('a' + i).classList.toggle('done', !!done[a[1]]));
+  document.getElementById('count').textContent = n + ' of 13 done';
+}
+render();
+}
+</script>
+</body>
+</html>

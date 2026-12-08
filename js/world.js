@@ -1,0 +1,251 @@
+// The city: renderer, sky, light, time of day, buildings, props, collision grid and road grid.
+import { T, R, pick, clamp, std, $, rnd } from './util.js';
+import { S } from './state.js';
+
+export const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+export const scene = new T.Scene();
+scene.fog = new T.Fog(0xf7c28c, 140, 560);
+export const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
+
+// ---------- layout ----------
+export const P = 44, HB = 16, IS = [-3, -2, -1, 0, 1, 2, 3], JS = [-3, -2, -1, 0, 1, 2], LO = 2.9;
+export const CITY = { x0: -160, x1: 160, z0: -160, z1: 116 }, SHORE = 172;
+export const nodeX = k => (k - 3.5) * P, nodeZ = k => (k - 3.5) * P;
+export const blocks = [], mapB = [], parks = [];
+
+// ---------- collision grid ----------
+const GS = 16, grid = new Map(), EMPTY = [];
+export function addBox(b) {
+  for (let gx = Math.floor((b.x0 - 1.5) / GS); gx <= Math.floor((b.x1 + 1.5) / GS); gx++)
+    for (let gz = Math.floor((b.z0 - 1.5) / GS); gz <= Math.floor((b.z1 + 1.5) / GS); gz++) {
+      const k = gx * 1000 + gz; (grid.get(k) || grid.set(k, []).get(k)).push(b);
+    }
+}
+export const near = (x, z) => grid.get(Math.floor(x / GS) * 1000 + Math.floor(z / GS)) || EMPTY;
+export const slabAt = (x, z) => { const i = Math.round(x / P), j = Math.round(z / P); return i >= -3 && i <= 3 && j >= -3 && j <= 2 && Math.abs(x - i * P) < HB && Math.abs(z - j * P) < HB; };
+export function ground(x, z, y) {
+  let g = slabAt(x, z) ? 0.18 : z > CITY.z1 ? 0.02 : 0;
+  for (const b of near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y >= b.top - 0.35) g = Math.max(g, b.top);
+  return g;
+}
+export function solid(p) {
+  for (const b of near(p.x, p.z)) if (p.y < b.top + .25 && p.x > b.x0 - .25 && p.x < b.x1 + .25 && p.z > b.z0 - .25 && p.z < b.z1 + .25) return true;
+  return false;
+}
+// line of sight between two points, ignoring thin props
+export function los(ax, ay, az, bx, by, bz) {
+  const d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.ceil(d / 1.5), p = { x: 0, y: 0, z: 0 };
+  for (let i = 1; i < n; i++) {
+    const f = i / n; p.x = ax + (bx - ax) * f; p.y = ay + (by - ay) * f; p.z = az + (bz - az) * f;
+    for (const b of near(p.x, p.z)) if (b.big && p.y < b.top && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1) return false;
+  }
+  return true;
+}
+// push a walking circle out of buildings and props
+export function collideCircle(p, r) {
+  for (const b of near(p.x, p.z)) {
+    if (p.y >= b.top - .3) continue;
+    const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-6) { const d = Math.sqrt(d2); p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+    else { const l = p.x - b.x0, rr = b.x1 - p.x, f = p.z - b.z0, bk = b.z1 - p.z, m = Math.min(l, rr, f, bk); if (m === l) p.x = b.x0 - r; else if (m === rr) p.x = b.x1 + r; else if (m === f) p.z = b.z0 - r; else p.z = b.z1 + r; }
+  }
+}
+
+// ---------- road grid ----------
+export const node = a => ({ x: nodeX(a[0]), z: nodeZ(a[1]) });
+export const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+export function nbrs(a) { const r = []; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = a[0] + dx, z = a[1] + dz; if (x >= 0 && x < 8 && z >= 0 && z < 7) r.push([x, z]); } return r; }
+export function lanePt(a, b, end) { const A = node(a), B = node(b); let fx = B.x - A.x, fz = B.z - A.z; const l = Math.hypot(fx, fz); fx /= l; fz /= l; const Q = end ? B : A, s = end ? -8 : 8; return { x: Q.x - fz * LO + fx * s, z: Q.z + fx * LO + fz * s }; }
+export const nearestNode = (x, z) => [clamp(Math.round(x / P + 3.5), 0, 7), clamp(Math.round(z / P + 3.5), 0, 6)];
+
+// ---------- sky and light ----------
+export const sunDir = new T.Vector3(), moonDir = new T.Vector3(.35, .62, -.7).normalize(), lightDir = new T.Vector3();
+const skyU = { sd: { value: sunDir }, md: { value: moonDir }, top: { value: new T.Color() }, hor: { value: new T.Color() }, glow: { value: 1 }, night: { value: 0 } };
+export const sky = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({
+  side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
+  vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: 'varying vec3 v;uniform vec3 sd,md,top,hor;uniform float glow,night;float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}void main(){float h=v.y;vec3 c=h>0.?mix(hor,top,pow(h,.5)):hor*.92;float s=max(dot(v,sd),0.);c+=glow*(vec3(1.,.85,.6)*pow(s,300.)*1.5+vec3(1.,.7,.4)*pow(s,8.)*.3);if(h>0.)c+=step(.9975,hs(floor(v*260.)))*night*smoothstep(0.,.25,h)*.9;c+=night*vec3(.92,.94,1.)*smoothstep(.9993,.9996,dot(v,md));gl_FragColor=vec4(c,1.);}'
+}));
+scene.add(sky);
+const hemi = new T.HemisphereLight(0xc9dcff, 0x9a7350, 0.62); scene.add(hemi);
+export const sun = new T.DirectionalLight(0xffdcb0, 1.05);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 400 });
+sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+export const headlight = new T.SpotLight(0xfff0d0, 0, 55, 0.55, 0.5, 1); scene.add(headlight, headlight.target);
+export const lampMat = std(0xfff2c8, { emissive: 0xffd890, emissiveIntensity: .1 });
+export const headMat = std(0xfff6dc, { emissive: 0xfff0c0, emissiveIntensity: .12 });
+
+// ---------- time of day ----------
+const KF = [[0, 0x0a1230, 0x1a2546, 0x3a4c80, 0x2c2824, .6, 0x9fb4e8, .32], [5, 0x0c1534, 0x24355a, 0x3a4c80, 0x2c2824, .6, 0x9fb4e8, .32], [6.5, 0x4a6aa8, 0xf4b27c, 0xb7c4e0, 0x7a5a40, .5, 0xffc890, .55], [9, 0x3a78c8, 0xcfe2f2, 0xcfe0ff, 0x9a7f5a, .65, 0xfff1dc, 1], [15.5, 0x3a78c8, 0xd6e6f2, 0xcfe0ff, 0x9a7f5a, .65, 0xfff1dc, 1], [17.5, 0x3d6bb6, 0xfcc48e, 0xc9dcff, 0x9a7350, .62, 0xffd6a0, 1.05], [19, 0x34406e, 0xf08a5c, 0x8a80b0, 0x5a4038, .48, 0xff9a60, .45], [20.5, 0x0e1838, 0x2a3360, 0x3a4c80, 0x2c2824, .6, 0x9fb4e8, .32], [24, 0x0a1230, 0x1a2546, 0x3a4c80, 0x2c2824, .6, 0x9fb4e8, .32]]
+  .map(k => [k[0], ...[1, 2, 3, 4].map(i => new T.Color(k[i])), k[5], new T.Color(k[6]), k[7]]);
+export let nf = 0;
+let facadeMats = [];
+// materials that image assets can replace (see assets.js)
+export const mats = { ads: [] }, bldgs = [];
+export function applyTime() {
+  const hour = S.hour; let i = 0; while (KF[i + 1][0] <= hour) i++;
+  const a = KF[i], b = KF[i + 1], f = (hour - a[0]) / (b[0] - a[0]), L = (k, dst) => dst.copy(a[k]).lerp(b[k], f);
+  L(1, skyU.top.value); L(2, skyU.hor.value); L(2, scene.fog.color); L(3, hemi.color); L(4, hemi.groundColor);
+  hemi.intensity = a[5] + (b[5] - a[5]) * f; L(6, sun.color); sun.intensity = a[7] + (b[7] - a[7]) * f;
+  const an = (hour - 5.5) / 13.5 * Math.PI; sunDir.set(Math.cos(an), Math.sin(an) * .85, .55).normalize();
+  lightDir.copy(sunDir.y > .04 ? sunDir : moonDir);
+  skyU.glow.value = clamp(sunDir.y * 6 + .3, 0, 1);
+  nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
+  skyU.night.value = nf;
+  for (const m of facadeMats) m.emissiveIntensity = nf * .95;
+  lampMat.emissiveIntensity = .1 + nf * 1.4; for (const m of mats.ads) m.emissiveIntensity = .05 + nf * .7; headMat.emissiveIntensity = .12 + nf * 1.3;
+}
+
+// ---------- sea ----------
+let seaGeo, seaBase, foam;
+export function seaTick(t) {
+  const a = seaGeo.attributes.position.array;
+  for (let n = 0; n < a.length; n += 3) a[n + 2] = Math.sin(seaBase[n] * .045 + t * 1.1) * .22 + Math.cos(seaBase[n + 1] * .06 + t * .8) * .18;
+  seaGeo.attributes.position.needsUpdate = true; seaGeo.computeVertexNormals();
+  foam.position.z = SHORE + Math.sin(t * .9) * 1.2; foam.material.opacity = .35 + Math.sin(t * .9 + 1) * .2;
+}
+
+// ---------- building the city ----------
+const inst = {};
+const M = (k, geo, mat, x = 0, y = 0, z = 0, c) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.userData = { k, c }; return m; };
+function stamp(g) { g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) return; const e = inst[o.userData.k] || (inst[o.userData.k] = { geo: o.geometry, mat: o.material, list: [] }); e.list.push([o.matrixWorld.clone(), o.userData.c]); }); }
+function bake() { for (const k in inst) { const { geo, mat, list } = inst[k]; const im = new T.InstancedMesh(geo, mat, list.length); list.forEach(([m, c], i) => { im.setMatrixAt(i, m); if (c) im.setColorAt(i, c); }); im.castShadow = im.receiveShadow = true; scene.add(im); } }
+function plane(w, d, mat, x, y, z) { const m = new T.Mesh(new T.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
+
+function facade(glass) {
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 256; return c; };
+  const c = mk(), e = mk(), g = c.getContext('2d'), q = e.getContext('2d');
+  q.fillStyle = '#000'; q.fillRect(0, 0, 256, 256);
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    const X = cx * 64, Y = cy * 64;
+    if (glass) {
+      g.fillStyle = '#a9c3d6'; g.fillRect(X, Y, 64, 64);
+      const gr = g.createLinearGradient(X, Y, X + 64, Y + 64); gr.addColorStop(0, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(40,60,90,.35)');
+      g.fillStyle = gr; g.fillRect(X, Y, 64, 64); g.fillStyle = '#e9eef2'; g.fillRect(X, Y, 64, 4); g.fillRect(X, Y, 2, 64); g.fillRect(X + 32, Y, 2, 64);
+      for (const wx of [2, 34]) if (rnd() < .45) { q.fillStyle = pick(['#ffd88a', '#ffe9b8', '#cfe6ff']); q.fillRect(X + wx, Y + 4, 30, 60); }
+    } else {
+      g.fillStyle = '#fff'; g.fillRect(X, Y, 64, 64);
+      for (const wx of [7, 37]) {
+        g.fillStyle = '#d8d2c8'; g.fillRect(X + wx - 2, Y + 12, 24, 40);
+        const gr = g.createLinearGradient(0, Y + 14, 0, Y + 50); gr.addColorStop(0, '#88a7bf'); gr.addColorStop(1, '#3d5468');
+        g.fillStyle = gr; g.fillRect(X + wx, Y + 14, 20, 36); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(X + wx, Y + 14, 20, 3);
+        if (rnd() < .4) { q.fillStyle = pick(['#ffc870', '#ffdca0', '#ffe9c8']); q.fillRect(X + wx, Y + 14, 20, 36); }
+      }
+    }
+  }
+  const Tx = cv => { const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t; };
+  return [Tx(c), Tx(e)];
+}
+
+export let mapBase;
+export function buildWorld() {
+  plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
+  plane(2400, 64, mats.sand = std(0xf0d9a6), 0, -0.02, 148);
+  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42), 0, 0, (CITY.z0 + CITY.z1) / 2);
+  plane(320, 6, std(0xa47b52), 0, 0.02, 119);
+  seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
+  const sea = new T.Mesh(seaGeo, new T.MeshPhongMaterial({ color: 0x2a86a8, specular: 0xffd6a8, shininess: 60, flatShading: true }));
+  sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
+  seaBase = seaGeo.attributes.position.array.slice();
+  foam = plane(2400, 3, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 }), 0, -0.01, SHORE);
+
+  const dash = [];
+  for (let k = 0; k < 8; k++) { const x = nodeX(k); for (let z = CITY.z0 + 3; z < CITY.z1 - 3; z += 5) { if ([0, 1, 2, 3, 4, 5, 6].some(j => Math.abs(z - nodeZ(j)) < 7)) continue; dash.push([x, z, 0]); } }
+  for (let k = 0; k < 7; k++) { const z = nodeZ(k); for (let x = CITY.x0 + 3; x < CITY.x1 - 3; x += 5) { if ([0, 1, 2, 3, 4, 5, 6, 7].some(i => Math.abs(x - nodeX(i)) < 7)) continue; dash.push([x, z, 1]); } }
+  { const im = new T.InstancedMesh(new T.BoxGeometry(0.22, 0.02, 2.6), std(0xf2c230), dash.length), o = new T.Object3D(); dash.forEach(([x, z, r], i) => { o.position.set(x, 0.01, z); o.rotation.y = r ? Math.PI / 2 : 0; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.receiveShadow = true; scene.add(im); }
+
+  const [texW, emW] = facade(0), [texG, emG] = facade(1);
+  const wallMats = [0xf1e3c8, 0xe9b48f, 0xf2c6c2, 0xcfe3d4, 0xfaf6ee, 0xd9d4cc, 0xe8d08f].map(c => std(c, { map: texW, emissiveMap: emW, emissive: 0xffffff, emissiveIntensity: 0 }));
+  const glassMats = [0xbcd4ea, 0x9fd0cf, 0xe6d3a8, 0xb8bfd6].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0 }));
+  facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
+  const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
+  function building(x, z, w, d, h, glass, base = 0.18) {
+    const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, su = [d, d, 0, 0, w, w];
+    for (let f = 0; f < 6; f++) { const sx = Math.max(1, Math.round(su[f] / 4)) / 4, sy = Math.max(1, Math.round(h / 4)) / 4; for (let v = 0; v < 4; v++) { const k = f * 4 + v; uv.setXY(k, uv.getX(k) * sx, uv.getY(k) * sy); } }
+    const wm = pick(glass ? glassMats : wallMats), m = new T.Mesh(g, [wm, wm, roofMat, roofMat, wm, wm]);
+    m.position.set(x, base + h / 2, z); m.castShadow = m.receiveShadow = true; scene.add(m);
+    addBox({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: base + h, big: true }); mapB.push([x, z, w, d, glass ? '#8a98a8' : '#9d968c']);
+    if (h > 10 && rnd() < .6) { const a = new T.Mesh(new T.BoxGeometry(R(2, 4), 1.4, R(2, 4)), roofMat); a.position.set(x + R(-w / 4, w / 4), base + h + .7, z + R(-d / 4, d / 4)); a.castShadow = true; scene.add(a); }
+    bldgs.push({ x, z, w, d, top: base + h, glass });
+    return base + h;
+  }
+  const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 6), trunkMat = std(0x8a6a48), leafGeo = new T.BoxGeometry(0.9, 0.06, 3.4), leafMat = std(0x4d8a3c);
+  const canopyGeo = new T.IcosahedronGeometry(1, 0), canopyMat = std(0x5c8f40, { flatShading: true });
+  function palm(x, z, base = 0.18) {
+    const h = R(7, 11), g = new T.Group(); g.position.set(x, base, z); g.rotation.set(R(-.1, .1), R(0, 6.3), R(-.12, .12));
+    const t = M('trunk', trunkGeo, trunkMat, 0, h / 2, 0); t.scale.y = h; g.add(t);
+    for (let i = 0; i < 8; i++) { const p = new T.Group(), q = new T.Group(); p.position.y = h; p.rotation.y = i / 8 * Math.PI * 2 + R(-.2, .2); q.rotation.x = R(.25, .55); q.add(M('leaf', leafGeo, leafMat, 0, 0, 1.5)); p.add(q); g.add(p); }
+    stamp(g); addBox({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, top: base + h });
+  }
+  function tree(x, z, base = 0.18) {
+    const g = new T.Group(); g.position.set(x, base, z); const t = M('trunk', trunkGeo, trunkMat, 0, 1.2, 0); t.scale.y = 2.4; g.add(t);
+    const s = R(1.8, 2.6), c = M('canopy', canopyGeo, canopyMat, 0, 2.4 + s * .7, 0); c.scale.setScalar(s); c.rotation.y = R(0, 3); g.add(c);
+    stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 5 });
+  }
+  const poleGeo = new T.CylinderGeometry(0.07, 0.1, 6.5, 6), armGeo = new T.BoxGeometry(0.08, 0.08, 1.8), lampGeo = new T.BoxGeometry(0.3, 0.12, 0.6), poleMat = std(0x55585e);
+  function lamp(x, z, ry) { const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; g.add(M('pole', poleGeo, poleMat, 0, 3.25, 0), M('arm', armGeo, poleMat, 0, 6.4, 0.85), M('lampb', lampGeo, lampMat, 0, 6.32, 1.6)); stamp(g); addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 6.6 }); }
+
+  for (const i of IS) for (const j of JS) {
+    const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
+    const isPark = (i === -2 && j === 0) || (i === 2 && j === -2) || (!beach && d > 2 && rnd() < .08 && !(i === -3 && j === -1));
+    blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB });
+    const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI);
+    if (isPark) {
+      const gr = new T.Mesh(new T.BoxGeometry(HB * 2 - 6, 0.06, HB * 2 - 6), grassMat); gr.position.set(cx, 0.2, cz); gr.receiveShadow = true; scene.add(gr); parks.push([cx, cz]);
+      for (let n = 0; n < 9; n++) (rnd() < .5 ? tree : palm)(cx + R(-11, 11), cz + R(-11, 11), 0.23); continue;
+    }
+    const tall = d < 1.7, glassy = tall || d < 2.4 && rnd() < .4, hgt = () => beach ? R(5, 13) : tall ? R(40, 105) : d < 2.6 ? R(14, 40) : R(8, 24);
+    if (tall && rnd() < .55 || !beach && rnd() < .2) { const h = hgt(), w = R(20, 26), dd = R(20, 26), top = building(cx, cz, w, dd, h, glassy); if (tall && rnd() < .7) building(cx, cz, w * .62, dd * .62, R(12, 35), glassy, top); }
+    else for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { if (rnd() < .12) { palm(cx + lx * 7, cz + lz * 7); continue; } building(cx + lx * 7 + R(-.5, .5), cz + lz * 7 + R(-.5, .5), R(9, 12), R(9, 12), hgt(), glassy && rnd() < .6); }
+    if (beach || rnd() < .35) for (const sx of [-1, 1]) palm(cx + sx * R(4, 12), cz + HB - 0.5);
+  }
+  for (let x = -150; x <= 150; x += R(9, 14)) palm(x, 122 + R(0, 2), 0.02);
+  for (let n = 0; n < 14; n++) palm(R(-300, 300), R(130, 160), 0);
+  const hillMat = std(0xa39058, { flatShading: true });
+  for (let n = 0; n < 26; n++) {
+    const a = R(-1, 1), ang = n < 18 ? -Math.PI / 2 + a * 1.1 : pick([0, Math.PI]) + a * .35, dd = R(330, 560);
+    const h = new T.Mesh(new T.DodecahedronGeometry(1, 1), hillMat); h.scale.set(R(60, 140), R(35, 110), R(60, 120)); h.position.set(Math.cos(ang) * dd, -12, Math.sin(ang) * dd); h.rotation.y = R(0, 3); scene.add(h);
+  }
+  bake();
+
+  // rooftop billboards for made-up brands; image assets can replace the placeholder art
+  const ADS = [['BIG WAVE', 'BURGERS', '#e8452c', '#ffd23f'], ['SOLARA', 'SPF 50 SUNSCREEN', '#ff8a3d', '#fff4e6'], ['KESTREL', 'MOTORS', '#1d2b53', '#9fd3e0'], ['CORAL STRAND', 'REALTY', '#2e7d5b', '#f0e6c8']];
+  ADS.forEach(([a, b, bg, fg]) => {
+    const c = document.createElement('canvas'); c.width = 768; c.height = 384; const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 768, 384); gr.addColorStop(0, bg); gr.addColorStop(1, '#1c1222'); g.fillStyle = gr; g.fillRect(0, 0, 768, 384);
+    g.fillStyle = fg; g.textAlign = 'center'; g.font = '900 120px Impact, Anton, sans-serif'; g.fillText(a, 384, 190); g.font = '700 44px Archivo, sans-serif'; g.fillText(b, 384, 270);
+    const t = new T.CanvasTexture(c); mats.ads.push(std(0xffffff, { map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0 }));
+  });
+  const postMat = std(0x55585e), backMat = std(0x3a3c40), postGeo = new T.BoxGeometry(.3, 3, .3), panelGeo = new T.PlaneGeometry(12, 6), backGeo = new T.BoxGeometry(12.4, 6.4, .3);
+  let n = 0;
+  for (const b of bldgs) {
+    if (n >= 14 || b.top < 10 || b.top > 50 || b.w < 9 || rnd() > .35) continue;
+    const g = new T.Group(), side = Math.floor(rnd() * 4), ry = [0, Math.PI, Math.PI / 2, -Math.PI / 2][side];
+    g.position.set(b.x, b.top, b.z); g.rotation.y = ry;
+    for (const px of [-4, 4]) { const p = new T.Mesh(postGeo, postMat); p.position.set(px, 1.5, 0); g.add(p); }
+    const back = new T.Mesh(backGeo, backMat); back.position.set(0, 5.6, -.2); back.castShadow = true; g.add(back);
+    const pan = new T.Mesh(panelGeo, mats.ads[n % mats.ads.length]); pan.position.set(0, 5.6, 0); g.add(pan);
+    scene.add(g); n++;
+  }
+
+  // minimap base image
+  const MS = 2, MW = 640; mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MW * MS;
+  const g = mapBase.getContext('2d'), m = v => (v + MW / 2) * MS;
+  g.fillStyle = '#b9a874'; g.fillRect(0, 0, MW * MS, MW * MS);
+  g.fillStyle = '#e9d4a0'; g.fillRect(0, m(CITY.z1), MW * MS, m(SHORE) - m(CITY.z1)); g.fillStyle = '#3f8fb2'; g.fillRect(0, m(SHORE), MW * MS, MW * MS);
+  g.fillStyle = '#4a4c52'; g.fillRect(m(CITY.x0), m(CITY.z0), (CITY.x1 - CITY.x0) * MS, (CITY.z1 - CITY.z0) * MS);
+  g.fillStyle = '#c9c2b5'; for (const b of blocks) g.fillRect(m(b.x0), m(b.z0), HB * 2 * MS, HB * 2 * MS);
+  g.fillStyle = '#86ab5c'; for (const [x, z] of parks) g.fillRect(m(x - HB + 3), m(z - HB + 3), (HB * 2 - 6) * MS, (HB * 2 - 6) * MS);
+  for (const [x, z, w, d, c] of mapB) { g.fillStyle = c; g.fillRect(m(x - w / 2), m(z - d / 2), w * MS, d * MS); }
+}
+
+export function district(x, z) {
+  if (z > 110) return 'Coral Strand'; if (Math.hypot(x, z + 22) < 62) return 'Downtown'; if (z < -100) return 'Palmera Heights';
+  if (x > 100) return 'Ironworks'; if (x < -100) return 'Old Mission'; return 'Midtown';
+}

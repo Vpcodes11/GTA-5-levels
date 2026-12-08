@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunreach Bay</title>
+<meta name="claude:search" content="A third-person 3D open-world crime game you play in the browser. Drive and steal cars, fight with fists, a pistol or an SMG, escape police chases and roadblocks, and play four story missions including a bank getaway and a street race, across a coastal city with day and night, synthesized radio stations, shops and saving. Level 3 of an open-world sandbox in the style of crime and driving games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<div id="load">Loading the city…</div>
+<div id="app"></div>
+<div id="hud" hidden>
+  <canvas id="map" width="360" height="360" aria-label="Minimap"></canvas>
+  <div id="hp" class="bar" title="Health"><i></i></div>
+  <div id="ar" class="bar" title="Armor" hidden><i></i></div>
+  <div id="tr" class="sh">
+    <div id="clock">17:00</div><div id="money">$500</div>
+    <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+    <div id="wpn"><b id="wname">Fists</b><span id="wammo"></span></div>
+  </div>
+  <div id="obj" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="say" class="sh" hidden></div>
+  <div id="prompt" hidden></div>
+  <div id="area" class="sh"><b id="dname">Midtown</b></div>
+  <div id="speed" class="sh" hidden><span id="kmh">0</span><small>km/h</small><span class="cb"><i id="carhp"></i></span></div>
+  <div id="help" class="sh"></div>
+  <div id="cross" hidden></div>
+  <div id="hurt"></div>
+  <div id="fade"></div>
+  <div id="banner" class="sh" hidden><b id="bt"></b><span id="bs"></span></div>
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bCar" type="button">CAR</button><button id="bAim" type="button">AIM</button><button id="bFire" type="button">FIRE</button>
+    <button id="bWpn" type="button">SWAP</button><button id="bJump" type="button">JUMP</button><button id="bAct" type="button">RUN</button>
+  </div>
+</div>
+<div id="shop" hidden role="dialog" aria-labelledby="shopT">
+  <div class="panel">
+    <h2 id="shopT">Bullseye Arms</h2>
+    <p>No questions, no refunds.</p>
+    <ul id="shopList"></ul>
+    <footer><span id="shopCash"></span><button id="shopClose" type="button">Leave</button></footer>
+  </div>
+</div>
+<div id="start">
+  <div class="card">
+    <h1>Sunreach Bay</h1>
+    <p>Level 3. Rico has four jobs for you: a stolen-car delivery, a bank getaway, a turf war with the Saltdogs and a street race. Steal cars, buy guns at Bullseye Arms, lose the heat at the Fresh Coat respray, and save at your safehouse.</p>
+    <div class="btns"><button id="play" class="big" type="button">Play</button><button id="cont" class="big alt" type="button" hidden>Continue</button></div>
+    <ul class="keys">
+      <li><kbd>W A S D</kbd> move or drive</li>
+      <li><kbd>Shift</kbd> run</li>
+      <li><kbd>Space</kbd> jump or handbrake</li>
+      <li><kbd>E</kbd> car</li>
+      <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> weapon</li>
+      <li>right mouse aims, click attacks</li>
+      <li><kbd>R</kbd> radio</li>
+      <li>hold <kbd>T</kbd> to speed up time</li>
+    </ul>
+    <small>An original city, story and characters, made in the style of open-world crime games. Progress saves in this browser only.</small>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script>if(!window.THREE)document.getElementById('load').textContent='The 3D engine could not load. Check your connection and reload.'</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

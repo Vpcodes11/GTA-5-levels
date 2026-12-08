@@ -1,0 +1,10 @@
+const {chromium}=require('playwright');const fs=require('fs');
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:900,height:600}});
+ p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.log('console',m.text().slice(0,200))});
+ await p.goto('http://localhost:8766/convert.html');
+ console.log(JSON.stringify(await p.evaluate(()=>run())));
+ await p.evaluate(()=>pose(null,0,0));await p.screenshot({path:'ch_front.png'});
+ await p.evaluate(()=>pose('walk',.4,-.6));await p.screenshot({path:'ch_walk.png'});
+ await p.evaluate(()=>pose('run',.2,Math.PI/2));await p.screenshot({path:'ch_run.png'});
+ const b64=await p.evaluate(()=>exportGLB());fs.writeFileSync('player.glb',Buffer.from(b64,'base64'));console.log('glb bytes',fs.statSync('player.glb').size);
+ await b.close()})();

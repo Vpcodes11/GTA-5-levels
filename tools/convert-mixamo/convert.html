@@ -1,0 +1,23 @@
+<!DOCTYPE html><html><body style="margin:0;background:#c9b79c">
+<script src="lib/build/three.min.js"></script><script src="lib/examples/js/libs/fflate.min.js"></script>
+<script src="lib/examples/js/loaders/FBXLoader.js"></script><script src="lib/examples/js/exporters/GLTFExporter.js"></script>
+<script>
+const L=new THREE.FBXLoader();const load=f=>new Promise((res,rej)=>L.load(f,res,undefined,rej));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+window.run=async()=>{
+ const o=await load('player.fbx');await sleep(3000);
+ const tex=[];o.traverse(n=>{if(n.isMesh)[].concat(n.material).forEach(m=>{for(const k of ['map','normalMap','specularMap','emissiveMap','alphaMap','bumpMap'])if(m[k])tex.push([n.name,m.type,k,m[k].image?(m[k].image.width+'x'+m[k].image.height):'noimg',m.transparent,m.opacity])})});
+ const clips={};for(const [n,f] of [['walk','walk.fbx'],['run','run.fbx'],['jump','jump.fbx'],['punch','punch.fbx']]){const a=await load(f);const c=a.animations.find(c=>c.duration>.1);c.name=n;clips[n]=c}
+ window.O=o;window.C=clips;
+ // render preview
+ const r=new THREE.WebGLRenderer({antialias:true});r.setSize(900,600);document.body.appendChild(r.domElement);
+ const s=new THREE.Scene();s.background=new THREE.Color(0xc9b79c);s.add(new THREE.HemisphereLight(0xffffff,0x806040,.9));const d=new THREE.DirectionalLight(0xffffff,.8);d.position.set(2,4,3);s.add(d);
+ const box=new THREE.Box3().setFromObject(o),h=box.max.y-box.min.y;const g=new THREE.Group();o.scale.multiplyScalar(1.8/h);g.add(o);s.add(g);
+ const cam=new THREE.PerspectiveCamera(35,1.5,.1,100);cam.position.set(0,1.1,5);cam.lookAt(0,.95,0);
+ window.pose=(name,t,ry)=>{const mx=new THREE.AnimationMixer(o);if(name){const a=mx.clipAction(clips[name]);a.play();mx.update(t)}g.rotation.y=ry||0;r.render(s,cam);mx.stopAllAction()};
+ return tex};
+window.exportGLB=async()=>{
+ const ex=new THREE.GLTFExporter();const o=O;o.scale.set(.01,.01,.01);o.parent&&o.parent.remove(o);o.position.set(0,0,0);o.rotation.set(0,0,0);
+ o.animations=[];
+ return new Promise(res=>ex.parse(o,gl=>{const u=new Uint8Array(gl);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));res(btoa(s))},{binary:true,animations:Object.values(C),maxTextureSize:1024,onlyVisible:true,truncateDrawRange:true}))};
+</script></body></html>

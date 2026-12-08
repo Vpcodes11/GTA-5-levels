@@ -17,15 +17,19 @@ const specs = {
 };
 
 const templates = {};
+const HOSTED = { 'harbor-supercar.glb': '/_blob/5358a0b71febc77681ba8913b7d79947', 'traffic-sedan.glb': '/_blob/14f397c0312335d317265434f65fbc61' };
 export async function loadVehicleModels() {
   const loader = new GLTFLoader();
   await Promise.all(Object.entries(specs).map(async ([key, spec]) => {
-    try {
-      const url = new URL('../assets/vehicles/' + spec.file, import.meta.url);
-      const { scene } = await loader.loadAsync(url.href);
-      templates[key] = prepare(scene, spec);
-    } catch (error) {
-      console.warn('Using the procedural fallback for ' + spec.name, error);
+    // The published web build serves the models from its asset store; a local copy is served from assets/vehicles/.
+    const urls = [HOSTED[spec.file], new URL('../assets/vehicles/' + spec.file, import.meta.url).href].filter(Boolean);
+    for (const url of urls) {
+      try {
+        const { scene } = await loader.loadAsync(url);
+        templates[key] = prepare(scene, spec); return;
+      } catch (error) {
+        if (url === urls.at(-1)) console.warn('Using the procedural fallback for ' + spec.name, error);
+      }
     }
   }));
 }

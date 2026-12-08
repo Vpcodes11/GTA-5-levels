@@ -12,7 +12,7 @@ import { say, banner, toast, setObjective, money$, renderStars, fade } from './h
 import { sfx } from './audio.js';
 import { save } from './save.js';
 
-function markerMesh(color, r = 1.6, h = 2.4) {
+export function markerMesh(color, r = 1.6, h = 2.4) {
   const g = new T.Group();
   const cyl = new T.Mesh(new T.CylinderGeometry(r, r, h, 24, 1, true), new T.MeshBasicMaterial({ color, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false }));
   cyl.position.y = h / 2;
@@ -341,7 +341,7 @@ export function missionTick(dt, t) {
   giverTick(d, P0);
   for (const p of actors) animate(p, 0, false, dt, false, 0);
   if (cur) { if (cur.ready && !cineOn()) d.tick(cur, dt); }
-  else if (d) {
+  else if (d && !S.activity) {
     startMk.visible = true; startMk.position.set(d.start.x, .02, d.start.z);
     obj('Next job: ' + d.name + '. Meet ' + d.giver + ' at the yellow marker.', d.start);
     if (!S.myCar && near(S.pos, d.start, 1.8)) {
@@ -349,10 +349,10 @@ export function missionTick(dt, t) {
       else startMission(d);
     }
   }
-  if (cur || !d) startMk.visible = false;
+  if (cur || !d || S.activity) startMk.visible = false;
   objMk.visible = !!(cur && objTarget && !objTarget.noMk); if (objMk.visible) objMk.position.set(objTarget.x, .02, objTarget.z);
   for (const m of [startMk, objMk, ...Object.values(placeMk)]) { m.userData.ar.position.y = m.userData.h + 1.2 + Math.sin(t * 3) * .3; m.rotation.y += dt; }
-  setObjective(objText, objTarget);
+  if (!S.activity) setObjective(objText, objTarget);
 
   // places
   const foot = !S.myCar;

@@ -19,10 +19,11 @@ import { initPost, render } from './post.js';
 import { loadVehicleModels } from './vehicleModels.js';
 import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
+import { initActivities, activitiesTick, activityBlips } from './activities.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initMissions(); initHUD();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initMissions(); initActivities(); initHUD();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -174,7 +175,7 @@ function step(dt) {
   for (const p of peds) pedTick(p, dt);
   agentsTick(dt);
   if (S.playing) {
-    policeTick(dt, t); missionTick(dt, t);
+    policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
     if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
@@ -203,7 +204,7 @@ function step(dt) {
   const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z); lampsTick(dt, F.x, F.z);
   if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;
   seaTick(t);
-  if (S.playing) { hudTick(dt); drawMap(getBlips(), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t); }
+  if (S.playing) { hudTick(dt); drawMap(getBlips().concat(activityBlips()), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t); }
 }
 function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05); step(dt); render(); requestAnimationFrame(frame); }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });

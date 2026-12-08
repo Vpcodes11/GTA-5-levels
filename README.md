@@ -32,6 +32,10 @@ Then open http://localhost:8000.
 
 Eight missions in two acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Mission givers wait at the yellow markers and every job opens with a short cutscene.
 
+## Side activities
+
+Stop a car inside a pink marker (S on the map) to start a street race against three rivals: Ironworks Sprint ($1,500) and Old Mission Circuit ($2,000), with best times saved. Stop at the blue taxi stand (T) to take fares: pick up whoever is waiting, deliver them before the timer runs out, and earn a tip for a fast, clean ride. The shift ends when you run out of time, leave the cab or attract the police.
+
 ## Layout
 
 | Path | What it is |
@@ -47,6 +51,7 @@ Eight missions in two acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Salt
 | `js/combat.js` | Weapons, shooting, gang members and police on foot |
 | `js/police.js` | Wanted level, chases, roadblocks, busted / wasted |
 | `js/missions.js` | Missions, mission givers and their cutscenes, cash pickups, gun shop, respray |
+| `js/activities.js` | Side activities: street races and taxi fares |
 | `js/cutscene.js` | Letterboxed cutscenes: camera shots, subtitles, dialogue framing |
 | `js/hud.js`, `js/audio.js`, `js/fx.js`, `js/save.js` | HUD and map, sound and radio, effects, saving |
 | `js/assets.js` | Optional texture and image slots in `assets/` |
@@ -55,7 +60,7 @@ Eight missions in two acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Salt
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthrough, Act 1 and weapons, cars, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthrough, Act 1 and weapons, side activities, cars, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

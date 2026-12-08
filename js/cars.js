@@ -1,4 +1,5 @@
 // Cars: models, driving physics, damage and explosions, traffic, police and racing AI, entering and leaving.
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
 import { scene, slabAt, CITY, SHORE, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid } from './world.js';
 import { S, plPos } from './state.js';
@@ -10,23 +11,76 @@ import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
 
 export const cars = [];
-const CG = { body: new T.BoxGeometry(1.9, .62, 4.3), cab: new T.BoxGeometry(1.72, .58, 2.2), wheel: new T.CylinderGeometry(.36, .36, .3, 10), lamp: new T.BoxGeometry(1.5, .14, .06), stripe: new T.BoxGeometry(1.94, .3, 1.9), bar: new T.BoxGeometry(.5, .14, .32), spoiler: new T.BoxGeometry(1.8, .08, .45) };
-const tailMat = std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .4 }), glassC = std(0x0d1218, { roughness: .06, metalness: .35, envMapIntensity: 1.8 }), tyre = std(0x1b1c20, { roughness: .95 }), burnt = mc_(0x1c1a18);
+// Car bodies are drawn in code: a side profile with wheel arches is extruded to the car's width with rounded edges,
+// and the glass is the cabin profile extruded slightly wider. Shapes are built once per style and shared.
+const STYLES = {
+  sedan: { tail: .9, belt: .97, rwB: -1.2, rwT: -.65, roof: 1.44, wsT: .35, wsB: 1.0, hood: .86, nose: .72, pillars: [-.15] },
+  sport: { tail: .78, belt: .86, rwB: -1.5, rwT: -.55, roof: 1.18, wsT: -.05, wsB: .75, hood: .72, nose: .6, pillars: [] },
+  suv: { tail: 1.0, belt: 1.05, rwB: -2.08, rwT: -1.98, roof: 1.72, wsT: .75, wsB: 1.3, hood: 1.02, nose: .9, pillars: [-.3, -1.3] }
+};
+const bx = (w, h, d, x, y, z) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+const merge = list => mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g));
+// Moves along a polyline and rounds each inner corner with a curve.
+function roundPath(s, pts, r) {
+  s.moveTo(...pts[0]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]], d1 = Math.hypot(b[0] - a[0], b[1] - a[1]), d2 = Math.hypot(c[0] - b[0], c[1] - b[1]), k = Math.min(r, d1 * .45, d2 * .45);
+    s.lineTo(b[0] + (a[0] - b[0]) * k / d1, b[1] + (a[1] - b[1]) * k / d1);
+    s.quadraticCurveTo(b[0], b[1], b[0] + (c[0] - b[0]) * k / d2, b[1] + (c[1] - b[1]) * k / d2);
+  }
+  s.lineTo(...pts.at(-1));
+}
+// Extrudes a side profile (x = along the car, y = up) across the car's width, centred.
+function slab(shape, width, bevel, seg) {
+  const g = new T.ExtrudeGeometry(shape, { depth: width - bevel * 2.4, bevelEnabled: true, bevelThickness: bevel * 1.2, bevelSize: bevel, bevelSegments: seg, curveSegments: 6 });
+  return g.rotateY(-Math.PI / 2).translate((width - bevel * 2.4) / 2, 0, 0);
+}
+const lineZ = (z0, y0, z1, y1, y) => z0 + (z1 - z0) * (y - y0) / (y1 - y0);
+const SHAPES = {};
+function styleGeo(name) {
+  if (SHAPES[name]) return SHAPES[name];
+  const P = STYLES[name], s = new T.Shape();
+  roundPath(s, [[-2.16, .34], [-2.2, .55], [-2.14, P.tail], [P.rwB, P.belt], [P.rwT, P.roof], [P.wsT, P.roof], [P.wsB, P.belt], [1.98, P.hood], [2.2, P.nose], [2.2, .46], [2.14, .34]], .14);
+  s.lineTo(1.86, .34); s.absarc(1.4, .34, .46, 0, Math.PI, false); s.lineTo(-.89, .34); s.absarc(-1.35, .34, .46, 0, Math.PI, false); s.closePath();
+  const pillars = P.pillars.map(z => bx(1.94, P.roof - P.belt - .06, .1, 0, (P.roof + P.belt) / 2 - .02, z));
+  const body = toCreasedNormals(merge([slab(s, 1.9, .05, 3), ...pillars]), Math.PI / 5);
+  // The glass follows the windscreen and rear window a little outside the paint, and stops under the roof.
+  const gt = P.roof - .05, gb = P.belt, gl = new T.Shape([
+    new T.Vector2(P.rwB - .05, gb), new T.Vector2(lineZ(P.rwB, P.belt, P.rwT, P.roof, gt) - .05, gt),
+    new T.Vector2(lineZ(P.wsB, P.belt, P.wsT, P.roof, gt) + .05, gt), new T.Vector2(P.wsB + .05, gb)]);
+  const glass = slab(gl, 1.93, .05, 1);
+  // Bumpers, grille, side skirts and mirrors share one dark trim mesh.
+  const trim = [bx(1.9, .2, .16, 0, .42, 2.22), bx(1.9, .2, .16, 0, .46, -2.21), bx(.9, .16, .06, 0, P.nose - .2, 2.24),
+    bx(1.96, .1, 1.7, 0, .37, 0), bx(.16, .1, .2, -1.02, P.belt + .07, P.wsB - .15), bx(.16, .1, .2, 1.02, P.belt + .07, P.wsB - .15)];
+  if (name === 'sport') trim.push(bx(1.76, .05, .38, 0, P.tail + .24, -2.0), bx(.06, .22, .1, -.62, P.tail + .12, -2.0), bx(.06, .22, .1, .62, P.tail + .12, -2.0));
+  if (name === 'suv') trim.push(bx(.06, .06, 2.6, -.78, P.roof + .07, -.5), bx(.06, .06, 2.6, .78, P.roof + .07, -.5));
+  const head = merge([bx(.44, .12, .1, -.6, P.nose - .1, 2.21), bx(.44, .12, .1, .6, P.nose - .1, 2.21)]);
+  const tail = merge([bx(.5, .13, .1, -.62, P.tail - .12, -2.18), bx(.5, .13, .1, .62, P.tail - .12, -2.18)]);
+  return (SHAPES[name] = { body, glass, trim: merge(trim), head, tail, P });
+}
+// Tyres are flattened tori and rims are a disc with raised spokes, built along the wheel's axle (local y).
+const tyreGeo = new T.TorusGeometry(.27, .095, 8, 22).rotateX(Math.PI / 2).scale(1, 1.35, 1);
+const rimGeo = merge([new T.CylinderGeometry(.2, .2, .16, 14), new T.CylinderGeometry(.06, .06, .24, 8), ...[0, 1, 2, 3, 4].map(i => new T.BoxGeometry(.36, .2, .05).rotateY(i * Math.PI / 5))]);
+const policeGeo = { doors: merge([bx(.02, .34, 1.7, -.958, .66, 0), bx(.02, .34, 1.7, .958, .66, 0)]), bar: bx(1.1, .08, .3, 0, 1.52, -.15), siren: new T.BoxGeometry(.48, .12, .28) };
+const tailMat = std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .4 }), glassC = std(0x0b1016, { roughness: .05, metalness: .4, envMapIntensity: 1.8 }), tyre = std(0x1b1c20, { roughness: .92 }), burnt = mc_(0x1c1a18);
+const trimMat = std(0x141518, { roughness: .55 }), rimMat = std(0xb9bec4, { metalness: .9, roughness: .28 });
 export const sirR = std(0x400000, { emissive: 0xff1010, emissiveIntensity: 0 }), sirB = std(0x000040, { emissive: 0x2060ff, emissiveIntensity: 0 });
 export const CARC = [0xc8312b, 0xf2f2ee, 0x1d1f24, 0x2f6db3, 0xe6b422, 0x7a8288, 0x2e7d5b, 0xd96a26, 0x7b2d8a, 0x9fd3e0];
 
 export function makeCar(x, z, h, kind, color, sport) {
-  const g = new T.Group(), police = kind === 'police';
-  const add = (geo, mat, px, py, pz, sh) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
-  const body = add(CG.body, paint(police ? 0x15171c : color || pick(CARC)), 0, .62, 0, true);
-  const cab = add(CG.cab, glassC, 0, sport ? 1.12 : 1.22, -.2, true); if (sport) cab.scale.set(1, .7, .9);
-  if (sport) add(CG.spoiler, mc_(0x111111), 0, 1.15, -1.95);
-  if (police) { add(CG.stripe, paint(0xf4f4f0), 0, .66, .1); add(CG.bar, sirR, -.27, 1.58, -.2); add(CG.bar, sirB, .27, 1.58, -.2); }
-  add(CG.lamp, headMat, 0, .66, 2.16); add(CG.lamp, tailMat, 0, .66, -2.16);
+  const g = new T.Group(), police = kind === 'police', style = sport ? 'sport' : police ? 'sedan' : Math.random() < .28 ? 'suv' : 'sedan', G = styleGeo(style);
+  const add = (geo, mat, sh) => { const m = new T.Mesh(geo, mat); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
+  const body = add(G.body, paint(police ? 0x15171c : color || pick(CARC)), true);
+  add(G.glass, glassC); add(G.trim, trimMat); add(G.head, headMat); add(G.tail, tailMat);
+  if (police) { add(policeGeo.doors, paint(0xf4f4f0)); add(policeGeo.bar, trimMat); add(policeGeo.siren, sirR).position.set(-.27, 1.62, -.15); add(policeGeo.siren, sirB).position.set(.27, 1.62, -.15); }
   const wheels = [];
-  for (const sx of [-.92, .92]) for (const sz of [1.4, -1.35]) { const piv = new T.Group(); piv.position.set(sx, .36, sz); const w = new T.Mesh(CG.wheel, tyre); w.rotation.z = Math.PI / 2; piv.add(w); g.add(piv); wheels.push([piv, w, sz > 0]); }
+  for (const sx of [-.86, .86]) for (const sz of [1.4, -1.35]) {
+    const piv = new T.Group(); piv.position.set(sx, .36, sz);
+    const w = new T.Mesh(tyreGeo, tyre); w.rotation.z = Math.PI / 2; w.castShadow = true;
+    const rim = new T.Mesh(rimGeo, rimMat); w.add(rim); piv.add(w); g.add(piv); wheels.push([piv, w, sz > 0]);
+  }
   scene.add(g);
-  const c = { g, body, wheels, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, maxV: sport ? 42 : 34 };
+  const c = { g, body, wheels, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
   cars.push(c); place(c, 0); return c;
 }
 export function removeCar(c) { scene.remove(c.g); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }

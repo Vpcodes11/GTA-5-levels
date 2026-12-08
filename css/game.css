@@ -89,3 +89,14 @@ body.dying canvas { filter: grayscale(.9) contrast(1.08) brightness(.85); }
 /* graphics quality menu on the start screen */
 .gfx { display: flex; align-items: center; justify-content: center; gap: .6em; margin: .4em 0 .8em; font-size: .9rem; opacity: .9; }
 .gfx select { font: inherit; padding: .3em .6em; border-radius: 6px; border: 1px solid rgba(255,255,255,.35); background: rgba(0,0,0,.35); color: inherit; }
+/* cutscenes: letterbox bars, subtitles; the HUD hides except banners and fades */
+#cine{position:fixed;inset:0;pointer-events:none;z-index:4}
+#cine .lb{position:absolute;left:0;right:0;width:auto;height:0;background:#000;transition:height .6s ease}
+#cine .top{top:0}#cine .bot{bottom:0}
+body.cine #cine .lb{height:11vh}
+#cineSub{position:absolute;left:50%;bottom:calc(11vh + 18px);transform:translateX(-50%);width:min(820px,90vw);margin:0;text-align:center;font:600 clamp(16px,2.1vw,21px)/1.45 Archivo,sans-serif;color:#fff;text-shadow:0 2px 8px #000}
+#cineSub b{color:var(--gold)}
+#cineSub img{width:54px;height:54px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:10px;border:2px solid var(--gold)}
+#cineSkip{position:absolute;right:22px;bottom:calc(5.5vh - 9px);font:700 13px Archivo,sans-serif;color:#cfc6d6;opacity:0;transition:opacity .4s}
+body.cine #cineSkip{opacity:.8}
+body.cine #hud>:not(#banner):not(#fade){visibility:hidden}

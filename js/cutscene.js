@@ -1,0 +1,67 @@
+// Cutscenes: letterboxed camera shots with subtitles. The world keeps running underneath while the player waits.
+// A shot is { cam, look, dur } with optional { to, look2 } to move the camera, { line: [who, text] }, { fov }, and { run } called when it starts.
+// Space, Enter or a click moves on to the next shot.
+import { T, $ } from './util.js';
+import { S } from './state.js';
+import { portraits } from './assets.js';
+
+let shots = null, idx = 0, t = 0, done = null, ui = null;
+const a = new T.Vector3(), b = new T.Vector3();
+const V = p => a.set(p[0], p[1], p[2]);
+
+function build() {
+  if (ui) return;
+  const root = document.createElement('div'); root.id = 'cine';
+  root.innerHTML = '<i class="lb top"></i><i class="lb bot"></i><p id="cineSub" hidden></p><span id="cineSkip">Space · next</span>';
+  document.body.append(root); ui = { root, sub: $('cineSub') };
+  addEventListener('keydown', e => { if (shots && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); skip(); } });
+  addEventListener('pointerdown', () => { if (shots) skip(); });
+}
+// Shot length grows with the line so there is time to read it.
+export const readTime = text => Math.max(2.6, text.length * .058);
+export const cineOn = () => !!shots;
+export function playCine(list, onDone) {
+  build(); shots = list; idx = -1; done = onDone || null;
+  S.freeze = true; S.firing = S.aiming = false; document.body.classList.add('cine'); next();
+}
+function next() {
+  idx++; t = 0;
+  if (idx >= shots.length) return end();
+  const s = shots[idx]; if (s.run) s.run();
+  if (!s.dur) s.dur = s.line ? readTime(s.line[1]) : 2.5;
+  const el = ui.sub;
+  if (s.line) {
+    el.innerHTML = ''; const [who, text] = s.line, src = portraits[who.toLowerCase()];
+    if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; el.append(im); }
+    const n = document.createElement('b'); n.textContent = who + ': '; el.append(n, text); el.hidden = false;
+  } else el.hidden = true;
+}
+function end() {
+  shots = null; ui.sub.hidden = true; document.body.classList.remove('cine'); S.freeze = false;
+  const d = done; done = null; if (d) d();
+}
+function skip() { if (t > .3) next(); }
+// Called every frame after the game camera is placed; a running cutscene takes the camera over.
+export function cineTick(dt, cam) {
+  if (!shots) return false;
+  const s = shots[idx]; t += dt;
+  const k = Math.min(1, t / s.dur), e = k * k * (3 - 2 * k);
+  cam.position.copy(V(s.cam)); if (s.to) cam.position.lerp(V(s.to), e);
+  b.copy(V(s.look)); if (s.look2) b.lerp(V(s.look2), e); cam.lookAt(b);
+  const fov = s.fov || 42; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  if (t >= s.dur) next();
+  return true;
+}
+// Two people talking. Each line cuts to whoever says it (A.who or B.who; anyone else, such as a phone call, cuts to B),
+// alternating an over-the-shoulder shot with a closer angle. The first shot is a wide establishing move.
+export function talkShots(A, B, lines, wide = true) {
+  const onto = (P, Q, i) => {
+    const gx = Q.x - P.x, gz = Q.z - P.z, l = Math.hypot(gx, gz) || 1, ux = gx / l, uz = gz / l, vx = uz, vz = -ux;
+    return i % 2 ? { cam: [Q.x - ux * 2.7 - vx * 1.3, 1.95, Q.z - uz * 2.7 - vz * 1.3], look: [Q.x, 1.45, Q.z] }
+      : { cam: [P.x - ux * 2.6 + vx * .85, 2.05, P.z - uz * 2.6 + vz * .85], look: [Q.x, 1.4, Q.z] };
+  };
+  const dx = B.x - A.x, dz = B.z - A.z, l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, rx = fz, rz = -fx;
+  const out = lines.map(([who, text], i) => Object.assign(A.who && who === A.who ? onto(B, A, i) : onto(A, B, i), { line: [who, text] }));
+  if (wide) out.unshift({ cam: [A.x + rx * 5.5 - fx * 1.5, 2.6, A.z + rz * 5.5 - fz * 1.5], to: [A.x + rx * 4 + fx * .5, 2, A.z + rz * 4 + fz * .5], look: [(A.x + B.x) / 2, 1.4, (A.z + B.z) / 2], dur: 2.2 });
+  return out;
+}

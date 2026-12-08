@@ -1,7 +1,10 @@
-// Story missions, the gun shop, the respray garage, the safehouse and hidden cash.
+// Story missions and their cutscenes, the people who give them, the gun shop, the respray garage, the safehouse and hidden cash.
 import { T, $, mc_, std, pick, paint } from './util.js';
-import { S } from './state.js';
-import { scene, nodeX, nodeZ, LO } from './world.js';
+import { S, plPos } from './state.js';
+import { scene, nodeX, nodeZ, LO, ground } from './world.js';
+import { pl, person, upgrade, animate } from './people.js';
+import { pedModels } from './characters.js';
+import { playCine, cineOn, talkShots } from './cutscene.js';
 import { cars, makeCar, enterCar, exitCar, removeCar, resetAI, CARC } from './cars.js';
 import { spawnAgent, clearAgents } from './combat.js';
 import { crime, clearWanted } from './police.js';
@@ -17,6 +20,30 @@ function markerMesh(color, r = 1.6, h = 2.4) {
   g.add(cyl, ar); g.userData = { ar, h }; g.visible = false; scene.add(g); return g;
 }
 const near = (o, p, r) => Math.hypot(o.x - p.x, o.z - p.z) < r;
+const alive = list => list.filter(a => a.state !== 'down' && a.hp > 0).length;
+
+// ---------- the cast: mission givers at their markers, and people in cutscenes ----------
+// Each named character uses its own model slot if one is loaded (rico, dee, cop), else a pedestrian model, else the box body.
+const LOOKS = { Rico: [0xc8312b, 0x2b2b33, 0xb97c55, 0x111111, 0], Dee: [0x2b2b33, 0x1f2a44, 0x8d5a3b, 0x6b4a2b, 0x111111], 'Officer Hale': [0x23406e, 0x1a2238, 0xf1c8a4, 0x888888, 0x1a2a4a] };
+const SLOT = { Rico: 'rico', Dee: 'dee', 'Officer Hale': 'cop' };
+const actors = [];
+function actor(who, x, z) {
+  const L = LOOKS[who], p = person(L[0], L[1], L[2], L[3], true, L[4]), pm = pedModels();
+  if (!upgrade(p, SLOT[who]) && pm.length) upgrade(p, pm[who.length % pm.length]);
+  Object.assign(p, { who, x, z, y: ground(x, z, .5) }); p.g.position.set(x, p.y, z); actors.push(p); return p;
+}
+function dropActor(p) { if (!p) return; scene.remove(p.g); const i = actors.indexOf(p); if (i >= 0) actors.splice(i, 1); }
+const faceTo = (p, x, z) => { p.g.rotation.y = Math.atan2(x - p.x, z - p.z); };
+// The giver stands beside the marker, on the sidewalk rather than in the road.
+function giverSpot(s) {
+  const dx = Math.abs(s.x - nodeX(Math.round(s.x / 44 + 3.5))), dz = Math.abs(s.z - nodeZ(Math.round(s.z / 44 + 3.5)));
+  return dx < dz ? { x: s.x, z: s.z + 2.2 } : { x: s.x + 2.2, z: s.z };
+}
+let giver = null;
+// A mission car of a given body style, standing still with nobody driving it yet.
+function carOf(style, x, z, h, color) {
+  for (let i = 0; ; i++) { const c = makeCar(x, z, h, 'traffic', color, style === 'sport'); if (c.style === style || i > 40) { c.keep = true; c.ai = null; return c; } removeCar(c); }
+}
 
 // ---------- places ----------
 export const PLACES = {
@@ -34,11 +61,20 @@ const RACE_CPS = [[1, 6], [1, 2], [4, 2], [4, 0], [7, 0], [7, 4], [6, 4], [6, 6]
 let objText = '', objTarget = null, cur = null;
 const obj = (text, target) => { objText = text; objTarget = target || null; };
 const ORD = ['', '1st', '2nd', '3rd', '4th'];
+// Act 2 places and routes
+const HIDE_FOOT = { x: -103.4, z: 52 }, OFFICE = { x: 116.6, z: -48 }, BEACH = { x: 148, z: 127 };
+const path = list => list.map(n => ({ x: nodeX(n[0]), z: nodeZ(n[1]) }));
+const TAIL = path([[1, 6], [3, 6], [3, 4], [5, 4], [5, 6]]).concat([{ x: 140, z: 110 }]);
+const VAN_LOOP = path([[2, 4], [2, 2], [5, 2], [5, 4]]), FLEE = path([[4, 6], [4, 3], [7, 3], [7, 6]]);
+const GUARDS = [[116.6, -40], [116.6, -56], [124, -59.4], [134, -59.4], [116.6, -30], [103.4, -50]];
+const CREW = [[138, 122], [146, 128], [154, 122], [142, 134], [152, 132], [160, 127]];
+let ledger, bag;
 
 export const MISSIONS = [
   {
     name: 'The Setup', start: { x: -22, z: 119.5 }, giver: 'Rico', reward: 2500,
-    begin(m) { say('Rico', 'A buyer in Ironworks wants a car. Any car. Bring it to his garage and try not to scratch it.'); m.step = 0; },
+    intro: [['Rico', 'So you’re the new face in Sunreach Bay. Good. New faces are useful.'], ['Rico', 'A buyer in Ironworks wants a car. Any car. Bring it to his garage and try not to scratch it.']],
+    begin(m) { m.step = 0; },
     tick(m) {
       if (m.step === 0) { obj('Get a car. Press E next to one.'); if (S.myCar) m.step = 1; }
       if (m.step === 1) {
@@ -51,7 +87,8 @@ export const MISSIONS = [
   },
   {
     name: 'Getaway Driver', start: { x: -28.6, z: 8 }, giver: 'Rico', reward: 5000,
-    begin(m) { say('Rico', 'Dee is hitting the First Coastal Bank downtown. She needs a driver. Be outside with the engine running.'); m.step = 0; },
+    intro: [['Rico', 'You walked away from the garage. Not many do.'], ['Rico', 'Dee is hitting the First Coastal Bank downtown. She needs a driver. Be outside with the engine running.']],
+    begin(m) { m.step = 0; },
     tick(m, dt) {
       if (m.step === 0) {
         if (!S.myCar) return obj('Get a car.');
@@ -71,9 +108,10 @@ export const MISSIONS = [
   },
   {
     name: 'Saltdogs', start: { x: -103.4, z: 44 }, giver: 'Rico', reward: 4000,
+    intro: [['Rico', 'The Saltdogs are squeezing my people here in Old Mission.'], ['Rico', 'Take this pistol and run them out.']],
     begin(m) {
       S.owned[1] = true; S.ammo.pistol += 48; S.weapon = 1;
-      say('Rico', 'The Saltdogs are squeezing my people in Old Mission. Take this pistol and run them out. Hold right mouse to aim, click to shoot.', 9);
+      say('Rico', 'Hold right mouse to aim, click to shoot.', 6);
       m.gang = [[-117, -50], [-117, -38], [-125, -29.5], [-139, -29.5], [-148, -40]].map(([x, z]) => spawnAgent('gang', x, z));
     },
     tick(m) { const left = m.gang.filter(a => a.state !== 'down' && a.hp > 0).length; obj('Take out the Saltdogs in Old Mission: ' + left + ' left.', left ? GANG : null); if (!left) pass(m); },
@@ -81,8 +119,8 @@ export const MISSIONS = [
   },
   {
     name: 'Harbor Run', start: { x: 66, z: 119.5 }, giver: 'Rico', reward: 6000,
+    intro: [['Rico', 'Some rich kid says he owns these streets.'], ['Rico', 'Win his race and prove him wrong. Your car is on the line.']],
     begin(m) {
-      say('Rico', 'Some rich kid says he owns these streets. Win his race and prove him wrong. Your car is on the line.', 6);
       for (const c of cars.slice()) if (c !== S.myCar && Math.abs(c.z - 110) < 9 && c.x > 70 && c.x < 102) removeCar(c);
       const grid = [[82, 107.1], [82, 112.9], [90, 107.1], [90, 112.9]];
       const mine = makeCar(grid[0][0], grid[0][1], -Math.PI / 2, 'parked', 0xff7a35, true); mine.keep = true;
@@ -107,13 +145,133 @@ export const MISSIONS = [
     },
     cleanup(m) { for (const r of m.racers || []) { r.race = null; r.keep = false; if (!r.dead) resetAI(r, false); } if (m.car) m.car.keep = false; S.freeze = false; },
   },
+  // ---------- Act 2: Rico has been selling the crew to the police ----------
+  {
+    name: 'Loose Ends', start: { x: -103.4, z: 60 }, giver: 'Dee', reward: 3500,
+    intro: [['Dee', 'The garage was a setup. At the bank the cops showed up in under a minute.'], ['Dee', 'Somebody is feeding them our moves. I think it’s Rico.'],
+      ['Dee', 'I put a bug in his car, but it only reaches a block or so. Get a car and tail him. Close, but not so close he sees you.']],
+    begin(m) { m.rc = carOf('sedan', -110, 84, 0, 0x7b2d8a); m.rc.hp = 400; m.step = 0; m.wait = 45; m.close = 0; m.far = 0; m.hp = m.rc.hp; },
+    tick(m, dt) {
+      const c = m.rc, P = plPos(), d = Math.hypot(c.x - P.x, c.z - P.z);
+      if (c.dead || (c.hp < m.hp - .5 && (d < 8 || S.firing))) return fail('Rico saw you coming. Now he knows.');
+      m.hp = c.hp;
+      if (m.step === 0) {
+        obj('Get a car. Rico is about to leave.', { x: c.x, z: c.z, noMk: true }); m.wait -= dt;
+        if (S.myCar || m.wait < 0) { m.step = 1; c.race = { cps: TAIL, i: 0, skill: .62 }; say('Dee', 'He’s moving. Stay with him.', 4); }
+        return;
+      }
+      if (m.step === 1) {
+        if (c.race.i >= TAIL.length && Math.abs(c.v) < 1) { m.step = 2; return meetScene(m); }
+        m.close = d < 10 && Math.abs(c.v) > 3 ? m.close + dt : Math.max(0, m.close - dt * .5); m.far = d > 80 ? m.far + dt : 0;
+        if (m.close > 3) return fail('Rico spotted you.');
+        if (m.far > 8) return fail('You lost Rico.');
+        obj(d < 14 ? 'Too close! Drop back or he’ll spot you.' : d > 60 ? 'You’re losing him! Catch up.' : 'Tail Rico. Keep your distance.', { x: c.x, z: c.z, noMk: true });
+      }
+    },
+    cleanup(m) { for (const p of m.cast || []) dropActor(p); if (m.cop) removeCar(m.cop); if (m.rc) { m.rc.keep = false; m.rc.race = null; if (!m.rc.dead) resetAI(m.rc, false); } },
+  },
+  {
+    name: 'Paper Trail', start: { x: -103.4, z: 60 }, giver: 'Dee', reward: 4500,
+    intro: [['Dee', 'Rico writes everything down. Every deal, every payoff, every cop.'], ['Dee', 'The ledger is in his office in Ironworks, and he’s paying the Saltdogs to guard it.'], ['Dee', 'Take my SMG. Bring me that book.']],
+    begin(m) { S.owned[2] = true; S.ammo.smg += 90; S.weapon = 2; m.step = 0; toast('SMG +90 rounds. Press 3 to switch to it.'); },
+    tick(m) {
+      const P = plPos();
+      if (m.step === 0) { obj('Go to Rico’s office in Ironworks.', OFFICE); if (near(P, OFFICE, 60)) { m.step = 1; m.gang = GUARDS.map(([x, z]) => spawnAgent('gang', x, z)); } }
+      else if (m.step === 1) { const left = alive(m.gang); obj('Take out Rico’s guards: ' + left + ' left.', OFFICE); if (!left) { m.step = 2; ledger.position.set(OFFICE.x, 1, OFFICE.z); ledger.visible = true; } }
+      else if (m.step === 2) {
+        obj('Grab the ledger.', OFFICE);
+        if (!S.myCar && near(S.pos, OFFICE, 1.8)) { m.step = 3; ledger.visible = false; sfx('cash'); S.wanted = Math.max(S.wanted, 2); S.escape = 0; renderStars(); say('Dee', 'Got it? The whole block heard that. Lose the cops and bring it to me.'); }
+      } else if (S.wanted > 0) obj('Lose the police.');
+      else { obj('Bring the ledger to Dee at the hideout.', HIDE_FOOT); if (near(P, HIDE_FOOT, 4)) pass(m); }
+    },
+    cleanup(m, failed) { ledger.visible = false; if (failed) clearAgents('gang'); },
+  },
+  {
+    name: 'Cash Flow', start: { x: 15.4, z: 103.4 }, giver: 'Dee', reward: 7000,
+    intro: [['Dee', 'The ledger says Rico moves the Saltdogs’ money every week in an armored van.'], ['Dee', 'It’s on the road right now, circling downtown.'], ['Dee', 'Wreck it and take the cash. Let’s see how Rico likes being robbed.']],
+    begin(m) { m.van = carOf('suv', nodeX(5), nodeZ(4), -Math.PI / 2, 0x5b6168); Object.assign(m.van, { hp: 220, maxV: 30, race: { cps: VAN_LOOP, i: 0, skill: .78 } }); m.step = 0; m.far = 0; },
+    tick(m, dt) {
+      const v = m.van, P = plPos();
+      if (m.step === 0) {
+        if (v.race && v.race.i >= VAN_LOOP.length) v.race.i = 0;
+        if (v.dead) { m.step = 1; bag.position.set(v.x + Math.cos(v.h) * 2.6, .6, v.z - Math.sin(v.h) * 2.6); bag.visible = true; say('Dee', 'That’s it! Grab the money before the Saltdogs do.', 5); return; }
+        m.far = Math.hypot(v.x - P.x, v.z - P.z) > 170 ? m.far + dt : 0; if (m.far > 10) return fail('The van got away.');
+        obj('Wreck the armored van. Ram it or shoot it. Armor ' + Math.max(0, Math.round(v.hp / 2.2)) + '%', { x: v.x, z: v.z, noMk: true });
+      } else if (m.step === 1) {
+        obj('Grab the cash from the wreck.', bag.position);
+        if (near(P, bag.position, S.myCar ? 3.5 : 1.8)) { m.step = 2; bag.visible = false; sfx('cash'); S.wanted = Math.max(S.wanted, 2); S.escape = 0; renderStars(); say('Dee', 'Now lose the cops and take it to your safehouse.'); }
+      } else if (S.wanted > 0) obj('Lose the police.');
+      else { obj('Take the money to your safehouse.', PLACES.safe); if (near(P, PLACES.safe, 4)) pass(m); }
+    },
+    cleanup(m, failed) { bag.visible = false; if (m.van) { m.van.keep = false; m.van.race = null; if (failed && !m.van.dead) resetAI(m.van, false); } },
+  },
+  {
+    name: 'Last Light', start: { x: 120, z: 103.4 }, giver: 'Dee', reward: 10000,
+    intro: [['Dee', 'Rico knows we took his money. He’s down on the beach with what’s left of his crew.'], ['Dee', 'He still thinks he can sell us to Hale.'], ['Dee', 'End it. I’ll make a call of my own.']],
+    begin(m) {
+      m.gang = CREW.map(([x, z]) => spawnAgent('gang', x, z));
+      m.car = carOf('sport', 146, 112.9, -Math.PI / 2, 0x1d1f24); m.car.hp = 180; m.rico = actor('Rico', 146, 117.5); m.step = 0;
+    },
+    tick(m, dt) {
+      const c = m.car, P = plPos();
+      if (m.step === 0) {
+        faceTo(m.rico, P.x, P.z); const left = alive(m.gang);
+        obj('Take out Rico’s crew: ' + left + ' left.', BEACH);
+        if (left <= 2 || near(P, m.rico, 7) || c.hp < 180) {
+          m.step = 1; dropActor(m.rico); m.rico = null; c.race = { cps: FLEE, i: 0, skill: 1 }; m.far = 0;
+          say('Dee', 'He’s running for his car! Don’t let him get away!', 5);
+        }
+      } else if (m.step === 1) {
+        if (c.race && c.race.i >= FLEE.length) c.race.i = 0;
+        if (c.dead || c.hp < 50) { m.step = 2; return finale(m); }
+        m.far = Math.hypot(c.x - P.x, c.z - P.z) > 180 ? m.far + dt : 0; if (m.far > 10) return fail('Rico got away.');
+        obj('Stop Rico. Wreck his car.', { x: c.x, z: c.z, noMk: true });
+      }
+    },
+    cleanup(m) { clearAgents('gang'); dropActor(m.rico); for (const p of m.cast || []) dropActor(p); if (m.cop) removeCar(m.cop); if (m.car) { m.car.keep = false; m.car.race = null; } },
+  },
 ];
+
+// Loose Ends: Rico parks on the strand and a police car pulls up to meet him.
+function meetScene(m) {
+  const c = m.rc, fx = Math.sin(c.h), fz = Math.cos(c.h), px = Math.cos(c.h), pz = -Math.sin(c.h), P = plPos();
+  clearWanted(); if (S.myCar) S.myCar.v = 0;
+  m.cop = makeCar(c.x + fx * 8, c.z + fz * 8, c.h + Math.PI, 'police'); Object.assign(m.cop, { driver: false, kind: 'parked', unloaded: true });
+  const R0 = { x: c.x + fx * 2.4 + px * 1.9, z: c.z + fz * 2.4 + pz * 1.9, who: 'Rico' }, H = { x: c.x + fx * 5.6 + px * 1.9, z: c.z + fz * 5.6 + pz * 1.9, who: 'Officer Hale' };
+  const rico = actor('Rico', R0.x, R0.z), hale = actor('Officer Hale', H.x, H.z); faceTo(rico, H.x, H.z); faceTo(hale, R0.x, R0.z); m.cast = [rico, hale];
+  const mx = (R0.x + H.x) / 2, mz = (R0.z + H.z) / 2;
+  playCine([
+    { cam: [mx + px * 15 - fx * 7, 5.5, mz + pz * 15 - fz * 7], to: [mx + px * 9 - fx * 3, 3, mz + pz * 9 - fz * 3], look: [mx, 1, mz], dur: 3.4 },
+    ...talkShots(H, R0, [['Officer Hale', 'You’re late, Rico.'], ['Rico', 'The new kid is good. Too good. Dee trusts him now.'],
+      ['Officer Hale', 'Then use him. Bring me Dee and the bank money, and your file disappears.'], ['Rico', 'Give me a week.']], false),
+    { cam: [P.x + 4, 3.4, P.z + 4], look: [P.x, 1, P.z], line: ['Dee', 'I heard every word. Rico sold us out. Get back to the hideout.'] },
+  ], () => { fade(); if (cur === m) pass(m); });
+}
+// Last Light: Rico gives up, and Officer Hale arrives with the ledger Dee sent him. Then the bay at sunset.
+function finale(m) {
+  const c = m.car; c.race = null; c.driver = false; clearWanted(); clearAgents('gang');
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), px = Math.cos(c.h), pz = -Math.sin(c.h);
+  let shots;
+  if (c.dead) shots = [{ cam: [c.x + px * 12 - fx * 8, 4.5, c.z + pz * 12 - fz * 8], to: [c.x + px * 8, 3, c.z + pz * 8], look: [c.x, 1, c.z], line: ['Dee', 'It’s over. Rico went down with his car.'] }];
+  else {
+    const R0 = { x: c.x + px * 2.2, z: c.z + pz * 2.2, who: 'Rico' }, H = { x: R0.x + px * 3.4 + fx, z: R0.z + pz * 3.4 + fz, who: 'Officer Hale' };
+    const rico = actor('Rico', R0.x, R0.z), hale = actor('Officer Hale', H.x, H.z); faceTo(rico, H.x, H.z); faceTo(hale, R0.x, R0.z); hale.g.visible = false; m.cast = [rico, hale];
+    m.cop = makeCar(H.x + px * 4 - fx * 2, H.z + pz * 4 - fz * 2, c.h + Math.PI / 2, 'police'); Object.assign(m.cop, { driver: false, kind: 'parked', unloaded: true }); m.cop.g.visible = false;
+    shots = talkShots(H, R0, [['Rico', 'Okay! Okay. You win.'], ['Rico', 'So what now? You going to shoot me in front of the whole beach?'],
+      ['Officer Hale', 'Nobody’s shooting anybody. Rico, you’re under arrest.'], ['Rico', 'Hale? We had a deal!'],
+      ['Officer Hale', 'Dee sent me your ledger. Every deal, every payoff, every name.'], ['Rico', 'Dee… you gave them the book?'], ['Dee', 'You taught me that, Rico. Always have a buyer.']]);
+    shots[3].run = () => { hale.g.visible = true; m.cop.g.visible = true; sfx('door'); };
+  }
+  shots.push({ run: () => { fade(); S.hour = 18.4; for (const p of m.cast || []) p.g.visible = false; banner('SUNREACH BAY IS YOURS', 'Rico is gone. The bay belongs to you and Dee.', '#ffd23f', 6.5); },
+    cam: [c.x, 3, c.z + 8], to: [c.x - 6, 16, c.z + 30], look: [c.x - 20, 2, 230], look2: [c.x - 40, 8, 260], dur: 7, fov: 50 });
+  playCine(shots, () => { fade(); if (cur === m) pass(m); });
+}
 
 function pass(m) {
   const d = MISSIONS[S.missionIdx]; S.money += d.reward; money$();
   banner('MISSION PASSED', '+$' + d.reward.toLocaleString('en-US'), '#8ee07a', 4.5); sfx('pass');
   if (d.cleanup) d.cleanup(m, false); cur = null; S.missionIdx++; save();
-  if (S.missionIdx >= MISSIONS.length) setTimeout(() => banner('SUNREACH BAY IS YOURS', 'Every job done. The city is yours to roam.', '#ffd23f', 6), 5000);
+  if (S.missionIdx >= MISSIONS.length) setTimeout(() => toast('Every job done. The city is yours to roam.'), 5000);
 }
 function fail(reason) { failMission(reason, 0); }
 export function failMission(reason, delay = 0) {
@@ -154,27 +312,50 @@ export function initMissions() {
   const geo = new T.BoxGeometry(.7, .45, .4), mat = std(0x3fbf5a, { emissive: 0x2a8a3a, emissiveIntensity: .6 });
   cashMeshes = CASH.map(([x, z]) => { const m = new T.Mesh(geo, mat); m.position.set(x, 1, z); m.castShadow = true; scene.add(m); return m; });
   $('shopClose').addEventListener('click', closeShop);
+  ledger = new T.Mesh(new T.BoxGeometry(.5, .12, .38), std(0x6e1c1c, { emissive: 0xffd23f, emissiveIntensity: .35 }));
+  bag = new T.Mesh(new T.BoxGeometry(.7, .5, .5), std(0x2e5d34, { emissive: 0x3fbf5a, emissiveIntensity: .45 }));
+  for (const o of [ledger, bag]) { o.castShadow = true; o.visible = false; scene.add(o); }
 }
 export function setLatch(k) { latch[k] = true; }
+// The giver appears when the player comes near the next job, and leaves once the job is done and the player has gone.
+function giverTick(d, P0) {
+  if (giver) {
+    const dd = Math.hypot(giver.p.x - P0.x, giver.p.z - P0.z);
+    if ((giver.idx !== S.missionIdx && dd > 45) || (!cur && dd > 130)) { dropActor(giver.p); giver = null; }
+    else if (!cur && dd < 20) faceTo(giver.p, P0.x, P0.z);
+  }
+  if (!giver && d && !cur && near(P0, d.start, 90)) { const g = giverSpot(d.start); giver = { idx: S.missionIdx, p: actor(d.giver, g.x, g.z) }; }
+}
+function startMission(d) {
+  const m = cur = {}; startMk.visible = false; banner(d.name.toUpperCase(), 'A job for ' + d.giver, '#ffd23f', 2.5);
+  const go = () => { if (cur !== m) return; m.ready = true; d.begin(m); };
+  if (!d.intro) return go();
+  if (!giver) { say(...d.intro.at(-1)); return go(); }
+  const G = giver.p, P = { x: S.pos.x, z: S.pos.z };
+  faceTo(G, P.x, P.z); S.face = Math.atan2(G.x - P.x, G.z - P.z); pl.g.rotation.y = S.face; S.vel.set(0, 0, 0);
+  playCine(talkShots(P, { x: G.x, z: G.z, who: d.giver }, d.intro), go);
+}
 export function missionTick(dt, t) {
   objText = ''; objTarget = null;
-  const d = MISSIONS[S.missionIdx];
-  if (cur) d.tick(cur, dt);
+  const d = MISSIONS[S.missionIdx], P0 = S.myCar || S.pos;
+  giverTick(d, P0);
+  for (const p of actors) animate(p, 0, false, dt, false, 0);
+  if (cur) { if (cur.ready && !cineOn()) d.tick(cur, dt); }
   else if (d) {
     startMk.visible = true; startMk.position.set(d.start.x, .02, d.start.z);
     obj('Next job: ' + d.name + '. Meet ' + d.giver + ' at the yellow marker.', d.start);
     if (!S.myCar && near(S.pos, d.start, 1.8)) {
       if (S.wanted > 0) obj('Lose your wanted level before starting a job.');
-      else { cur = {}; startMk.visible = false; banner(d.name.toUpperCase(), 'A job for ' + d.giver, '#ffd23f', 2.5); d.begin(cur); }
+      else startMission(d);
     }
   }
   if (cur || !d) startMk.visible = false;
-  objMk.visible = !!(cur && objTarget); if (objMk.visible) objMk.position.set(objTarget.x, .02, objTarget.z);
+  objMk.visible = !!(cur && objTarget && !objTarget.noMk); if (objMk.visible) objMk.position.set(objTarget.x, .02, objTarget.z);
   for (const m of [startMk, objMk, ...Object.values(placeMk)]) { m.userData.ar.position.y = m.userData.h + 1.2 + Math.sin(t * 3) * .3; m.rotation.y += dt; }
   setObjective(objText, objTarget);
 
   // places
-  const foot = !S.myCar, P0 = S.myCar || S.pos;
+  const foot = !S.myCar;
   if (foot && near(S.pos, PLACES.gun, 1.6)) { if (!latch.gun && !S.shopOpen) { latch.gun = true; openShop(); } } else if (!near(P0, PLACES.gun, 3)) latch.gun = false;
   if (S.myCar && near(S.myCar, PLACES.spray, 4.5) && Math.abs(S.myCar.v) < 8) {
     if (!latch.spray) {

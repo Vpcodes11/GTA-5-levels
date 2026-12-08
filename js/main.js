@@ -17,6 +17,7 @@ import { upgrade } from './people.js';
 import { pick } from './util.js';
 import { initPost, render } from './post.js';
 import { Q, setQuality, nextQuality } from './quality.js';
+import { cineOn, cineTick } from './cutscene.js';
 
 $('app').appendChild(renderer.domElement);
 buildWorld(); initPost(); initPeds(); initCars(); initFx(); initMissions(); initHUD();
@@ -39,6 +40,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { S.jumpQ = true; e.preventDefault(); }
   if (e.repeat || !S.playing) return;
   if (S.shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closeShop(); return; }
+  if (cineOn()) return;
   if (e.code === 'KeyE' || e.code === 'KeyF') S.useQ = true;
   if (e.code === 'Digit1') S.weapon = 0;
   if (e.code === 'Digit2' && S.owned[1]) S.weapon = 1;
@@ -93,7 +95,7 @@ $('cont').addEventListener('click', () => begin(true));
 
 // ---------- the player ----------
 function onFoot(dt) {
-  const free = S.playing && !S.shopOpen;
+  const free = S.playing && !S.shopOpen && !cineOn();
   let ix = 0, iz = 0;
   if (free) { ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + S.joy.x; iz = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + S.joy.y; }
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
@@ -194,6 +196,7 @@ function step(dt) {
   if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * 1.5); camera.position.x += R(-1, 1) * S.shake * .3; camera.position.y += R(-1, 1) * S.shake * .3; }
   const fov = aim ? 48 : 62 + (c ? Math.min(Math.abs(c.v), 36) * .35 : 0);
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
+  cineTick(dt, camera);
   sky.position.copy(camera.position);
   const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z); lampsTick(dt, F.x, F.z);
   if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;

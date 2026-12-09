@@ -7,7 +7,8 @@ const H = require(process.env.HARNESS || './harness.js'), fs = require('fs');
 const POSES = [ // [name, car x, z, heading, camera swing]: the driving camera stays behind the car, swung toward the block
   ['beachroad', -100, 107.1, -Math.PI / 2, -.45],  // westbound on the beach road, the block ahead on the right
   ['avenue', -107.1, 112, Math.PI, .64],           // northbound on Cormorant Ave, the block on the left
-  ['parked', -112, 107.1, -Math.PI / 2, -.51]];    // pulled up behind the parked showcase sedan
+  ['parked', -112, 107.1, -Math.PI / 2, -.51],    // pulled up behind the parked showcase sedan
+  ['row', -16, 107.1, -Math.PI / 2, -.4]];         // westbound along the row, the blocks east of Old Mission on the right
 (async () => {
   const out = process.argv[2] || '.', which = process.argv[3] || 'both';
   for (const tag of which === 'both' ? ['before', 'after'] : [which]) {

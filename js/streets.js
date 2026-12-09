@@ -14,6 +14,9 @@ const FR = (a, b) => a + fr() * (b - a);
 // around it up to Old Mission, Ironworks, Palmera Heights and the beach road, has it too now.
 export const downtown = (x, z) => Math.hypot(x, z + 22) < 80;
 export const detailed = (x, z) => Math.abs(x) < 90 && z > -112 && z < 92;
+// road wear and street signs also round the Old Mission block (its own props and parking come with oldMission.js)
+const NOBLOCK = new URLSearchParams(location.search).has('noblock');
+const roadDetail = (x, z) => detailed(x, z) || (!NOBLOCK && x > -156 && x < -108 && z > 64 && z < 112);
 
 // Street names: avenues run north-south (along z) at x = (i - 3.5) * 44, streets run east-west at z = (j - 3.5) * 44.
 const AVES = ['Juniper Ave', 'Palmetto Ave', 'Cormorant Ave', 'Adobe Ave', 'Bayfront Ave', 'Sunreach Ave', 'Lantern Ave', 'Copperline Ave', 'Foundry Ave', 'Gannet Ave', 'Bollard Ave', 'Wharf Ave', 'Tidewater Ave'];
@@ -108,10 +111,10 @@ export function buildStreets({ scene, blocks, addBox, nodes, HB }) {
   const segs = [[], [], [], []], junc = [], holes = [], drains = [];
   const nodeSet = new Set(nodes.map(([x, z]) => x + ',' + z));
   for (const [x, z] of nodes) {
-    if (!detailed(x, z)) continue;
+    if (!roadDetail(x, z)) continue;
     junc.push([x, .007, z, Math.floor(fr() * 4) * Math.PI / 2, 1, 1]);
     for (const [dx, dz] of [[1, 0], [0, 1]]) {
-      const x2 = x + dx * P, z2 = z + dz * P; if (!nodeSet.has(x2 + ',' + z2) || !detailed((x + x2) / 2, (z + z2) / 2)) continue;
+      const x2 = x + dx * P, z2 = z + dz * P; if (!nodeSet.has(x2 + ',' + z2) || !roadDetail((x + x2) / 2, (z + z2) / 2)) continue;
       const mx = (x + x2) / 2, mz = (z + z2) / 2, ry = dx ? Math.PI / 2 : 0, flip = fr() < .5 ? Math.PI : 0;
       segs[Math.floor(fr() * 4)].push([mx, .006, mz, ry + flip, 1, 1]);
       // manholes in the lanes, storm drains at the gutters
@@ -141,7 +144,7 @@ export function buildStreets({ scene, blocks, addBox, nodes, HB }) {
   const atlas = srgb(new T.CanvasTexture(ac)); atlas.anisotropy = 4;
   const blades = [], posts = [];
   for (const [x, z, i, j] of nodes) {
-    if (!detailed(x, z)) continue;
+    if (!roadDetail(x, z)) continue;
     // the south-west corner of the junction, on the kerb a couple of metres from the lamp
     const px = x - (ROAD / 2 + .45), pz = z + (ROAD / 2 + 2.2);
     posts.push(new T.CylinderGeometry(.05, .05, 3.3, 8).translate(px, .18 + 1.65, pz));

@@ -156,6 +156,7 @@ export function applyTime() {
   districtMats.house.emissiveIntensity = nf * .9;
   updateEnv(); scene.environmentIntensity = .75 - nf * .3;
   renderer.toneMappingExposure = .9 + nf * .2;
+  if (shopGlowMat) shopGlowMat.opacity = nf * .9;
   lampMat.emissiveIntensity = .1 + nf * 3; for (const m of mats.ads) m.emissiveIntensity = .05 + nf * .7; headMat.emissiveIntensity = .12 + nf * 1.3;
 }
 
@@ -308,6 +309,19 @@ function windowFrames() {
   im.castShadow = false; im.receiveShadow = true; scene.add(im);
   frameStats.n = list.length; frameStats.tris = list.length * F.geo.index.count / 3;
 }
+// At night the lit shop windows throw a warm pool of light across the pavement: one additive quad per shopfront,
+// all in one instanced mesh, faded in with the night (applyTime).
+const glowSpots = []; let shopGlowMat = null;
+function shopGlow() {
+  if (!glowSpots.length) return;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 0, 4, 128, 0, 128); gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.55, 'rgba(255,190,120,.35)'); gr.addColorStop(1, 'rgba(255,170,100,0)');
+  g.save(); g.scale(1, .5); g.fillStyle = gr; g.fillRect(0, 0, 256, 128); g.restore();
+  shopGlowMat = new T.MeshBasicMaterial({ map: srgb(new T.CanvasTexture(c)), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const geo = new T.PlaneGeometry(1, 3.4).rotateX(-Math.PI / 2).translate(0, 0, 0), im = new T.InstancedMesh(geo, shopGlowMat, glowSpots.length), o = new T.Object3D();
+  glowSpots.forEach(([x, z, ry, len], i) => { o.position.set(x, .195, z); o.rotation.set(0, ry, 0); o.scale.set(Math.max(2, len), 1, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
+  im.renderOrder = 2; scene.add(im);
+}
 function detailBuildings(roofMat, fr) {
   const shops = shopMaterials(), awnMats = [['#1f6e4a', '#f4efe2'], ['#a3262a', '#f6efe4'], ['#1d4e7a', '#f2f0ea'], ['#2b2b2b', '#e9e2cf'], ['#c96b1c', '#fff4e0']].map(([a, b]) => stripes(a, b));
   const ledgeMat = std(0xd8d0c2, { roughness: .8 }), corniceMat = std(0xcfc6b6, { roughness: .75 });
@@ -328,6 +342,7 @@ function detailBuildings(roofMat, fr) {
         const m = pick(shops), sf = new T.Mesh(new T.PlaneGeometry(len - .3, 3.6), m); m.map.repeat.x = m.emissiveMap.repeat.x = 1;
         const uv = sf.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * Math.max(1, Math.round((len - .3) / 8)));
         sf.position.set(px + nx * .03, .18 + 1.8, pz + nz * .03); sf.rotation.y = ry; sf.receiveShadow = true; scene.add(sf);
+        glowSpots.push([px + nx * 1.7, pz + nz * 1.7, ry, len - .6]);
         const ledge = new T.Mesh(new T.BoxGeometry(len + .1, .22, .3), ledgeMat); ledge.position.set(px + nx * .12, .18 + 3.75, pz + nz * .12); ledge.rotation.y = ry; ledge.castShadow = ledge.receiveShadow = true; scene.add(ledge);
       }
     }
@@ -487,7 +502,7 @@ export function buildWorld() {
     scene.add(g); n++;
   }
 
-  detailBuildings(roofMat, fr);
+  detailBuildings(roofMat, fr); shopGlow();
   dressStreets({ scene, blocks, bldgs, addBox, HB, P });
   const nodes = []; forNodes((i, j) => nodes.push([nodeX(i), nodeZ(j), i, j]));
   buildStreets({ scene, blocks, addBox, nodes, HB });

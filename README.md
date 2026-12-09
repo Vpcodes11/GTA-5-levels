@@ -74,7 +74,7 @@ Sunreach Bay is about 600 m across. Downtown sits in the middle under Sunreach T
 - **Port Sunreach** (east): warehouses and container yards.
 - **Sunreach Docks** (south-east): walkable piers, gantry cranes, a moored cargo ship and a lighthouse.
 
-The beach runs along the whole south shore, with a Ferris wheel on the sand. Streets have traffic lights on a shared cycle (traffic stops and queues on red; chasing police and racers run them), crosswalks, benches, bins, hydrants and bus stops. Downtown buildings have awnings and rooftop water tanks; its streets have named signs at every junction (Sunreach Ave, Tower St, Coral St …), worn asphalt with manholes, raised kerbs and cars parked neatly at the kerb.
+The beach runs along the whole south shore, with a Ferris wheel on the sand. Streets have traffic lights on a shared cycle (traffic stops and queues on red; chasing police and racers run them), crosswalks, benches, bins, hydrants and bus stops. Downtown buildings have awnings and rooftop water tanks. Downtown and Midtown streets have named signs at every junction (Sunreach Ave, Tower St, Coral St …), worn asphalt with manholes, raised kerbs and cars parked neatly at the kerb; now and then a van double-parks with its hazards on and traffic pulls out round it. At night the lit shopfronts throw warm light across the pavement. Run a red light or speed past a police car and you get a wanted star.
 
 ## Story
 
@@ -93,7 +93,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/world.js` | City layout, roads, buildings, sky, day/night, collisions |
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
-| `js/streets.js` | Kerbs and gutters on every block; in Downtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |
+| `js/streets.js` | Kerbs and gutters on every block; in Downtown and Midtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |
 | `js/bus.js` | The Downtown bus loop: two city buses that stop at the shelters, where people get on and off |
 | `js/streetDamage.js` | Lamp posts, hydrants (which then spray water), bins, meters, news boxes and mopeds that cars knock over |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
@@ -119,7 +119,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/props/` | Street props (`street-props.glb`, original) and CC0 pieces for Downtown: a utility cabinet and sash window frames (sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown street detail, a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

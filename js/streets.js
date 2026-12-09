@@ -10,8 +10,10 @@ let seed = 52731;
 const fr = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const FR = (a, b) => a + fr() * (b - a);
 
-// Downtown: the area that gets the full treatment first
-export const detailed = (x, z) => Math.hypot(x, z + 22) < 80;
+// Downtown (the blocks round the tower and the bank) got the full treatment first; Midtown, the ring of blocks
+// around it up to Old Mission, Ironworks, Palmera Heights and the beach road, has it too now.
+export const downtown = (x, z) => Math.hypot(x, z + 22) < 80;
+export const detailed = (x, z) => Math.abs(x) < 90 && z > -112 && z < 92;
 
 // Street names: avenues run north-south (along z) at x = (i - 3.5) * 44, streets run east-west at z = (j - 3.5) * 44.
 const AVES = ['Juniper Ave', 'Palmetto Ave', 'Cormorant Ave', 'Adobe Ave', 'Bayfront Ave', 'Sunreach Ave', 'Lantern Ave', 'Copperline Ave', 'Foundry Ave', 'Gannet Ave', 'Bollard Ave', 'Wharf Ave', 'Tidewater Ave'];

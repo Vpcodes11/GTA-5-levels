@@ -11,7 +11,7 @@ import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
 import { makeVehicleModel, trafficStyle } from './vehicleModels.js';
 import { lightState, spots } from './districts.js';
-import { detailed } from './streets.js';
+import { detailed, downtown } from './streets.js';
 import { knockBox } from './streetDamage.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
@@ -251,6 +251,7 @@ export function resetAI(c, chase) {
 }
 export function aiCar(c, dt) {
   if (c.daze > 0) { c.daze -= dt; drive(c, 0, 0, true, dt, 0); return; }
+  if (c.dp > 0) { c.dp -= dt; hazards(c); drive(c, 0, 0, true, dt, 0); if (c.dp <= 0) hazards(c, true); return; }
   const T0 = plPos(), ai = c.ai, chase = c.police && S.wanted > 0 && (S.escape < 3 || Math.hypot(T0.x - c.x, T0.z - c.z) < 60);
   let desired = chase ? 22 : 11, tx, tz;
   if (c.race) {
@@ -272,6 +273,7 @@ export function aiCar(c, dt) {
         else { a.from = a.to; a.to = a.next; a.target = lanePt(a.from, a.to, true); a.phase = 'go'; }
       }
       tx = c.ai.target.x; tz = c.ai.target.z; if (c.ai.phase === 'turn') desired = Math.min(desired, chase ? 13 : 7);
+      if (c.ovt) { const t = overtake(c); if (t) { tx = t.x; tz = t.z; desired = Math.min(desired, 8); } }
     }
   }
   // Traffic lights: ordinary traffic (and police that are not chasing) stops at the stop line on red, and on
@@ -292,7 +294,11 @@ export function aiCar(c, dt) {
   else if (!(chase && c.ai && c.ai.direct)) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h), free = desired;
     const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < (o && o.kind === 'parked' && !o.driver ? 1.75 : 2.3)) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued) && (o === WAITING || Math.cos(o.h - c.h) > .5)) c.queued = true; } } };
-    for (const o of cars) if (o !== c) chk(o.x, o.z, 6 + (o.hl ? o.hl - 2.2 : 0) + (c.hl ? c.hl - 2.2 : 0), o);
+    for (const o of cars) if (o !== c && o !== c.ovt) chk(o.x, o.z, 6 + (o.hl ? o.hl - 2.2 : 0) + (c.hl ? c.hl - 2.2 : 0), o);
+    // stuck behind a double-parked van: pull out round it when the other lane is clear
+    if (!c.ovt && !c.race && !chase && c.ai && c.ai.phase === 'go') for (const o of cars) if (o.dp > 0 && o !== c) {
+      const dx = o.x - c.x, dz = o.z - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 16 && Math.abs(dx * fz - dz * fx) < 2 && laneClear(c, o)) { c.ovt = o; break; }
+    }
     if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4, null);
     for (const p of crossers) chk(p.x, p.z, 4, WAITING);
     // a car in a queue waits longer, but not for ever: two cars nose to nose at a junction would otherwise wait on each other
@@ -303,6 +309,63 @@ export function aiCar(c, dt) {
   else if (thr > 0 && Math.abs(c.v) < .8 && desired > 3) { c.stuck += dt; if (c.stuck > 1.5) { c.stuck = 0; c.rev = 1.1; } } else c.stuck = 0;
   if (c.dodge > 0) c.dodge -= dt;
   drive(c, thr, st, false, dt, Math.max(desired + 2, 6));
+}
+// Double parking: a van (or any car) stops in its lane with its hazards on while the driver makes a delivery.
+// Traffic behind waits, then pulls out round it when the oncoming lane is clear.
+function hazards(c, off) {
+  if (off) { if (c.hz) { c.g.remove(c.hz); c.hz = null; } return; }
+  if (!c.hz) {
+    c.hz = new T.Group(); const L = (c.hl || 2.2) + .02, W = (c.hw || .95) - .12;
+    for (const sx of [-W, W]) for (const sz of [-L, L]) { const m = new T.Mesh(HZG, HAZ); m.position.set(sx, .82, sz); c.hz.add(m); }
+    c.g.add(c.hz);
+  }
+  c.hz.visible = Math.sin(S.t * 9) > 0;
+}
+const HZG = new T.BoxGeometry(.22, .1, .06);
+const HAZ = std(0x8a5000, { emissive: 0xffa000, emissiveIntensity: 2.2 });
+// the road the car is on: from node A along u, with r pointing to its own lane (lanes sit at r * LO)
+function road(c) { const A = node(c.ai.from), B = node(c.ai.to); let ux = B.x - A.x, uz = B.z - A.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l; return { A, B, ux, uz, rx: -uz, rz: ux, l }; }
+function laneClear(c, o) {
+  const R0 = road(c), s = (c.x - R0.A.x) * R0.ux + (c.z - R0.A.z) * R0.uz, so = (o.x - R0.A.x) * R0.ux + (o.z - R0.A.z) * R0.uz;
+  if (R0.l - so < 20) return false; // too close to the junction
+  for (const k of cars) {
+    if (k === c || k === o || k.dead) continue;
+    const sk = (k.x - R0.A.x) * R0.ux + (k.z - R0.A.z) * R0.uz, lk = (k.x - R0.A.x) * R0.rx + (k.z - R0.A.z) * R0.rz;
+    if (k.kind === 'parked' && !k.driver) continue; // cars at the far kerb leave the lane free
+    if (lk < .5 && lk > -4.2 && sk > s - 4 && sk < so + 40) return false; // something in (or coming down) the other lane
+  }
+  return true;
+}
+const overtake = c => {
+  const o = c.ovt; if (!o || o.dead || !(o.dp > 0) || !c.ai) { c.ovt = null; return null; }
+  const R0 = road(c), s = (c.x - R0.A.x) * R0.ux + (c.z - R0.A.z) * R0.uz, so = (o.x - R0.A.x) * R0.ux + (o.z - R0.A.z) * R0.uz;
+  if (s > so + 7) { c.ovt = null; return null; }
+  const t = s + 9; return { x: R0.A.x + R0.ux * t - R0.rx * LO, z: R0.A.z + R0.uz * t - R0.rz * LO };
+};
+// every so often a traffic car near the player double-parks (vans and pickups first)
+let dpT = 8;
+export function doubleParkTick(dt) {
+  if ((dpT -= dt) > 0) return; dpT = R(18, 30);
+  if (cars.some(c => c.dp > 0)) return;
+  const P = plPos(), cand = cars.filter(c => c.kind === 'traffic' && c.driver && !c.dead && !c.keep && !c.route && c.ai && c.ai.phase === 'go' && !c.held && c.v > 3 &&
+    detailed(c.x, c.z) && Math.hypot(c.x - P.x, c.z - P.z) < 120).filter(c => { const R0 = road(c), s = (c.x - R0.A.x) * R0.ux + (c.z - R0.A.z) * R0.uz; return s > 14 && R0.l - s > 24; });
+  const c = cand.find(c => /van|pickup/.test(c.style)) || cand[0]; if (!c) return;
+  c.dp = R(14, 24);
+}
+// The police notice traffic offences: running a red light or racing past them. A cruiser has to be close by.
+let lastStop = null, speedT = 0;
+export function trafficCrimes(dt) {
+  const c = S.myCar; if (!c || S.wanted > 0 || c.dead) { lastStop = null; return; }
+  const near = r => cars.some(k => k.police && k.driver && !k.dead && k !== c && Math.hypot(k.x - c.x, k.z - c.z) < r);
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), ax = Math.abs(fx) > .85 ? 'x' : Math.abs(fz) > .85 ? 'z' : null;
+  if (ax && Math.abs(c.v) > 4) {
+    const n = nearestNode(c.x, c.z), N = node(n), sgn = Math.sign(c.v), ux = ax === 'x' ? Math.sign(fx) * sgn : 0, uz = ax === 'z' ? Math.sign(fz) * sgn : 0;
+    const d = (N.x - c.x) * ux + (N.z - c.z) * uz, lat = Math.abs((N.x - c.x) * uz - (N.z - c.z) * ux), key = n.join(',');
+    if (lastStop && lastStop.key === key && lastStop.d > STOP && d <= STOP && lat < 6 && lightState(ax) === 'red' && near(55)) { crime(1); toast('You ran a red light in front of the police'); }
+    lastStop = { key, d };
+  } else lastStop = null;
+  speedT -= dt;
+  if (Math.abs(c.v) > 30 && speedT <= 0 && near(28)) { speedT = 10; crime(1); toast('Speeding past a police car'); }
 }
 // Ordinary drivers react to the player: gunfire nearby makes them floor it; a gun pointed at a stopped car makes
 // the driver jump out and run; a car coming at them head-on makes them swerve and lean on the horn.
@@ -387,6 +450,7 @@ export function enterCar(c) {
   }
   else if (c.police) crime(2);
   if (c.race) c.race = null;
+  if (c.dp) { c.dp = 0; hazards(c, true); }
   S.myCar = c; c.kind = 'player'; c.driver = true; c.ai = null; pl.g.visible = false; S.camDist = 8.5; S.aiming = false;
   sfx('door'); setHelp(); toast(stationName());
 }
@@ -419,14 +483,15 @@ function parkDowntown() {
   let seed = 8812; const r = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const o = HB + 1.0;
   for (const b of blocks) {
-    if (Math.hypot(b.cx, b.cz + 22) > 70) continue; // the eight blocks around the tower and the bank
+    if (!detailed(b.cx, b.cz)) continue;
+    const fill = Math.hypot(b.cx, b.cz + 22) < 70 ? .34 : .2; // Downtown's kerbs are fuller than Midtown's
     for (let side = 0; side < 4; side++) {
       // n points from the block into the road; two bays sit just off the kerb at u = -3.1 and 3.1 along it
       const [nx, nz] = [[0, -1], [0, 1], [-1, 0], [1, 0]][side];
       const stop = spots.some(sp => sp.kind === 'stop' && sp.cx === b.cx && sp.cz === b.cz && sp.side === side);
       if (stop) continue;
       for (const u of [-3.1, 3.1]) {
-        if (r() > .34) continue;
+        if (r() > fill) continue;
         const x = b.cx + nx * o + nz * u, z = b.cz + nz * o - nx * u, col = CARC[Math.floor(r() * CARC.length)];
         if (cars.some(c => Math.hypot(c.x - x, c.z - z) < 5)) continue;
         const c = makeCar(x, z, laneHeading(nx, nz), 'parked', col); c.tidy = true;

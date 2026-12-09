@@ -3,7 +3,7 @@ import { T, $, R, clamp, wrap } from './util.js';
 import { S, plPos } from './state.js';
 import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf, lampsTick, clampWalk, worldTick, smokeStacks } from './world.js';
 import { pl, peds, initPeds, pedTick, animate, knock, fallTick, equipPlayerModel } from './people.js';
-import { cullFar } from './cars.js';
+import { cullFar, doubleParkTick, trafficCrimes } from './cars.js';
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
 import { policeTick, copDist, endRun } from './police.js';
@@ -200,6 +200,7 @@ function step(dt) {
   if (S.playing) {
     policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t); phoneTick(dt);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
+    doubleParkTick(dt); trafficCrimes(dt);
     if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
   }

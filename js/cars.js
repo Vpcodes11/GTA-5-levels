@@ -10,6 +10,7 @@ import { sfx, stationName } from './audio.js';
 import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
 import { makeVehicleModel } from './vehicleModels.js';
+import { lightState } from './districts.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
 export const cars = [];
@@ -217,6 +218,7 @@ export function carStatic(c) {
 }
 
 // ---------- AI ----------
+const STOP = 11.2; // stop line: metres before the junction centre, just behind the zebra crossing
 function chooseNext(from, to, chase) {
   const nb = nbrs(to).filter(n => !same(n, from)), T0 = plPos();
   return chase ? nb.map(n => [n, Math.hypot(nodeX(n[0]) - T0.x, nodeZ(n[1]) - T0.z) + R(0, 12)]).sort((a, b) => a[1] - b[1])[0][0] : pick(nb);
@@ -250,13 +252,25 @@ export function aiCar(c, dt) {
       tx = c.ai.target.x; tz = c.ai.target.z; if (c.ai.phase === 'turn') desired = Math.min(desired, chase ? 13 : 7);
     }
   }
+  // Traffic lights: ordinary traffic (and police that are not chasing) stops at the stop line on red, and on
+  // amber when it can still stop. Once past the line it carries on through the junction.
+  c.held = false;
+  if (!c.race && !chase && c.ai) {
+    const A = node(c.ai.from), B = node(c.ai.to); let ux = B.x - A.x, uz = B.z - A.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+    const d = (B.x - c.x) * ux + (B.z - c.z) * uz, lat = Math.abs((B.x - c.x) * uz - (B.z - c.z) * ux);
+    if (d > STOP - .6 && d < 40 && lat < 9) {
+      const ls = lightState(Math.abs(ux) > .5 ? 'x' : 'z'), room = d - STOP;
+      if (ls === 'red' || (ls === 'amber' && room > c.v * c.v / 16 + 1)) { desired = Math.min(desired, Math.max(0, room * 1.1)); c.held = true; }
+    }
+  }
+  c.queued = false;
   if (c.push > 0) c.push -= dt;
   else if (!(chase && c.ai && c.ai.direct)) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h), free = desired;
-    const chk = (ox, oz, gap) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < 2.3) desired = Math.min(desired, Math.max(0, (a - gap) * 1.4)); };
-    for (const o of cars) if (o !== c) chk(o.x, o.z, 6);
-    if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4);
-    if (desired < 1 && free > 1) { c.wait += dt; if (c.wait > (c.race ? 1.2 : 4)) { c.wait = 0; c.push = 2.5; } } else c.wait = 0;
+    const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < 2.3) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued)) c.queued = true; } } };
+    for (const o of cars) if (o !== c) chk(o.x, o.z, 6, o);
+    if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4, null);
+    if (desired < 1 && free > 1 && !c.queued) { c.wait += dt; if (c.wait > (c.race ? 1.2 : 4)) { c.wait = 0; c.push = 2.5; } } else c.wait = 0;
   }
   const diff = wrap(Math.atan2(tx - c.x, tz - c.z) - c.h); let st = clamp(diff * 2.2, -1, 1), thr = c.v < desired - .5 ? 1 : c.v > desired + 1 ? -.6 : 0;
   if (c.rev > 0) { c.rev -= dt; thr = -1; st = -st; }

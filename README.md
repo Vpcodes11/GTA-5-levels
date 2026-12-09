@@ -38,7 +38,7 @@ Sunreach Bay is about 600 m across. Downtown sits in the middle under Sunreach T
 - **Port Sunreach** (east): warehouses and container yards.
 - **Sunreach Docks** (south-east): walkable piers, gantry cranes, a moored cargo ship and a lighthouse.
 
-The beach runs along the whole south shore, with a Ferris wheel on the sand. Streets have traffic lights on a shared cycle, crosswalks, benches, bins, hydrants and bus stops. Downtown buildings have awnings and rooftop water tanks.
+The beach runs along the whole south shore, with a Ferris wheel on the sand. Streets have traffic lights on a shared cycle (traffic stops and queues on red; chasing police and racers run them), crosswalks, benches, bins, hydrants and bus stops. Downtown buildings have awnings and rooftop water tanks.
 
 ## Story
 
@@ -76,7 +76,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, traffic lights, a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

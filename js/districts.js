@@ -276,6 +276,23 @@ export function makeDistricts(ctx) {
   return { houses, villas, port, works, docks, tower, ferris, furniture, crossing, dressBuilding, smokeStacks, yardMat: M_.concrete };
 }
 
+// ---------- traffic light cycle ----------
+// Every junction runs the same 12 s cycle. Roads along z (litA heads) get green first, then roads along x
+// (litB heads), each with an amber second and a short all-red gap before the other direction goes.
+// axis: 'x' for traffic moving along x, 'z' for traffic moving along z. Returns 'green', 'amber' or 'red'.
+export const CYCLE = 12;
+let clock = 0;
+const LAMP = { green: 0x2aff5a, amber: 0xffa21a, red: 0xff2a1a };
+export function lightState(axis, t = clock) {
+  const p = ((t % CYCLE) + CYCLE) % CYCLE - (axis === 'x' ? 6 : 0);
+  return p >= 0 && p < 4.5 ? 'green' : p >= 4.5 && p < 5.5 ? 'amber' : 'red';
+}
+// Seconds the current phase of an axis has been running (for "don't start crossing late").
+export function phaseTime(axis, t = clock) {
+  const p = ((t % CYCLE) + CYCLE) % CYCLE - (axis === 'x' ? 6 : 0), q = (p + CYCLE) % CYCLE;
+  return q < 4.5 ? q : q < 5.5 ? q - 4.5 : q - 5.5;
+}
+
 // ---------- animation: Ferris wheel, traffic lights, lighthouse, tower beacon ----------
 const anim = {};
 export function districtsTick(t, nf) {
@@ -285,8 +302,8 @@ export function districtsTick(t, nf) {
     w.cars.forEach((c, i) => { const b = a + i / w.cars.length * Math.PI * 2; c.position.set(w.x + Math.cos(b) * w.R, w.hub + Math.sin(b) * w.R - 1.4, w.z); });
     w.rimMat.emissiveIntensity = nf * (1.6 + Math.sin(t * 3) * .4);
   }
-  // traffic lights: 12 s cycle, the two directions swap
-  const go = (t % 12) < 6; litA.emissive.setHex(go ? 0x2aff5a : 0xff2a1a); litB.emissive.setHex(go ? 0xff2a1a : 0x2aff5a);
+  // traffic lights: one 12 s cycle for the whole city (see lightState)
+  clock = t; litA.emissive.setHex(LAMP[lightState('z', t)]); litB.emissive.setHex(LAMP[lightState('x', t)]);
   litA.emissiveIntensity = litB.emissiveIntensity = 1.2 + nf * 1.5;
   if (anim.lighthouse) { anim.lighthouse.pivot.rotation.y = t * .8; anim.lighthouse.beam.material.opacity = nf * .1; }
   if (anim.beacon) anim.beacon.material.emissiveIntensity = (Math.sin(t * 3) > .6 ? 3 : .2) * (.3 + nf);

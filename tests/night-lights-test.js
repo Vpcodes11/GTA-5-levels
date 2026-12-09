@@ -4,7 +4,7 @@
 const H = require(process.env.HARNESS || './harness.js'), fs = require('fs');
 const [out = '.', HOUR = '22'] = process.argv.slice(2), OFF = !!process.env.OFF, CHASE = !!process.env.CHASE;
 (async () => {
-  const { b, p, errs } = await H.open({ wait: 5000, q: '?q=low', manualFrames: true, w: +process.env.W || 640, h: +process.env.HH || 360 }); p.setDefaultTimeout(300000);
+  const { b, p, errs } = await H.open({ wait: 5000, q: '?q=low' + (process.env.WEATHER ? '&weather=' + process.env.WEATHER : ''), manualFrames: true, w: +process.env.W || 640, h: +process.env.HH || 360 }); p.setDefaultTimeout(300000);
   await p.waitForFunction(() => window.__chars, null, { timeout: 180000 }); await p.evaluate(() => window.__manual && window.__manual());
   console.log(await p.evaluate(async h => {
     window.W = await import('/js/world.js'); const g = __game, base = g.camera.constructor.prototype.lookAt; window.__cam = { on: false, pos: [0, 0, 0], at: [0, 0, 0] };

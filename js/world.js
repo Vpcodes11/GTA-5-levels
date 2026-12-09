@@ -531,7 +531,7 @@ let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoadi
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
-  if (nlMod) nlMod.nightLightsTick(dt, camera);
+  if (nlMod) nlMod.nightLightsTick(dt);
   else if (!nlLoading) { nlLoading = true; import('./nightLights.js').then(m => { nlMod = m; }).catch(e => console.warn('Night lighting not loaded', e)); }
   if (slMod) slMod.streetLifeTick(dt);
   else if (!slLoading) { slLoading = true; import('./streetLife.js').then(m => { slMod = m; }).catch(e => console.warn('Street life not loaded', e)); }

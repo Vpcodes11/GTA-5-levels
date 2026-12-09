@@ -1,0 +1,69 @@
+{
+ "tag": "after",
+ "loadMs": {
+  "game": 6606,
+  "allAssets": 37212,
+  "blockOnApproach": 28697
+ },
+ "block": {
+  "loaded": true,
+  "pieces": 132,
+  "tris": 215853,
+  "ms": 33895,
+  "car": {
+   "x": -122.5,
+   "z": 105.05
+  },
+  "street": {
+   "bays": 2,
+   "props": 20,
+   "decals": 29,
+   "tris": 6570,
+   "locals": 1
+  }
+ },
+ "shots": [
+  {
+   "shot": "day_beachroad",
+   "calls": 3274,
+   "tris": 11.57,
+   "captureMs": 21019
+  },
+  {
+   "shot": "day_avenue",
+   "calls": 4452,
+   "tris": 11.28,
+   "captureMs": 18019
+  },
+  {
+   "shot": "day_parked",
+   "calls": 2985,
+   "tris": 10.71,
+   "captureMs": 17137
+  },
+  {
+   "shot": "dusk_beachroad",
+   "calls": 3504,
+   "tris": 11.04,
+   "captureMs": 23450
+  },
+  {
+   "shot": "dusk_avenue",
+   "calls": 4800,
+   "tris": 11.31,
+   "captureMs": 20325
+  },
+  {
+   "shot": "dusk_parked",
+   "calls": 3405,
+   "tris": 10.74,
+   "captureMs": 20265
+  }
+ ],
+ "fps": {
+  "frames": 5,
+  "seconds": 10.1,
+  "fps": 0.5,
+  "msPerFrame": 2014
+ }
+}

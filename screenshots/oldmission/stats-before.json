@@ -1,0 +1,56 @@
+{
+ "tag": "before",
+ "loadMs": {
+  "game": 6547,
+  "allAssets": 33458,
+  "blockOnApproach": 0
+ },
+ "block": {
+  "pieces": 0,
+  "tris": 0
+ },
+ "shots": [
+  {
+   "shot": "day_beachroad",
+   "calls": 2440,
+   "tris": 9.85,
+   "captureMs": 16489
+  },
+  {
+   "shot": "day_avenue",
+   "calls": 3530,
+   "tris": 9.71,
+   "captureMs": 14955
+  },
+  {
+   "shot": "day_parked",
+   "calls": 2117,
+   "tris": 9.08,
+   "captureMs": 14166
+  },
+  {
+   "shot": "dusk_beachroad",
+   "calls": 2662,
+   "tris": 9.43,
+   "captureMs": 20134
+  },
+  {
+   "shot": "dusk_avenue",
+   "calls": 3874,
+   "tris": 9.74,
+   "captureMs": 17184
+  },
+  {
+   "shot": "dusk_parked",
+   "calls": 2527,
+   "tris": 9.11,
+   "captureMs": 15896
+  }
+ ],
+ "fps": {
+  "frames": 5,
+  "seconds": 8.3,
+  "fps": 0.6,
+  "msPerFrame": 1659
+ }
+}

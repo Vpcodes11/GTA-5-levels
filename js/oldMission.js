@@ -198,11 +198,11 @@ async function storefronts() {
 
 // ---------- the owner's pickup ----------
 function parkedPickup() {
-  const x = -124.6, z = 70.3;
+  const x = -124.6, z = 71.0;   // the kerb bay, where tidy parking puts cars (17 m from the block centre)
   if (cars.some(c => Math.hypot(c.x - x, c.z - z) < 6)) return;
   // the traffic mix picks the body from Math.random: steer it to the pickup for this one car
   const r0 = Math.random; Math.random = () => .8; const c = makeCar(x, z, -Math.PI / 2, 'parked', 0xd9d4c3); Math.random = r0;
-  c.keep = true; c.local = 'old-mission';
+  c.local = 'old-mission';   // not 'keep': missions look for their own cars by that flag
 }
 
 // ---------- locals: a few of the pedestrians round here wear the working-waterfront looks ----------

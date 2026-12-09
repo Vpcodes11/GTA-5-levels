@@ -1,5 +1,6 @@
 // Cars: models, driving physics, damage and explosions, traffic, police and racing AI, entering and leaving.
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
 import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid, randNode } from './world.js';
 import { S, plPos } from './state.js';
@@ -137,9 +138,10 @@ export function makeCar(x, z, h, kind, color, sport) {
   }
   g.rotation.order = 'YXZ'; scene.add(g);
   const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, scared: 0, dodge: 0, dodgeS: 0, yv: 0, px: 0, pz: 0, by: 0, byv: 0, daze: 0, sa: 0, slip: 0, ax: 0, ay: 0, roll: 0, rv: 0, pitch: 0, pv: 0, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
-  cars.push(c); place(c, 0); return c;
+  c.color = colorValue; cars.push(c); place(c, 0); return c;
 }
 export function repaintCar(c, color) {
+  c.color = color; if (c.lod) c.lod.userData.paint.material = lodPaint(color);
   if (c.model) c.model.repaint(color);
   else c.body.material = paint(color);
 }
@@ -508,10 +510,33 @@ function laneHeading(nx, nz) {
 // keep traffic topped up as cars get destroyed or stolen
 // Draw distance: cars and people far from the camera are not drawn (they still drive and walk). The car models
 // cost about 70 draw calls and 240k triangles each across the render passes, so this is most of a frame's work.
-export const DRAW = { car: 220, ped: 140 };
+export const DRAW = { car: 300, ped: 140, lod: 70 };
+// Beyond DRAW.lod a car is drawn as a low-poly stand-in (assets/vehicles/traffic-lod.glb, CC0, two meshes) in its
+// own colour; the detailed model comes back as it nears the camera. The bus is cheap already and keeps its body.
+const LOD = {};
+new GLTFLoader().loadAsync(new URL('../assets/vehicles/traffic-lod.glb', import.meta.url).href)
+  .then(({ scene }) => scene.traverse(o => { if (o.isMesh) { const [k, part] = o.name.split('_'); (LOD[k] = LOD[k] || {})[part] = o; o.castShadow = true; } }))
+  .catch(() => { });
+const lodMats = {}, lodPaint = col => lodMats[col] || (lodMats[col] = new T.MeshStandardMaterial({ color: col, roughness: .42, metalness: .25 }));
+const lodKind = c => c.style === 'van' || c.style === 'suv' ? 'van' : c.style === 'pickup' ? 'pickup' : c.style === 'taxi' ? 'taxi' : 'sedan';
+function setFar(c, far) {
+  if (far && !c.lod) {
+    const L = LOD[lodKind(c)]; if (!L || !L.paint || !L.rest) return;
+    const g = new T.Group(), pm = new T.Mesh(L.paint.geometry, lodPaint(c.style === 'taxi' ? 0xf2c230 : c.color ?? 0x888888)), rm = new T.Mesh(L.rest.geometry, L.rest.material);
+    pm.castShadow = rm.castShadow = true; g.add(pm, rm); g.userData.paint = pm; g.visible = false; c.g.add(g); c.lod = g;
+  }
+  if (!c.lod) return;
+  c.far = far; for (const ch of c.g.children) if (ch !== c.lod && ch !== c.hz) ch.visible = !far; c.lod.visible = far;
+  if (far && c.dead) c.lod.userData.paint.material = lodPaint(0x1c1a18);
+}
 export function cullFar(cam) {
-  const cx = cam.x, cz = cam.z, rc = DRAW.car * DRAW.car, rp = DRAW.ped * DRAW.ped;
-  for (const c of cars) { const dx = c.x - cx, dz = c.z - cz; c.g.visible = c === S.myCar || dx * dx + dz * dz < rc; }
+  const cx = cam.x, cz = cam.z, rc = DRAW.car * DRAW.car, rp = DRAW.ped * DRAW.ped, lo = (DRAW.lod - 3) ** 2, hi = (DRAW.lod + 3) ** 2;
+  for (const c of cars) {
+    const dx = c.x - cx, dz = c.z - cz, d2 = dx * dx + dz * dz; c.g.visible = c === S.myCar || d2 < rc;
+    if (!c.g.visible || c.style === 'bus') continue;
+    if (c === S.myCar) { if (c.far) setFar(c, false); continue; }
+    if (!c.far && d2 > hi) setFar(c, true); else if (c.far && d2 < lo) setFar(c, false);
+  }
   for (const p of peds) { if (p.state === 'board') continue; const dx = p.x - cx, dz = p.z - cz; p.g.visible = dx * dx + dz * dz < rp; }
 }
 export function trafficTop() {

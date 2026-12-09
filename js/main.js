@@ -26,10 +26,11 @@ import { initSkids, skidTick, skidsFrame } from './skids.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
+import { initBoardwalk, boardwalkTick, boardwalkPrompt } from './boardwalk.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD(); initBoardwalk();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -181,7 +182,9 @@ function step(dt) {
   S.t += dt; const t = S.t;
   if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
   applyTime(); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
-  if (S.dying > 0) dyingTick(dt); else if (S.myCar) inCar(dt); else onFoot(dt);
+  const onWheel = boardwalkTick(dt);
+  if (S.dying > 0) dyingTick(dt); else if (S.myCar) inCar(dt); else if (!onWheel) onFoot(dt);
+  boardwalkPrompt();
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;

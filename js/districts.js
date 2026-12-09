@@ -6,6 +6,8 @@ import { T, R, pick, std, rnd, srgb } from './util.js';
 const ub = new T.BoxGeometry(1, 1, 1);
 // Bench seats and bus stops, filled in by the street furniture: { kind: 'sit' | 'stop', x, z, f (facing), cx, cz (block) }
 export const spots = [];
+// the Ferris wheel's centre, radius and spin, for boarding it (boardwalk.js)
+export const WHEEL = { spin: .07, cabs: 16, x: 0, z: 0, hub: 0, R: 0 };
 const cyl = new T.CylinderGeometry(.5, .5, 1, 14), cyl8 = new T.CylinderGeometry(.5, .5, 1, 8);
 const roofGeo = (() => { const s = new T.Shape([new T.Vector2(-.5, 0), new T.Vector2(.5, 0), new T.Vector2(0, 1)]); return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5); })();
 const C = h => new T.Color(h);
@@ -204,7 +206,7 @@ export function makeDistricts(ctx) {
     ctx.scene.add(wheel);
     const cars = [], cabGeo = new T.CylinderGeometry(1.1, 1.1, 1.8, 10), roofG = new T.ConeGeometry(1.3, .7, 10);
     for (let i = 0; i < 16; i++) { const c = new T.Group(), body = new T.Mesh(cabGeo, std(AWN[i % AWN.length].getHex(), { roughness: .5 })), top = new T.Mesh(roofG, M_.white2); top.position.y = 1.25; body.castShadow = true; c.add(body, top); ctx.scene.add(c); cars.push(c); }
-    anim.wheel = { wheel, cars, x, z, hub, R: R0, rimMat };
+    anim.wheel = { wheel, cars, x, z, hub, R: R0, rimMat }; Object.assign(WHEEL, { x, z, hub, R: R0, cabs: cars.length });
     mapB.push([x, z, 36, 6, '#f4f1ea']);
   }
 
@@ -303,7 +305,7 @@ const anim = {};
 export function districtsTick(t, nf) {
   const w = anim.wheel;
   if (w) {
-    const a = t * .07; w.wheel.rotation.z = a;
+    const a = t * WHEEL.spin; w.wheel.rotation.z = a;
     w.cars.forEach((c, i) => { const b = a + i / w.cars.length * Math.PI * 2; c.position.set(w.x + Math.cos(b) * w.R, w.hub + Math.sin(b) * w.R - 1.4, w.z); });
     w.rimMat.emissiveIntensity = nf * (1.6 + Math.sin(t * 3) * .4);
   }

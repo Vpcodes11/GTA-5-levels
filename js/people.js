@@ -244,7 +244,7 @@ function turnW(p, b, ax, ang) {
   qb.setFromAxisAngle(ax, ang); qw.copy(qa).invert().multiply(qb).multiply(qa); b.quaternion.premultiply(qw);
 }
 export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
-function posePed(p, dt, w, idle) {
+export function posePed(p, dt, w, idle) {
   const kind = p.pk || (idle && p.idle ? p.idle.kind : null), sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
   const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0;
   p.sitW = sit;
@@ -277,6 +277,8 @@ function posePed(p, dt, w, idle) {
   if (duck) { p.body.position.y -= .45 * duck; p.legs[0].rotation.x = p.legs[1].rotation.x = -1.2 * duck; p.body.rotation.x = .5 * duck; p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 * duck; }
 }
 
+// boardwalk.js borrows a few peds (state 'held') and moves them itself
+export const heldTick = { fn: null };
 export function pedTick(p, dt) {
   unposePed(p);
   const T0 = plPos(), dP = Math.hypot(p.x - T0.x, p.z - T0.z);
@@ -287,6 +289,7 @@ export function pedTick(p, dt) {
     p.x += Math.sin(p.fh) * 4.2 * dt; p.z += Math.cos(p.fh) * 4.2 * dt; p.g.position.set(p.x, ground(p.x, p.z, .2), p.z); p.g.rotation.y = p.fh;
     animate(p, 4.2, false, dt); p.t -= dt; if (p.t < 0) spawnPed(p, true); return;
   }
+  if (p.state === 'held') return heldTick.fn?.(p, dt);
   const scare = (S.wanted > 0 && dP < 25) || (S.myCar && Math.abs(S.myCar.v) > 14 && dP < 12);
   if (scare && (p.state === 'walk' || p.state === 'idle' || p.state === 'wait' || p.state === 'look')) startFlee(p, T0.x, T0.z);
   if (p.state === 'flee') { p.calm -= dt; if (p.calm < 0 && dP > 30) p.state = 'walk'; }

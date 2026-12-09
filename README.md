@@ -103,6 +103,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/people.js` | Pedestrians (crossing on the walk phase, sitting, waiting at bus stops, phones) and the player body |
 | `js/oldMission.js` | Old Mission's finished block (Cormorant Ave at Strand Blvd): Mission Fish Co. and its delivery door, Marea Café, the 1911 cannery ghost sign and plaque, salt and road wear, locals, its sounds. Loaded on approach |
 | `js/localStretches.js` | Lighter passes on one Midtown stretch (Coral Laundry, Palma Market, Seabright Auto Repair) and Downtown (12 Loop transit maps, civic wayfinding, a loading bay). Built on approach |
+| `js/boardwalk.js` | Boardwalk After Dark by the Ferris wheel: the Big Wave Burgers kiosk (food props from Kenney's Food Kit, CC0), deck, rail and string lights, a crowd borrowed from the pedestrian pool that shifts at dusk, and the Ferris wheel ride (E at the platform stairs) |
 | `js/streetProps.js` | Detailed street props (palms, trees, lamps, benches, bins, hydrants, bus shelters, dumpsters, planters, meters, newspaper boxes, kiosks, mopeds) and the shop-street clutter pass |
 | `js/characters.js` | Rigged 3D characters (Mixamo .glb/.fbx) and animation blending |
 | `js/combat.js` | Weapons, shooting, gang members and police on foot |
@@ -121,6 +122,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/props/old-mission/` | Old Mission Storefront Kit: café and laundromat bays (original; README inside) |
 | `assets/props/` | Street props (`street-props.glb`, original) and CC0 pieces for Downtown: a utility cabinet and sash window frames (sources in its README) |
+| `assets/props/kenney-food/` | Food props on the burger kiosk (Kenney Food Kit, CC0, source in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
 | `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters |

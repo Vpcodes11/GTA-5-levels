@@ -6,7 +6,7 @@ export const ASSETS = {
   // wall facades: ambientCG painted plaster (CC0) with the city's window layout, built by tools/facade/build_facade.py
   facadeWall: 'facade-wall.jpg', facadeWall2: 'facade-wall-2.jpg', facadeWallN: 'facade-wall-normal.jpg', facadeWall2N: 'facade-wall-2-normal.jpg',
   facadeGlass: 'facade-glass.png',
-  road: 'asphalt.png', sidewalk: 'sidewalk.png', sand: 'sand.png', grass: 'dry-grass.png', park: 'lawn.png',
+  road: 'asphalt.png', sidewalk: 'sidewalk.jpg', sand: 'sand.jpg', grass: 'dry-grass.png', park: 'lawn.png',
   ad1: 'billboard-1.png', ad2: 'billboard-2.png', ad3: 'billboard-3.png', ad4: 'billboard-4.png',
   rico: 'portrait-rico.png', dee: 'portrait-dee.png',
 };
@@ -52,7 +52,7 @@ function apply(key, img, have) {
   }
   else if (key === 'road') setMap(mats.road, tex(img, 40, 34.5));
   else if (key === 'sidewalk') setMap(mats.walk, tex(img, 8, 8));
-  else if (key === 'sand') setMap(mats.sand, tex(img, 400, 10.7));
+  else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 10.7)); mats.sand.color.set(0xf4dfb4); } // the photo sand is grey-beige: warm it to the coast's colour
   else if (key === 'grass') setMap(mats.grass, tex(img, 240, 126));
   else if (key === 'park') setMap(mats.park, tex(img, 3, 3));
   else if (key.startsWith('ad')) { const m = mats.ads[+key[2] - 1]; if (m) { const t = tex(img); m.map = t; m.emissiveMap = t; m.needsUpdate = true; } }

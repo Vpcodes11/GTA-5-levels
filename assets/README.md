@@ -16,3 +16,12 @@ were taken unchanged from public mirrors of the ambientCG downloads on GitHub (N
 night-time window lights and the glass finish, so those keep working with the new walls.
 
 Cost: four 1024 x 1024 textures (about 0.5 MB on disk, about 16 MB of GPU memory with mipmaps), no extra triangles.
+
+## Pavement and beach (`sidewalk.jpg`, `sand.jpg`)
+
+| File | Made from | Author | Licence | Changes |
+| --- | --- | --- | --- | --- |
+| `sidewalk.jpg` | Poly Haven **Concrete Pavement** (1K colour), https://polyhaven.com/a/concrete_pavement | Poly Haven contributors | CC0 1.0 | Re-saved as JPEG q80 (217 KB). Tiled every 4 m on the block pavements. |
+| `sand.jpg` | Poly Haven **Aerial Beach 01** (1K colour), https://polyhaven.com/a/aerial_beach_01 | Poly Haven contributors | CC0 1.0 | Re-saved as JPEG q80 (100 KB); warmed in `js/assets.js` to the coast's sand colour. |
+
+Both came from the Sunreach Bay bulk asset pack (1K surface sets). Their normal and roughness maps are not used yet.

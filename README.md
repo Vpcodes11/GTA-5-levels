@@ -94,6 +94,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/streets.js` | Kerbs and gutters on every block; in Downtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |
+| `js/streetDamage.js` | Lamp posts, hydrants (which then spray water), bins, meters, news boxes and mopeds that cars knock over |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
 | `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
@@ -115,7 +116,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, traffic lights, pedestrians, Downtown street detail, a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, traffic lights, pedestrians, Downtown street detail, a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

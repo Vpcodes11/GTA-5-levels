@@ -12,6 +12,7 @@ import { toast, setHelp } from './hud.js';
 import { makeVehicleModel, trafficStyle } from './vehicleModels.js';
 import { lightState, spots } from './districts.js';
 import { detailed } from './streets.js';
+import { knockBox } from './streetDamage.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
 export const cars = [];
@@ -135,7 +136,7 @@ export function makeCar(x, z, h, kind, color, sport) {
     }
   }
   g.rotation.order = 'YXZ'; scene.add(g);
-  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, sa: 0, slip: 0, ax: 0, ay: 0, roll: 0, rv: 0, pitch: 0, pv: 0, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
+  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, yv: 0, px: 0, pz: 0, by: 0, byv: 0, daze: 0, sa: 0, slip: 0, ax: 0, ay: 0, roll: 0, rv: 0, pitch: 0, pv: 0, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
   cars.push(c); place(c, 0); return c;
 }
 export function repaintCar(c, color) {
@@ -152,7 +153,15 @@ export function place(c, dt) {
     const tr = c.dead ? 0 : clamp(c.ay * .007, -.075, .075), tp = c.dead ? 0 : clamp(-c.ax * (c.ax > 0 ? .003 : .0042), -.04, .05), k = Math.min(dt, .05);
     c.rv += ((tr - c.roll) * 70 - c.rv * 10) * k; c.roll += c.rv * k;
     c.pv += ((tp - c.pitch) * 80 - c.pv * 11) * k; c.pitch += c.pv * k;
-    c.g.rotation.x = c.pitch; c.g.rotation.z = c.roll; c.g.position.y += Math.abs(c.roll) * .35;
+    // kerbs: mounting or dropping off the pavement kicks the body up and costs some speed
+    const on = slabAt(c.x, c.z);
+    if (c.onS !== undefined && on !== c.onS && Math.abs(c.v) > 1.5 && !c.dead) {
+      const av = Math.min(Math.abs(c.v), 30); c.byv = Math.max(c.byv, (on ? .9 : .45) + av * (on ? .07 : .03)); c.pv += (on ? -1 : .6) * Math.sign(c.v) * (.25 + av * .02);
+      c.v *= on ? .86 : .96; if (c === S.myCar) { S.shake = Math.max(S.shake, on ? .18 : .08); if (on && av > 6) sfx('land', c.x, c.z); }
+    }
+    c.onS = on;
+    if (c.by > 0 || c.byv > 0) { c.by += c.byv * k; c.byv -= 22 * k; if (c.by <= 0) { c.by = 0; c.byv = 0; } }
+    c.g.rotation.x = c.pitch; c.g.rotation.z = c.roll; c.g.position.y += Math.abs(c.roll) * .35 + c.by;
   }
   if (!c.dead && c.hp < 35 && Math.random() < dt * (c.hp < 15 ? 14 : 6)) smoke(c.x + Math.sin(c.h) * 1.8, 1.2, c.z + Math.cos(c.h) * 1.8, c.hp < 15);
   if (c.dead && Math.random() < dt * 3) smoke(c.x, 1.2, c.z, true);
@@ -170,7 +179,10 @@ export function drive(c, thr, st, hand, dt, maxV) {
   if (hand) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (drift ? 6.5 : 18) * dt);
   c.steer += (st - c.steer) * (1 - Math.exp(-8 * dt));
   const yr = clamp(c.steer * c.v / 3.2 * .62, -2.8, 2.8) / (1 + Math.abs(c.v) / 38) * (hand && av > 6 ? (drift ? 1.9 : 1.6) : 1);
-  const dh = yr * dt; c.h += dh;
+  // spin left over from a crash dies away; while it lasts the tyres are sliding
+  if (c.yv) { c.yv *= Math.exp(-2.2 * dt); if (Math.abs(c.yv) < .02) c.yv = 0; }
+  if (c.onS && c.v > 4 && c !== S.myCar) c.v -= c.v * .3 * dt;
+  const dh = (yr + c.yv) * dt; c.h += dh;
   // tyre grip: strong normally, a little looser at speed, very loose on the handbrake
   const grip = drift && av > 5 ? 1.3 : 10 - Math.min(av, 40) * .1;
   c.sa = clamp((c.sa + dh) * Math.exp(-grip * dt), -1.3, 1.3);
@@ -178,6 +190,8 @@ export function drive(c, thr, st, hand, dt, maxV) {
   // sliding sideways scrubs speed
   const ss = Math.abs(Math.sin(c.sa)); c.v -= c.v * ss * (drift ? .55 : 1.2) * dt;
   const vh = c.h - c.sa; c.x += Math.sin(vh) * c.v * dt; c.z += Math.cos(vh) * c.v * dt;
+  // a sideways shove from a crash, scrubbed off by the tyres
+  if (c.px || c.pz) { c.x += c.px * dt; c.z += c.pz * dt; const f = Math.exp(-2.5 * dt); c.px *= f; c.pz *= f; if (Math.abs(c.px) + Math.abs(c.pz) < .05) c.px = c.pz = 0; else c.slip = Math.max(c.slip, .5); }
   c.x = clamp(c.x, WORLD.x0 + 5, WORLD.x1 - 5); c.z = clamp(c.z, WORLD.z0 + 5, SHORE - 3);
   // accelerations for the body lean, slip for the effects
   if (dt > 0) { c.ax += ((c.v - v0) / dt - c.ax) * Math.min(1, dt * 12); c.ay = yr * c.v; }
@@ -206,12 +220,13 @@ export function carStatic(c) {
     for (const b of near(px, pz)) {
       if (b.top < .5) continue;
       const cx = clamp(px, b.x0, b.x1), cz = clamp(pz, b.z0, b.z1); let dx = px - cx, dz = pz - cz; const d2 = dx * dx + dz * dz; if (d2 >= 1) continue;
+      if (b.knock && knockBox(b, c)) continue;
       let d = Math.sqrt(d2);
       if (d < 1e-4) { dx = px - (b.x0 + b.x1) / 2; dz = pz - (b.z0 + b.z1) / 2; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; d = 0; } else { dx /= d; dz /= d; }
       c.x += dx * (1 - d); c.z += dz * (1 - d);
       const imp = -(fx * c.v * dx + fz * c.v * dz);
       if (imp > 0) {
-        if (imp > 7) { c.v *= -.25; damageCar(c, imp * 1.6, c === S.myCar); sparks(px, .8, pz); sfx('crash', px, pz); if (c === S.myCar) S.shake = .6; }
+        if (imp > 7) { c.v *= -.25; damageCar(c, imp * 1.6, c === S.myCar); sparks(px, .8, pz); sfx('crash', px, pz); if (c === S.myCar) S.shake = .6; spinFrom(c, px, pz, dx, dz, imp * .5); c.daze = 1.2; }
         else c.v *= 1 - .5 * imp / 7;
       }
     }
@@ -232,6 +247,7 @@ export function resetAI(c, chase) {
   c.ai = { from, to, next: null, target: lanePt(from, to, true), phase: 'go', direct: false };
 }
 export function aiCar(c, dt) {
+  if (c.daze > 0) { c.daze -= dt; drive(c, 0, 0, true, dt, 0); return; }
   const T0 = plPos(), ai = c.ai, chase = c.police && S.wanted > 0 && (S.escape < 3 || Math.hypot(T0.x - c.x, T0.z - c.z) < 60);
   let desired = chase ? 22 : 11, tx, tz;
   if (c.race) {
@@ -281,6 +297,10 @@ export function aiCar(c, dt) {
   else if (thr > 0 && Math.abs(c.v) < .8 && desired > 3) { c.stuck += dt; if (c.stuck > 1.5) { c.stuck = 0; c.rev = 1.1; } } else c.stuck = 0;
   drive(c, thr, st, false, dt, Math.max(desired + 2, 6));
 }
+// Turn an impulse at (px, pz) along (nx, nz) of size j into yaw spin (y torque = rz Fx - rx Fz).
+function spinFrom(c, px, pz, nx, nz, j) {
+  const rx = px - c.x, rz = pz - c.z; c.yv = clamp(c.yv + (rz * nx - rx * nz) * j * .09, -4.5, 4.5);
+}
 export function carPairs() {
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
@@ -292,7 +312,11 @@ export function carPairs() {
         ex /= d; ez /= d; const p = (2 - d) / 2; a.x -= ex * p; a.z -= ez * p; b.x += ex * p; b.z += ez * p;
         const rel = (Math.sin(a.h) * a.v - Math.sin(b.h) * b.v) * ex + (Math.cos(a.h) * a.v - Math.cos(b.h) * b.v) * ez;
         if (rel > 1) {
-          a.v *= .6; b.v *= .6;
+          // momentum passes along the line of impact; whatever does not, turns into spin
+          const fa = Math.sin(a.h) * ex + Math.cos(a.h) * ez, fb = Math.sin(b.h) * ex + Math.cos(b.h) * ez;
+          a.v = a.v * .6 - fa * rel * .3; b.v = b.v * .6 + fb * rel * .45;
+          const ka = rel * .3 * (1 - fa * fa), kb = rel * .45 * (1 - fb * fb); a.px -= ex * ka; a.pz -= ez * ka; b.px += ex * kb; b.pz += ez * kb;
+          if (rel > 3) { spinFrom(a, ax, az, -ex, -ez, rel); spinFrom(b, bx, bz, ex, ez, rel); a.daze = b.daze = Math.min(2.5, rel * .15); }
           if (rel > 5) {
             const mine = a === S.myCar || b === S.myCar, o = a === S.myCar ? b : a;
             damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2);

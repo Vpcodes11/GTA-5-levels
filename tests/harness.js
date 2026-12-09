@@ -16,6 +16,10 @@ exports.open=async(opts={})=>{
    window.requestAnimationFrame = cb => { if (live) return raf(cb); pend.push(cb); return pend.length; };
    window.__manual = () => { live = false; };
    window.__frame = () => { const q = pend; pend = []; const t = performance.now(); for (const cb of q) cb(t); }; });
+ // opts.seed: Math.random becomes a seeded sequence, so two runs see the same traffic and people
+ if (opts.seed) await p.addInitScript(seed => { let s = seed >>> 0; Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }, opts.seed);
+ // opts.block: asset paths (regexes) answered with 404, to see the game without them
+ if (opts.block && opts.block.length) await p.route(u => opts.block.some(re => re.test(u.pathname)), r => r.fulfill({ status: 404, body: '' }));
  await p.route('**/fonts.googleapis.com/**',r=>r.abort());await p.route('**/fonts.gstatic.com/**',r=>r.abort());
  await p.goto('http://localhost:8765/index.html'+(opts.q||''));
  await p.waitForFunction(()=>window.__game,null,{timeout:60000});await p.waitForTimeout(opts.wait||5000);

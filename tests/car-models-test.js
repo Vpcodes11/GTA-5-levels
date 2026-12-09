@@ -1,5 +1,5 @@
 // Lines up one car of each style (sedan, SUV, sport, police) beside the player and screenshots them at noon and at night.
-const H=require('./harness.js');
+const H=require(process.env.HARNESS||'./harness.js');
 (async()=>{const {b,p,errs}=await H.open({q:process.argv[3]?'?q='+process.argv[3]:''});
  const tag=process.argv[2]||'cars';
  await p.evaluate(async()=>{const g=__game,S=g.S,C=await import('/js/cars.js');g.begin(false);

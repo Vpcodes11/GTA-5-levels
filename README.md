@@ -25,6 +25,10 @@ Then open http://localhost:8000.
 | Left mouse | Punch / shoot |
 | R | Change radio station (in a car) |
 | V | Character voices on or off |
+| Tab (hold) | Weapon wheel: point the mouse at a weapon and let go; time slows while it is open |
+| M or P | Pause map: drag, scroll to zoom, click to set a waypoint (the GPS routes you there) |
+| N | Phone: call contacts, read texts, see your stats |
+| Enter | Retry a failed job while its card is up |
 | T (hold) | Speed up time |
 | G | Graphics quality: Low, Medium, High (also on the start screen) |
 | Space, Enter or click | Next line in a cutscene |
@@ -42,7 +46,7 @@ The beach runs along the whole south shore, with a Ferris wheel on the sand. Str
 
 ## Story
 
-Twelve missions in three acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Act 3 (Officer Hale wants Rico's place, and the ledger pages that name him): New Management (deliver Hale's van from the docks to Ironworks against the clock, then survive his double-cross), The Informant (chase Hale's bagman on foot from the Ferris wheel), Hill Money (raid Hale's villa in Palmera Heights) and Harbor Lights (the night fight at the docks and the ending). Mission givers wait at the yellow markers and every job opens with a short cutscene.
+Twelve missions in three acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Act 3 (Officer Hale wants Rico's place, and the ledger pages that name him): New Management (deliver Hale's van from the docks to Ironworks against the clock, then survive his double-cross), The Informant (chase Hale's bagman on foot from the Ferris wheel), Hill Money (raid Hale's villa in Palmera Heights) and Harbor Lights (the night fight at the docks and the ending). Mission givers wait at the yellow markers and every job opens with a short cutscene. A passed job shows your time, accuracy and damage taken; a failed one can be retried from its start. Between jobs the next giver texts you, and calling them on the phone marks the job on your map.
 
 ## Side activities
 
@@ -70,7 +74,8 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/cutscene.js` | Letterboxed cutscenes: camera shots, subtitles, dialogue framing |
 | `js/audio.js` | All sound, made live: 3D positional effects with city echo, engines, traffic, sirens, tyres, footsteps, ambience by district and time, cutscene score, radio, and character voices |
 | `assets/voice/` | Optional recorded voice lines, listed in `lines.json` as `"Who|Line text": "file.mp3"`; without them the browser's speech voices read the lines |
-| `js/hud.js`, `js/fx.js`, `js/save.js` | HUD and map, effects, saving |
+| `js/hud.js`, `js/fx.js`, `js/save.js` | HUD, minimap with GPS route, mission results card, effects, saving |
+| `js/menus.js`, `js/gps.js`, `js/phone.js` | Pause map with waypoints, weapon wheel, road route finder, phone |
 | `js/assets.js` | Optional texture and image slots in `assets/` |
 | `js/quality.js`, `js/post.js` | Graphics quality levels; post-processing (ambient occlusion, bloom, colour grade, anti-aliasing) |
 | `assets/characters/` | Character models: `player.glb`, `cop` and `cop-2` (police, picked at random), `swat` (police at 4+ stars), `gang` and `gang-2`, `ped-1` … `ped-12` (Rocketbox, MIT; see CREDITS.md). Rico and Dee use pedestrian models until they get their own |

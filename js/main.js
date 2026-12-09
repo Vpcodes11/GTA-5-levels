@@ -22,12 +22,13 @@ import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 import { initActivities, activitiesTick, activityBlips } from './activities.js';
 import { initSkids, skidTick, skidsFrame } from './skids.js';
+import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initStreetDamage(); initMissions(); initActivities(); initHUD();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -124,8 +125,8 @@ function onFoot(dt) {
   v.y -= 22 * dt; p.x += v.x * dt; p.z += v.z * dt; p.y += v.y * dt;
   collideCircle(p, .38);
   for (const c of cars) {
-    const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > 16 || p.y > 1.4) continue;
-    const f2x = Math.sin(c.h), f2z = Math.cos(c.h), lf = dx * f2x + dz * f2z, ls = dx * f2z - dz * f2x, pf = 2.15 + .38 - Math.abs(lf), ps = .95 + .38 - Math.abs(ls);
+    const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > (c.hl ? 40 : 16) || p.y > (c.hl ? 3.2 : 1.4)) continue;
+    const f2x = Math.sin(c.h), f2z = Math.cos(c.h), lf = dx * f2x + dz * f2z, ls = dx * f2z - dz * f2x, pf = (c.hl || 2.15) + .38 - Math.abs(lf), ps = (c.hw || .95) + .38 - Math.abs(ls);
     if (pf <= 0 || ps <= 0) continue;
     if (ps < pf) { const s = Math.sign(ls) * ps; p.x += f2z * s; p.z -= f2x * s; } else { const s = Math.sign(lf) * pf; p.x += f2x * s; p.z += f2z * s; }
     if (Math.abs(c.v) > 5 && S.playing) { S.health -= Math.abs(c.v) * 2.2; S.hurt = .6; v.set(f2x * c.v * .5 + Math.sign(ls || 1) * f2z * 4, 5, f2z * c.v * .5 - Math.sign(ls || 1) * f2x * 4); S.onGround = false; S.shake = .4; }
@@ -183,7 +184,7 @@ function step(dt) {
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;
-    if ((c.ai || c.race) && c.driver && !c.dead) aiCar(c, dt); else if (c.v !== 0 || c.yv || c.px || c.pz) drive(c, 0, 0, true, dt, 0);
+    if ((c.ai || c.race) && c.driver && !c.dead) { if (!busTick(c, dt)) aiCar(c, dt); else drive(c, 0, 0, true, dt, 0); } else if (c.v !== 0 || c.yv || c.px || c.pz) drive(c, 0, 0, true, dt, 0);
     if (c.v !== 0 || c.yv || c.px || c.pz) carStatic(c);
   }
   carPairs(); skidsFrame(dt); streetDamageTick(dt);

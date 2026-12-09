@@ -213,9 +213,11 @@ export function explode(c, byPlayer) {
   else if (!S.myCar && Math.hypot(S.pos.x - c.x, S.pos.z - c.z) < 7) damagePlayer(70);
   if (c.driver && c !== S.myCar) c.driver = false;
 }
+const PTS = [1.25, -1.25];
+const along = c => c.hl ? (c.pts || (c.pts = [c.hl - 1, (c.hl - 1) / 3, -(c.hl - 1) / 3, -(c.hl - 1)])) : PTS;
 export function carStatic(c) {
-  const fx = Math.sin(c.h), fz = Math.cos(c.h);
-  for (const o of [1.25, -1.25]) {
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), w = c.hw ? c.hw - .95 : 0;
+  for (const o of along(c)) {
     const px = c.x + fx * o, pz = c.z + fz * o;
     for (const b of near(px, pz)) {
       if (b.top < .5) continue;
@@ -240,6 +242,7 @@ function chooseNext(from, to, chase) {
   const nb = nbrs(to).filter(n => !same(n, from)), T0 = plPos();
   return chase ? nb.map(n => [n, Math.hypot(nodeX(n[0]) - T0.x, nodeZ(n[1]) - T0.z) + R(0, 12)]).sort((a, b) => a[1] - b[1])[0][0] : pick(nb);
 }
+function routeNext(route, at) { const i = route.findIndex(n => same(n, at)); return route[(i + 1) % route.length]; }
 export function resetAI(c, chase) {
   const from = nearestNode(c.x, c.z), fx = Math.sin(c.h), fz = Math.cos(c.h), nb = nbrs(from), A = node(from);
   let to = nb[0], best = -1e9;
@@ -265,7 +268,7 @@ export function aiCar(c, dt) {
       if (ai.direct) resetAI(c, chase);
       if (Math.hypot(c.ai.target.x - c.x, c.ai.target.z - c.z) < 4.5) {
         const a = c.ai;
-        if (a.phase === 'go') { a.next = chooseNext(a.from, a.to, chase); a.target = lanePt(a.to, a.next, false); a.phase = 'turn'; }
+        if (a.phase === 'go') { a.next = c.route ? routeNext(c.route, a.to) : chooseNext(a.from, a.to, chase); a.target = lanePt(a.to, a.next, false); a.phase = 'turn'; }
         else { a.from = a.to; a.to = a.next; a.target = lanePt(a.from, a.to, true); a.phase = 'go'; }
       }
       tx = c.ai.target.x; tz = c.ai.target.z; if (c.ai.phase === 'turn') desired = Math.min(desired, chase ? 13 : 7);
@@ -274,6 +277,7 @@ export function aiCar(c, dt) {
   // Traffic lights: ordinary traffic (and police that are not chasing) stops at the stop line on red, and on
   // amber when it can still stop. Once past the line it carries on through the junction.
   c.held = false;
+  if (c.cap !== undefined) desired = Math.min(desired, c.cap);
   if (c.scared > 0) { c.scared -= dt; desired = Math.max(desired, c.ai?.phase === 'turn' ? 12 : 26); }
   if (!c.race && !chase && c.ai && !(c.scared > 0)) {
     const A = node(c.ai.from), B = node(c.ai.to); let ux = B.x - A.x, uz = B.z - A.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
@@ -288,7 +292,7 @@ export function aiCar(c, dt) {
   else if (!(chase && c.ai && c.ai.direct)) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h), free = desired;
     const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < (o && o.kind === 'parked' && !o.driver ? 1.75 : 2.3)) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued) && (o === WAITING || Math.cos(o.h - c.h) > .5)) c.queued = true; } } };
-    for (const o of cars) if (o !== c) chk(o.x, o.z, 6, o);
+    for (const o of cars) if (o !== c) chk(o.x, o.z, 6 + (o.hl ? o.hl - 2.2 : 0) + (c.hl ? c.hl - 2.2 : 0), o);
     if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4, null);
     for (const p of crossers) chk(p.x, p.z, 4, WAITING);
     // a car in a queue waits longer, but not for ever: two cars nose to nose at a junction would otherwise wait on each other
@@ -342,8 +346,8 @@ export function carPairs() {
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
     for (let j = i + 1; j < cars.length; j++) {
-      const b = cars[j], dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > 36) continue;
-      for (const oa of [1.2, -1.2]) for (const ob of [1.2, -1.2]) {
+      const b = cars[j], dx = b.x - a.x, dz = b.z - a.z, rr = 6 + (a.hl ? a.hl - 2.2 : 0) + (b.hl ? b.hl - 2.2 : 0); if (dx * dx + dz * dz > rr * rr) continue;
+      for (const oa of along(a)) for (const ob of along(b)) {
         const ax = a.x + Math.sin(a.h) * oa, az = a.z + Math.cos(a.h) * oa, bx = b.x + Math.sin(b.h) * ob, bz = b.z + Math.cos(b.h) * ob;
         let ex = bx - ax, ez = bz - az; const d = Math.hypot(ex, ez); if (d >= 2 || d < 1e-4) continue;
         ex /= d; ez /= d; const p = (2 - d) / 2; a.x -= ex * p; a.z -= ez * p; b.x += ex * p; b.z += ez * p;
@@ -367,8 +371,8 @@ export function carPairs() {
 export function hitPeds(c) {
   if (Math.abs(c.v) < 3) return; const fx = Math.sin(c.h), fz = Math.cos(c.h);
   for (const p of peds.concat(agents)) {
-    if (p.state === 'down') continue; const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > 9) continue;
-    if (Math.abs(dx * fx + dz * fz) < 2.5 && Math.abs(dx * fz - dz * fx) < 1.25) {
+    if (p.state === 'down') continue; const dx = p.x - c.x, dz = p.z - c.z; if (dx * dx + dz * dz > (c.hl ? 36 : 9)) continue;
+    if (Math.abs(dx * fx + dz * fz) < (c.hl || 2.2) + .3 && Math.abs(dx * fz - dz * fx) < (c.hw || .95) + .3) {
       p.hp = Math.abs(c.v) > 9 ? 0 : (p.hp || 40) - 30; knock(p, fx * c.v * .7, 3 + Math.abs(c.v) * .15, fz * c.v * .7, 9); sfx('hit', p.x, p.z);
       if (c === S.myCar) { crime(p.team === 'cop' ? 2 : 1); S.shake = .3; }
     }

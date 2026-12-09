@@ -106,6 +106,24 @@ export function panic(x, z, r) {
     else startFlee(p, x, z);
   }
 }
+// The bus is at a stop (spots: the stop's places, door at x, z): whoever waits there gets on.
+export function boardBus(stopSpots, x, z) {
+  for (const sp of stopSpots) { const p = sp.who; if (!p || p.state !== 'idle') continue; endIdle(p); p.state = 'board'; p.board = { x, z }; }
+}
+// ... and someone gets off and walks away along the block
+export function alightBus(stopSpots, x, z) {
+  const sp = stopSpots[0]; if (!sp) return; const b = blocks.find(b => b.cx === sp.cx && b.cz === sp.cz); if (!b) return;
+  for (let n = 0, m = 1 + (Math.random() < .5 ? 1 : 0); n < m; n++) {
+    const p = peds.find(p => p.state === 'walk' && Math.hypot(p.x - x, p.z - z) > 70); if (!p) return;
+    p.b = b; p.s = pathS(sp.x - b.cx, sp.z - b.cz) + (n ? 1.2 : -1.2); p.dir = n ? 1 : -1; p.ox = x - (b.cx + pedPos(p.s)[0]); p.oz = z - (b.cz + pedPos(p.s)[1]);
+  }
+}
+function boardTick(p, dt) {
+  const B = p.board, dx = B.x - p.x, dz = B.z - p.z, d = Math.hypot(dx, dz);
+  if (d < .35) { p.board = null; spawnPed(p, true); return; }
+  const st = Math.min(d, 1.8 * dt); p.x += dx / d * st; p.z += dz / d * st; p.y = ground(p.x, p.z, .5);
+  p.g.position.set(p.x, p.y, p.z); p.g.rotation.y = Math.atan2(dx, dz); animate(p, 1.8, false, dt);
+}
 // Something happened at (x, z) (a crash, a car on fire): people on the nearby sidewalks drift over to the
 // nearest point of their own block, stop and stare; some hold up their phones to film it.
 export function gawk(x, z, r = 34) {
@@ -275,6 +293,7 @@ export function pedTick(p, dt) {
   if (p.state === 'wait' || p.state === 'cross') return crossTick(p, dt);
   if (p.state === 'idle') return idleTick(p, dt);
   if (p.state === 'look') return lookTick(p, dt);
+  if (p.state === 'board') return boardTick(p, dt);
   if (p.state === 'duck') return duckTick(p, dt);
   pathTick(p, dt, p.state === 'flee' ? 4.2 : 1.3);
 }

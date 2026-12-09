@@ -441,9 +441,15 @@ function laneHeading(nx, nz) {
   const fx = -nz, fz = nx; return Math.atan2(fx, fz);
 }
 // keep traffic topped up as cars get destroyed or stolen
+// Draw distance: cars and people far from the camera are not drawn (they still drive and walk). The car models
+// cost about 70 draw calls and 240k triangles each across the render passes, so this is most of a frame's work.
+export const DRAW = { car: 220, ped: 140 };
+export function cullFar(cam) {
+  const cx = cam.x, cz = cam.z, rc = DRAW.car * DRAW.car, rp = DRAW.ped * DRAW.ped;
+  for (const c of cars) { const dx = c.x - cx, dz = c.z - cz; c.g.visible = c === S.myCar || dx * dx + dz * dz < rc; }
+  for (const p of peds) { if (p.state === 'board') continue; const dx = p.x - cx, dz = p.z - cz; p.g.visible = dx * dx + dz * dz < rp; }
+}
 export function trafficTop() {
-  // parked cars far from the player are not drawn (the car models are heavy; at that range they are specks)
-  { const T1 = plPos(); for (const c of cars) if (c.kind === 'parked' && !c.keep && c !== S.myCar) c.g.visible = Math.abs(c.x - T1.x) + Math.abs(c.z - T1.z) < 190; }
   const live = cars.filter(c => c.kind === 'traffic' && !c.dead).length; if (live >= 34) return;
   const T0 = plPos();
   for (let tries = 0; tries < 10; tries++) {

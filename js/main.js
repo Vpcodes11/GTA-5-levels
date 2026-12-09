@@ -3,6 +3,7 @@ import { T, $, R, clamp, wrap } from './util.js';
 import { S, plPos } from './state.js';
 import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf, lampsTick, clampWalk, worldTick, smokeStacks } from './world.js';
 import { pl, peds, initPeds, pedTick, animate, knock, fallTick, equipPlayerModel } from './people.js';
+import { cullFar } from './cars.js';
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
 import { policeTick, copDist, endRun } from './police.js';
@@ -223,6 +224,7 @@ function step(dt) {
   const fov = aim ? 48 : 62 + sp * 13;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   cineTick(dt, camera);
+  cullFar(camera.position);
   sky.position.copy(camera.position);
   const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z); lampsTick(dt, F.x, F.z);
   if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;

@@ -1,7 +1,7 @@
 // shared test harness for the Three.js 0.186 build: serves the library locally, collects errors
 const {chromium}=require('playwright');
 exports.open=async(opts={})=>{
- const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',...(opts.args||[])]});
  const p=await b.newPage({viewport:{width:opts.w||1280,height:opts.h||720}});
  const errs=[];p.on('pageerror',e=>errs.push('PAGE '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join('|')));
  p.on('console',m=>{const t=m.text();if((m.type()==='error'||m.type()==='warning')&&!/404|ERR_FAILED|Failed to load|GPU stall|GL Driver|Automatic fallback/.test(t))errs.push(m.type()+' '+t.slice(0,200))});

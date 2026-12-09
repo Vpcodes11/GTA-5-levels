@@ -8,7 +8,7 @@ import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
 import { policeTick, copDist, endRun } from './police.js';
 import { initMissions, missionTick, getBlips, closeShop, setLatch } from './missions.js';
 import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast, banner, fade } from './hud.js';
-import { initAudio, audioTick, STATIONS, sfx } from './audio.js';
+import { initAudio, audioTick, STATIONS, sfx, toggleVoices } from './audio.js';
 import { initFx, fxTick, smoke } from './fx.js';
 import { loadSave, applySave, wipeSave, save } from './save.js';
 import { loadAssets } from './assets.js';
@@ -50,6 +50,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit2' && S.owned[1]) S.weapon = 1;
   if (e.code === 'Digit3' && S.owned[2]) S.weapon = 2;
   if (e.code === 'KeyQ') cycleWeapon();
+  if (e.code === 'KeyV') toast(toggleVoices() ? 'Voices on' : 'Voices off (subtitles only)');
   if (e.code === 'KeyR' && S.myCar) { S.station = S.station >= STATIONS.length - 1 ? -1 : S.station + 1; radioToast(); }
 });
 addEventListener('keyup', e => { K[e.code] = false; });
@@ -150,7 +151,7 @@ function startDying() {
   S.dying = 2.6; S.firing = S.aiming = false; $('prompt').hidden = true;
   Object.assign(pl, { x: S.pos.x, y: S.pos.y, z: S.pos.z }); pl.g.rotation.y = S.face;
   knock(pl, S.vel.x * .5, Math.max(1.5, S.vel.y), S.vel.z * .5, 99);
-  banner('WASTED', 'The hospital bill was $100', '#e2483b', 4.5); sfx('fail');
+  banner('WASTED', 'The hospital bill was $100', '#e2483b', 4.5); sfx('wasted');
   document.body.classList.add('dying');
 }
 function dyingTick(dt) {
@@ -187,7 +188,7 @@ function step(dt) {
     if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
   }
-  fxTick(dt); audioTick(t, copDist);
+  fxTick(dt); audioTick(t, copDist, camera, cars);
   // camera
   if (!S.playing) S.yaw += dt * .06;
   const aim = S.aiming && S.weapon > 0 && !S.myCar;

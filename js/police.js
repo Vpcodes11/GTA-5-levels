@@ -84,7 +84,7 @@ export function endRun(kind, quiet) {
   S.money = Math.max(0, S.money - cost); money$();
   if (busted) { S.ammo.pistol = Math.floor(S.ammo.pistol / 2); S.ammo.smg = Math.floor(S.ammo.smg / 2); }
   else S.armor = 0;
-  if (!quiet) { banner(busted ? 'BUSTED' : 'WASTED', busted ? 'Bail cost $200 and half your ammo' : 'The hospital bill was $100', busted ? '#7fb2ff' : '#e2483b', 4); sfx('fail'); }
+  if (!quiet) { banner(busted ? 'BUSTED' : 'WASTED', busted ? 'Bail cost $200 and half your ammo' : 'The hospital bill was $100', busted ? '#7fb2ff' : '#e2483b', 4); sfx(busted ? 'fail' : 'wasted'); }
   failMission(busted ? 'You were arrested.' : 'You were killed.', 4300);
   clearWanted(); clearAgents('cop'); S.health = 100; S.vel.set(0, 0, 0); S.yaw = busted ? Math.PI : 0.4;
   if (busted) S.pos.set(44, .2, -116.6); else S.pos.set(15.6, .2, 0);

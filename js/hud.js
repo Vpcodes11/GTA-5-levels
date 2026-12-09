@@ -3,12 +3,13 @@ import { $, clamp } from './util.js';
 import { S, plPos } from './state.js';
 import { mapBase, district, CITY, MAPW } from './world.js';
 import { WEAPONS } from './combat.js';
-import { stationName } from './audio.js';
+import { stationName, speak } from './audio.js';
 import { portraits } from './assets.js';
 
 let starEls, sayT = 0, bannerT = 0, areaT = 0, toastT = 0, lastD = '', mc;
 export function initHUD() { starEls = [...$('stars').children]; mc = $('map').getContext('2d'); }
 export function say(who, text, dur = 7) {
+  speak(who, text);
   const el = $('say'); el.innerHTML = ''; const src = portraits[who.toLowerCase()];
   if (src) { const im = document.createElement('img'); im.src = src; im.alt = who; el.append(im); }
   const b = document.createElement('b'); b.textContent = who + ': '; el.append(b, text); el.hidden = false; sayT = dur;

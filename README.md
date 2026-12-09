@@ -24,6 +24,7 @@ Then open http://localhost:8000.
 | Right mouse | Aim |
 | Left mouse | Punch / shoot |
 | R | Change radio station (in a car) |
+| V | Character voices on or off |
 | T (hold) | Speed up time |
 | G | Graphics quality: Low, Medium, High (also on the start screen) |
 | Space, Enter or click | Next line in a cutscene |
@@ -66,7 +67,9 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/missions.js` | Missions, mission givers and their cutscenes, cash pickups, gun shop, respray |
 | `js/activities.js` | Side activities: street races and taxi fares |
 | `js/cutscene.js` | Letterboxed cutscenes: camera shots, subtitles, dialogue framing |
-| `js/hud.js`, `js/audio.js`, `js/fx.js`, `js/save.js` | HUD and map, sound and radio, effects, saving |
+| `js/audio.js` | All sound, made live: 3D positional effects with city echo, engines, traffic, sirens, tyres, footsteps, ambience by district and time, cutscene score, radio, and character voices |
+| `assets/voice/` | Optional recorded voice lines, listed in `lines.json` as `"Who|Line text": "file.mp3"`; without them the browser's speech voices read the lines |
+| `js/hud.js`, `js/fx.js`, `js/save.js` | HUD and map, effects, saving |
 | `js/assets.js` | Optional texture and image slots in `assets/` |
 | `js/quality.js`, `js/post.js` | Graphics quality levels; post-processing (ambient occlusion, bloom, colour grade, anti-aliasing) |
 | `assets/characters/` | Character models (`player.glb`; add `cop`, `gang`, `ped-1` … `ped-6`; Rico and Dee use pedestrian models until they get their own) |

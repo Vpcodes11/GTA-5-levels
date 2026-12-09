@@ -4,6 +4,7 @@
 import { T, $ } from './util.js';
 import { S } from './state.js';
 import { portraits } from './assets.js';
+import { speak, stopVoice } from './audio.js';
 
 let shots = null, idx = 0, t = 0, done = null, ui = null;
 const a = new T.Vector3(), b = new T.Vector3();
@@ -34,10 +35,11 @@ function next() {
     el.innerHTML = ''; const [who, text] = s.line, src = portraits[who.toLowerCase()];
     if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; el.append(im); }
     const n = document.createElement('b'); n.textContent = who + ': '; el.append(n, text); el.hidden = false;
+    s.voice = speak(who, text);
   } else el.hidden = true;
 }
 function end() {
-  shots = null; ui.sub.hidden = true; document.body.classList.remove('cine'); S.freeze = false;
+  stopVoice(); shots = null; ui.sub.hidden = true; document.body.classList.remove('cine'); S.freeze = false;
   const d = done; done = null; if (d) d();
 }
 function skip() { if (t > .3) next(); }
@@ -49,7 +51,8 @@ export function cineTick(dt, cam) {
   cam.position.copy(V(s.cam)); if (s.to) cam.position.lerp(V(s.to), e);
   b.copy(V(s.look)); if (s.look2) b.lerp(V(s.look2), e); cam.lookAt(b);
   const fov = s.fov || 42; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
-  if (t >= s.dur) next();
+  // a voiced line holds the shot until it has been said (with a limit, in case a voice never reports back)
+  if (t >= s.dur && (!s.voice || s.voice.done || t > s.dur + 6)) next();
   return true;
 }
 // Two people talking. Each line cuts to whoever says it (A.who or B.who; anyone else, such as a phone call, cuts to B),

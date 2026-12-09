@@ -1,7 +1,7 @@
 // Entry point: input, the player on foot and at the wheel, the camera, and the frame loop.
 import { T, $, R, clamp, wrap } from './util.js';
 import { S, plPos } from './state.js';
-import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf, lampsTick } from './world.js';
+import { renderer, scene, camera, sky, sun, headlight, lightDir, applyTime, buildWorld, seaTick, ground, collideCircle, solid, nf, lampsTick, clampWalk, worldTick, smokeStacks } from './world.js';
 import { pl, peds, initPeds, pedTick, animate, knock, fallTick, equipPlayerModel } from './people.js';
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
@@ -9,7 +9,7 @@ import { policeTick, copDist, endRun } from './police.js';
 import { initMissions, missionTick, getBlips, closeShop, setLatch } from './missions.js';
 import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast, banner, fade } from './hud.js';
 import { initAudio, audioTick, STATIONS, sfx } from './audio.js';
-import { initFx, fxTick } from './fx.js';
+import { initFx, fxTick, smoke } from './fx.js';
 import { loadSave, applySave, wipeSave, save } from './save.js';
 import { loadAssets } from './assets.js';
 import { loadCharacters, pedModels } from './characters.js';
@@ -117,7 +117,7 @@ function onFoot(dt) {
     if (ps < pf) { const s = Math.sign(ls) * ps; p.x += f2z * s; p.z -= f2x * s; } else { const s = Math.sign(lf) * pf; p.x += f2x * s; p.z += f2z * s; }
     if (Math.abs(c.v) > 5 && S.playing) { S.health -= Math.abs(c.v) * 2.2; S.hurt = .6; v.set(f2x * c.v * .5 + Math.sign(ls || 1) * f2z * 4, 5, f2z * c.v * .5 - Math.sign(ls || 1) * f2x * 4); S.onGround = false; S.shake = .4; }
   }
-  p.x = clamp(p.x, -240, 240); p.z = clamp(p.z, -240, 170);
+  clampWalk(p);
   const g = ground(p.x, p.z, p.y); if (p.y <= g) { p.y = g; v.y = 0; S.onGround = true; } else if (p.y - g > .25) S.onGround = false;
   const hs = Math.hypot(v.x, v.z);
   if (aim || S.punchT > 0 || (S.firing && S.weapon > 0)) S.face += wrap(S.yaw + Math.PI - S.face) * (1 - Math.exp(-20 * dt));
@@ -203,7 +203,8 @@ function step(dt) {
   sky.position.copy(camera.position);
   const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z); lampsTick(dt, F.x, F.z);
   if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;
-  seaTick(t);
+  seaTick(t); worldTick(t);
+  for (const k of smokeStacks) if (Math.random() < dt * 5 && Math.hypot(k.x - F.x, k.z - F.z) < 260) smoke(k.x, k.y, k.z, false);
   if (S.playing) { hudTick(dt); drawMap(getBlips().concat(activityBlips()), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t); }
 }
 function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05); step(dt); render(); requestAnimationFrame(frame); }

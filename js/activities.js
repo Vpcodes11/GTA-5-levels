@@ -2,7 +2,7 @@
 // Both start by stopping a car inside their marker, when no mission is running and the police are not after you.
 import { T, R, pick } from './util.js';
 import { S, plPos } from './state.js';
-import { nodeX, nodeZ, ground, scene } from './world.js';
+import { nodeX, nodeZ, ground, scene, randNode, GZ1 } from './world.js';
 import { cars, makeCar, removeCar, resetAI, CARC } from './cars.js';
 import { person, upgrade, animate, SKIN } from './people.js';
 import { pedModels } from './characters.js';
@@ -96,8 +96,9 @@ function endRace(a, why) {
 // ---------- taxi ----------
 function sidewalk(from, min, max) {
   for (let k = 0; k < 80; k++) {
-    const p = { x: nodeX(Math.floor(R(0, 8))) + (Math.random() < .5 ? -6.6 : 6.6), z: nodeZ(Math.floor(R(0, 6))) + R(10, 34) };
-    const d = Math.hypot(p.x - from.x, p.z - from.z); if (d > min && d < max && Math.abs(p.x) < 158) return p;
+    const [i, j] = randNode(); if (j >= GZ1) continue;
+    const p = { x: nodeX(i) + (Math.random() < .5 ? -6.6 : 6.6), z: nodeZ(j) + R(10, 34) };
+    const d = Math.hypot(p.x - from.x, p.z - from.z); if (d > min && d < max && p.x > nodeX(-1) && p.x < nodeX(11)) return p;
   }
   return { x: nodeX(4) + 6.6, z: nodeZ(3) + 20 };
 }

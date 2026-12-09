@@ -2,6 +2,7 @@
 import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
+import { makeDistricts, districtsTick, districtMats } from './districts.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
@@ -14,9 +15,21 @@ scene.fog = new T.Fog(0xf7c28c, 140, 560);
 export const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
 
 // ---------- layout ----------
+// The road grid: crossings at nodeX(k), nodeZ(k). The original city used nodes 0–7 by 0–6 (blocks IS × JS); the outer
+// districts extend it west and north by one node (index -1) and east by four (up to 11), so every old position stays put.
 export const P = 44, HB = 16, IS = [-3, -2, -1, 0, 1, 2, 3], JS = [-3, -2, -1, 0, 1, 2], LO = 2.9;
-export const CITY = { x0: -160, x1: 160, z0: -160, z1: 116 }, SHORE = 172;
+export const GX0 = -1, GX1 = 11, GZ0 = -1, GZ1 = 6;
 export const nodeX = k => (k - 3.5) * P, nodeZ = k => (k - 3.5) * P;
+export const CITY = { x0: nodeX(GX0) - 6, x1: nodeX(GX1) + 6, z0: nodeZ(GZ0) - 6, z1: 116 }, SHORE = 172;
+// how far people and cars can go: a margin of countryside around the streets, and out along the piers
+export const WORLD = { x0: CITY.x0 - 36, x1: CITY.x1 + 24, z0: CITY.z0 - 36 }, MAPW = 800;
+export const piers = [];
+export function clampWalk(p) {
+  p.x = clamp(p.x, WORLD.x0, WORLD.x1); p.z = Math.max(p.z, WORLD.z0);
+  if (p.z > 170) { const k = piers.find(q => p.x > q.x0 + .4 && p.x < q.x1 - .4 && p.z < q.z1 - .4); if (!k) p.z = 170; else p.z = Math.min(p.z, k.z1 - .4); }
+}
+export const randNode = () => [GX0 + Math.floor(Math.random() * (GX1 - GX0 + 1)), GZ0 + Math.floor(Math.random() * (GZ1 - GZ0 + 1))];
+export function forNodes(f) { for (let i = GX0; i <= GX1; i++) for (let j = GZ0; j <= GZ1; j++) f(i, j); }
 export const blocks = [], mapB = [], parks = [];
 
 // ---------- collision grid ----------
@@ -28,7 +41,7 @@ export function addBox(b) {
     }
 }
 export const near = (x, z) => grid.get(Math.floor(x / GS) * 1000 + Math.floor(z / GS)) || EMPTY;
-export const slabAt = (x, z) => { const i = Math.round(x / P), j = Math.round(z / P); return i >= -3 && i <= 3 && j >= -3 && j <= 2 && Math.abs(x - i * P) < HB && Math.abs(z - j * P) < HB; };
+export const slabAt = (x, z) => { const i = Math.round(x / P), j = Math.round(z / P); return i >= GX0 - 3 && i <= GX1 - 4 && j >= GZ0 - 3 && j <= GZ1 - 4 && Math.abs(x - i * P) < HB && Math.abs(z - j * P) < HB; };
 export function ground(x, z, y) {
   let g = slabAt(x, z) ? 0.18 : z > CITY.z1 ? 0.02 : 0;
   for (const b of near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y >= b.top - 0.35) g = Math.max(g, b.top);
@@ -61,9 +74,9 @@ export function collideCircle(p, r) {
 // ---------- road grid ----------
 export const node = a => ({ x: nodeX(a[0]), z: nodeZ(a[1]) });
 export const same = (a, b) => a[0] === b[0] && a[1] === b[1];
-export function nbrs(a) { const r = []; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = a[0] + dx, z = a[1] + dz; if (x >= 0 && x < 8 && z >= 0 && z < 7) r.push([x, z]); } return r; }
+export function nbrs(a) { const r = []; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = a[0] + dx, z = a[1] + dz; if (x >= GX0 && x <= GX1 && z >= GZ0 && z <= GZ1) r.push([x, z]); } return r; }
 export function lanePt(a, b, end) { const A = node(a), B = node(b); let fx = B.x - A.x, fz = B.z - A.z; const l = Math.hypot(fx, fz); fx /= l; fz /= l; const Q = end ? B : A, s = end ? -8 : 8; return { x: Q.x - fz * LO + fx * s, z: Q.z + fx * LO + fz * s }; }
-export const nearestNode = (x, z) => [clamp(Math.round(x / P + 3.5), 0, 7), clamp(Math.round(z / P + 3.5), 0, 6)];
+export const nearestNode = (x, z) => [clamp(Math.round(x / P + 3.5), GX0, GX1), clamp(Math.round(z / P + 3.5), GZ0, GZ1)];
 
 // ---------- sky and light ----------
 export const sunDir = new T.Vector3(), moonDir = new T.Vector3(.35, .62, -.7).normalize(), lightDir = new T.Vector3();
@@ -138,6 +151,7 @@ export function applyTime() {
   nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
   skyU.night.value = nf;
   for (const m of facadeMats) m.emissiveIntensity = nf * .5;
+  districtMats.house.emissiveIntensity = nf * .9;
   updateEnv(); scene.environmentIntensity = .75 - nf * .3;
   renderer.toneMappingExposure = .9 + nf * .2;
   lampMat.emissiveIntensity = .1 + nf * 3; for (const m of mats.ads) m.emissiveIntensity = .05 + nf * .7; headMat.emissiveIntensity = .12 + nf * 1.3;
@@ -193,7 +207,7 @@ export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
   plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
-  plane(320, 6, std(0xa47b52), 0, 0.02, 119);
+  plane(CITY.x1 - CITY.x0, 6, std(0xa47b52), (CITY.x0 + CITY.x1) / 2, 0.02, 119);
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
   const sea = new T.Mesh(seaGeo, new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
@@ -201,8 +215,9 @@ export function buildWorld() {
   foam = plane(2400, 3, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 }), 0, -0.01, SHORE);
 
   const dash = [];
-  for (let k = 0; k < 8; k++) { const x = nodeX(k); for (let z = CITY.z0 + 3; z < CITY.z1 - 3; z += 5) { if ([0, 1, 2, 3, 4, 5, 6].some(j => Math.abs(z - nodeZ(j)) < 7)) continue; dash.push([x, z, 0]); } }
-  for (let k = 0; k < 7; k++) { const z = nodeZ(k); for (let x = CITY.x0 + 3; x < CITY.x1 - 3; x += 5) { if ([0, 1, 2, 3, 4, 5, 6, 7].some(i => Math.abs(x - nodeX(i)) < 7)) continue; dash.push([x, z, 1]); } }
+  const nearX = x => { for (let i = GX0; i <= GX1; i++) if (Math.abs(x - nodeX(i)) < 10.5) return true; return false; }, nearZ = z => { for (let j = GZ0; j <= GZ1; j++) if (Math.abs(z - nodeZ(j)) < 10.5) return true; return false; };
+  for (let k = GX0; k <= GX1; k++) { const x = nodeX(k); for (let z = CITY.z0 + 3; z < CITY.z1 - 3; z += 5) if (!nearZ(z)) dash.push([x, z, 0]); }
+  for (let k = GZ0; k <= GZ1; k++) { const z = nodeZ(k); for (let x = CITY.x0 + 3; x < CITY.x1 - 3; x += 5) if (!nearX(x)) dash.push([x, z, 1]); }
   { const im = new T.InstancedMesh(new T.BoxGeometry(0.22, 0.02, 2.6), std(0xf2c230), dash.length), o = new T.Object3D(); dash.forEach(([x, z, r], i) => { o.position.set(x, 0.01, z); o.rotation.y = r ? Math.PI / 2 : 0; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.receiveShadow = true; scene.add(im); }
 
   const [texW, emW, rmW] = facade(0), [texG, emG, rmG] = facade(1);
@@ -218,7 +233,7 @@ export function buildWorld() {
     m.position.set(x, base + h / 2, z); m.castShadow = m.receiveShadow = true; scene.add(m);
     addBox({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: base + h, big: true }); mapB.push([x, z, w, d, glass ? '#8a98a8' : '#9d968c']);
     if (h > 10 && rnd() < .6) { const a = new T.Mesh(new T.BoxGeometry(R(2, 4), 1.4, R(2, 4)), roofMat); a.position.set(x + R(-w / 4, w / 4), base + h + .7, z + R(-d / 4, d / 4)); a.castShadow = true; scene.add(a); }
-    bldgs.push({ x, z, w, d, top: base + h, glass });
+    bldgs.push({ x, z, w, d, h, top: base + h, glass });
     return base + h;
   }
   const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 6), trunkMat = std(0x8a6a48), leafGeo = new T.BoxGeometry(0.9, 0.06, 3.4), leafMat = std(0x4d8a3c);
@@ -237,8 +252,10 @@ export function buildWorld() {
   const poleGeo = new T.CylinderGeometry(0.07, 0.1, 6.5, 6), armGeo = new T.BoxGeometry(0.08, 0.08, 1.8), lampGeo = new T.BoxGeometry(0.3, 0.12, 0.6), poleMat = std(0x55585e);
   function lamp(x, z, ry) { lampHeads.push({ x: x + Math.sin(ry) * 1.6, z: z + Math.cos(ry) * 1.6 }); const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; g.add(M('pole', poleGeo, poleMat, 0, 3.25, 0), M('arm', armGeo, poleMat, 0, 6.4, 0.85), M('lampb', lampGeo, lampMat, 0, 6.32, 1.6)); stamp(g); addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 6.6 }); }
 
+  const D = makeDistricts({ M, stamp, addBox, mapB, palm, tree, building, scene, lampMat, piers });
   for (const i of IS) for (const j of JS) {
     const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
+    if (i === 0 && j === -1) { blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB }); const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI); D.tower(cx, cz); D.furniture(cx, cz, 'core'); continue; }
     const isPark = (i === -2 && j === 0) || (i === 2 && j === -2) || (!beach && d > 2 && rnd() < .08 && !(i === -3 && j === -1));
     blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB });
     const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab);
@@ -251,12 +268,27 @@ export function buildWorld() {
     if (tall && rnd() < .55 || !beach && rnd() < .2) { const h = hgt(), w = R(20, 26), dd = R(20, 26), top = building(cx, cz, w, dd, h, glassy); if (tall && rnd() < .7) building(cx, cz, w * .62, dd * .62, R(12, 35), glassy, top); }
     else for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { if (rnd() < .12) { palm(cx + lx * 7, cz + lz * 7); continue; } building(cx + lx * 7 + R(-.5, .5), cz + lz * 7 + R(-.5, .5), R(9, 12), R(9, 12), hgt(), glassy && rnd() < .6); }
     if (beach || rnd() < .35) for (const sx of [-1, 1]) palm(cx + sx * R(4, 12), cz + HB - 0.5);
+    D.furniture(cx, cz, 'core');
   }
-  for (let x = -150; x <= 150; x += R(9, 14)) palm(x, 122 + R(0, 2), 0.02);
-  for (let n = 0; n < 14; n++) palm(R(-300, 300), R(130, 160), 0);
+  // the outer districts: Palm Grove (west), Palmera Heights (north), Ironworks and Port Sunreach (east)
+  const kindOf = (i, j) => i >= 4 ? (j >= -1 ? 'port' : 'works') : j === -4 ? 'villas' : 'houses';
+  for (let i = GX0 - 3; i <= GX1 - 4; i++) for (let j = GZ0 - 3; j <= GZ1 - 4; j++) {
+    if (IS.includes(i) && JS.includes(j)) continue;
+    const cx = i * P, cz = j * P, kind = kindOf(i, j);
+    blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB, kind });
+    const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), kind === 'port' || kind === 'works' ? D.yardMat : walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab);
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI);
+    D[kind](cx, cz); D.furniture(cx, cz, kind);
+  }
+  forNodes((i, j) => D.crossing(nodeX(i), nodeZ(j)));
+  for (const b of bldgs.slice()) D.dressBuilding(b);
+  D.docks(170, CITY.x1); D.ferris(60, 152);
+  smokeStacks.push(...D.smokeStacks);
+  for (let x = CITY.x0 + 8; x <= 160; x += R(9, 14)) palm(x, 122 + R(0, 2), 0.02);
+  for (let n = 0; n < 16; n++) palm(R(-320, 165), R(130, 165), 0);
   const hillMat = std(0xa39058, { flatShading: true });
   for (let n = 0; n < 26; n++) {
-    const a = R(-1, 1), ang = n < 18 ? -Math.PI / 2 + a * 1.1 : pick([0, Math.PI]) + a * .35, dd = R(330, 560);
+    const a = R(-1, 1), ang = n < 18 ? -Math.PI / 2 + a * 1.1 : pick([0, Math.PI]) + a * .35, dd = n < 18 ? R(380, 600) : R(470, 640);
     const h = new T.Mesh(new T.DodecahedronGeometry(1, 1), hillMat); h.scale.set(R(60, 140), R(35, 110), R(60, 120)); h.position.set(Math.cos(ang) * dd, -12, Math.sin(ang) * dd); h.rotation.y = R(0, 3); scene.add(h);
   }
   bake();
@@ -282,7 +314,7 @@ export function buildWorld() {
   }
 
   // minimap base image
-  const MS = 2, MW = 640; mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MW * MS;
+  const MS = 2, MW = MAPW; mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MW * MS;
   const g = mapBase.getContext('2d'), m = v => (v + MW / 2) * MS;
   g.fillStyle = '#b9a874'; g.fillRect(0, 0, MW * MS, MW * MS);
   g.fillStyle = '#e9d4a0'; g.fillRect(0, m(CITY.z1), MW * MS, m(SHORE) - m(CITY.z1)); g.fillStyle = '#3f8fb2'; g.fillRect(0, m(SHORE), MW * MS, MW * MS);
@@ -292,7 +324,12 @@ export function buildWorld() {
   for (const [x, z, w, d, c] of mapB) { g.fillStyle = c; g.fillRect(m(x - w / 2), m(z - d / 2), w * MS, d * MS); }
 }
 
+export const smokeStacks = [];
+// per-frame animation of the city itself
+export function worldTick(t) { districtsTick(t, nf); }
 export function district(x, z) {
-  if (z > 110) return 'Coral Strand'; if (Math.hypot(x, z + 22) < 62) return 'Downtown'; if (z < -100) return 'Palmera Heights';
-  if (x > 100) return 'Ironworks'; if (x < -100) return 'Old Mission'; return 'Midtown';
+  if (z > 110) return x > 168 ? 'Sunreach Docks' : 'Coral Strand';
+  if (x > 160) return z > -45 ? 'Port Sunreach' : 'Ironworks';
+  if (Math.hypot(x, z + 22) < 62) return 'Downtown'; if (z < -100) return 'Palmera Heights';
+  if (x > 100) return 'Ironworks'; if (x < -160) return 'Palm Grove'; if (x < -100) return 'Old Mission'; return 'Midtown';
 }

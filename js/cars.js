@@ -1,7 +1,7 @@
 // Cars: models, driving physics, damage and explosions, traffic, police and racing AI, entering and leaving.
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
-import { scene, slabAt, CITY, SHORE, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid } from './world.js';
+import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid, randNode } from './world.js';
 import { S, plPos } from './state.js';
 import { peds, pl, knock } from './people.js';
 import { crime } from './police.js';
@@ -155,7 +155,7 @@ export function drive(c, thr, st, hand, dt, maxV) {
   c.steer += (st - c.steer) * (1 - Math.exp(-8 * dt));
   const yr = clamp(c.steer * c.v / 3.2 * .62, -2.8, 2.8) / (1 + Math.abs(c.v) / 38) * (hand && Math.abs(c.v) > 6 ? 1.6 : 1);
   c.h += yr * dt; c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt;
-  c.x = clamp(c.x, -235, 235); c.z = clamp(c.z, -235, SHORE - 3);
+  c.x = clamp(c.x, WORLD.x0 + 5, WORLD.x1 - 5); c.z = clamp(c.z, WORLD.z0 + 5, SHORE - 3);
 }
 export function damageCar(c, amt, byPlayer) {
   if (c.dead) return; c.hp -= amt;
@@ -288,14 +288,14 @@ export function exitCar(force) {
 }
 
 export function initCars() {
-  for (let n = 0; n < 26; n++) for (let tries = 0; tries < 20; tries++) {
-    const a = [Math.floor(R(0, 8)), Math.floor(R(0, 7))], b = pick(nbrs(a)), A = node(a), B = node(b), u = R(.3, .7);
+  for (let n = 0; n < 38; n++) for (let tries = 0; tries < 20; tries++) {
+    const a = randNode(), b = pick(nbrs(a)), A = node(a), B = node(b), u = R(.3, .7);
     let fx = B.x - A.x, fz = B.z - A.z; const l = Math.hypot(fx, fz); fx /= l; fz /= l;
     const x = A.x + (B.x - A.x) * u - fz * LO, z = A.z + (B.z - A.z) * u + fx * LO;
     if (cars.some(c => Math.hypot(c.x - x, c.z - z) < 10) || Math.hypot(x - S.pos.x, z - S.pos.z) < 12) continue;
     const c = makeCar(x, z, Math.atan2(fx, fz), 'traffic'); c.ai = { from: a, to: b, next: null, target: lanePt(a, b, true), phase: 'go', direct: false }; c.v = 8; break;
   }
-  for (let n = 0; n < 26; n++) {
+  for (let n = 0; n < 44; n++) {
     const b = pick(blocks), side = Math.floor(R(0, 4)), u = R(-9, 9), o = HB + 1.05;
     const [x, z, h] = side === 0 ? [b.cx + u, b.cz - o, Math.PI / 2] : side === 1 ? [b.cx + u, b.cz + o, -Math.PI / 2] : side === 2 ? [b.cx - o, b.cz + u, 0] : [b.cx + o, b.cz + u, Math.PI];
     if (!cars.some(c => Math.hypot(c.x - x, c.z - z) < 6)) makeCar(x, z, h, 'parked');
@@ -304,10 +304,10 @@ export function initCars() {
 }
 // keep traffic topped up as cars get destroyed or stolen
 export function trafficTop() {
-  const live = cars.filter(c => c.kind === 'traffic' && !c.dead).length; if (live >= 24) return;
+  const live = cars.filter(c => c.kind === 'traffic' && !c.dead).length; if (live >= 34) return;
   const T0 = plPos();
   for (let tries = 0; tries < 10; tries++) {
-    const a = [Math.floor(R(0, 8)), Math.floor(R(0, 7))], A = node(a); if (Math.hypot(A.x - T0.x, A.z - T0.z) < 90) continue;
+    const a = randNode(), A = node(a); if (Math.hypot(A.x - T0.x, A.z - T0.z) < 90) continue;
     const b = pick(nbrs(a)), p = lanePt(a, b, false); if (cars.some(c => Math.hypot(c.x - p.x, c.z - p.z) < 8)) continue;
     const c = makeCar(p.x, p.z, Math.atan2(nodeX(b[0]) - A.x, nodeZ(b[1]) - A.z), 'traffic'); c.ai = { from: a, to: b, next: null, target: lanePt(a, b, true), phase: 'go', direct: false }; return;
   }

@@ -28,6 +28,17 @@ Then open http://localhost:8000.
 | G | Graphics quality: Low, Medium, High (also on the start screen) |
 | Space, Enter or click | Next line in a cutscene |
 
+## The city
+
+Sunreach Bay is about 600 m across. Downtown sits in the middle under Sunreach Tower. Old Mission and the shops surround it.
+- **Palm Grove** (west): family houses with hedges.
+- **Palmera Heights** (the hills to the north): villas with pools.
+- **Ironworks** (north-east): factories, smokestacks and tanks.
+- **Port Sunreach** (east): warehouses and container yards.
+- **Sunreach Docks** (south-east): walkable piers, gantry cranes, a moored cargo ship and a lighthouse.
+
+The beach runs along the whole south shore, with a Ferris wheel on the sand. Streets have traffic lights on a shared cycle, crosswalks, benches, bins, hydrants and bus stops. Downtown buildings have awnings and rooftop water tanks.
+
 ## Story
 
 Eight missions in two acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Mission givers wait at the yellow markers and every job opens with a short cutscene.
@@ -43,6 +54,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `index.html`, `css/game.css` | Page, HUD and menus |
 | `js/main.js` | Start-up, input, player movement, camera, game loop |
 | `js/world.js` | City layout, roads, buildings, sky, day/night, collisions |
+| `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/vehicleModels.js` | Loads the modelled sedan (also the police cruiser) and supercar from `assets/vehicles/` |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
@@ -60,7 +72,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthrough, Act 1 and weapons, side activities, cars, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthrough, Act 1 and weapons, side activities, cars, a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

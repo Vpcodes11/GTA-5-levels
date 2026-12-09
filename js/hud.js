@@ -1,7 +1,7 @@
 // Everything drawn over the 3D view: money, stars, objective, dialogue, minimap, speed, weapon, radio.
 import { $, clamp } from './util.js';
 import { S, plPos } from './state.js';
-import { mapBase, district, CITY } from './world.js';
+import { mapBase, district, CITY, MAPW } from './world.js';
 import { WEAPONS } from './combat.js';
 import { stationName } from './audio.js';
 import { portraits } from './assets.js';
@@ -53,7 +53,7 @@ export function hudTick(dt) {
 export function radioToast() { if (S.myCar) toast('♪ ' + stationName()); }
 
 // ---------- minimap ----------
-const MS = 2, MW = 640;
+const MS = 2, MW = MAPW;
 function toMap(x, z) {
   const T0 = plPos(), dx = (x - T0.x) * 2.5, dz = (z - T0.z) * 2.5, cy = Math.cos(S.yaw), sy = Math.sin(S.yaw);
   return [dx * cy - dz * sy, dx * sy + dz * cy];

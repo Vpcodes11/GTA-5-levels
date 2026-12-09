@@ -3,7 +3,7 @@ import { R, pick } from './util.js';
 import { S, plPos } from './state.js';
 import { cars, makeCar, resetAI, removeCar, sirR, sirB, exitCar } from './cars.js';
 import { agents, spawnAgent, clearAgents } from './combat.js';
-import { nodeX, nodeZ, nbrs, lanePt } from './world.js';
+import { nodeX, nodeZ, nbrs, lanePt, forNodes } from './world.js';
 import { renderStars, banner, money$, toast } from './hud.js';
 import { failMission } from './missions.js';
 import { sfx } from './audio.js';
@@ -55,7 +55,7 @@ export function policeTick(dt, t) {
 }
 function spawnCop() {
   const T0 = plPos(), opts = [];
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 7; j++) { const d = Math.hypot(nodeX(i) - T0.x, nodeZ(j) - T0.z); if (d > 100 && d < 170) opts.push([i, j]); }
+  forNodes((i, j) => { const d = Math.hypot(nodeX(i) - T0.x, nodeZ(j) - T0.z); if (d > 100 && d < 170) opts.push([i, j]); });
   if (!opts.length) return;
   const a = pick(opts), b = pick(nbrs(a)), A = lanePt(a, b, false);
   if (cars.some(c => Math.hypot(c.x - A.x, c.z - A.z) < 6)) return;
@@ -64,10 +64,10 @@ function spawnCop() {
 }
 function roadblock() {
   const c = S.myCar, fx = Math.sin(c.h), fz = Math.cos(c.h); let best = null, bd = 1e9;
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 7; j++) {
+  forNodes((i, j) => {
     const dx = nodeX(i) - c.x, dz = nodeZ(j) - c.z, along = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
     if (along > 60 && along < 130 && lat < 8 && along < bd) { bd = along; best = [nodeX(i), nodeZ(j)]; }
-  }
+  });
   if (!best) return;
   const alongX = Math.abs(fx) > Math.abs(fz), sx = alongX ? Math.sign(fx) : 0, sz = alongX ? 0 : Math.sign(fz);
   const bx = best[0] - sx * 9, bz = best[1] - sz * 9;

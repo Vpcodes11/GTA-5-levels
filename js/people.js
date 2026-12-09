@@ -65,7 +65,7 @@ export function spawnPed(p, far) {
   Object.assign(p, { b, s: R(0, PER), dir: Math.random() < .5 ? 1 : -1, state: 'walk', y: .18, hp: 30 });
   p.g.rotation.set(0, 0, 0); p.g.visible = true;
 }
-export function initPeds() { for (let n = 0; n < 30; n++) { const p = person(pick(SHIRTS), pick(PANTS), pick(SKIN), pick(HAIR), false); peds.push(p); spawnPed(p, false); } }
+export function initPeds() { for (let n = 0; n < 44; n++) { const p = person(pick(SHIRTS), pick(PANTS), pick(SKIN), pick(HAIR), false); peds.push(p); spawnPed(p, false); } }
 // knock someone over: they fly with velocity v and lie down
 export function knock(p, vx, vy, vz, time = 9) { p.state = 'down'; p.vx = vx; p.vy = vy; p.vz = vz; p.t = time; p.y = p.y || .18; }
 export function panic(x, z, r) {

@@ -22,11 +22,12 @@ import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 import { initActivities, activitiesTick, activityBlips } from './activities.js';
 import { initSkids, skidTick, skidsFrame } from './skids.js';
+import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initMissions(); initActivities(); initHUD();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initStreetDamage(); initMissions(); initActivities(); initHUD();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -182,13 +183,14 @@ function step(dt) {
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;
-    if ((c.ai || c.race) && c.driver && !c.dead) aiCar(c, dt); else if (c.v !== 0) drive(c, 0, 0, true, dt, 0);
-    if (c.v !== 0) carStatic(c);
+    if ((c.ai || c.race) && c.driver && !c.dead) aiCar(c, dt); else if (c.v !== 0 || c.yv) drive(c, 0, 0, true, dt, 0);
+    if (c.v !== 0 || c.yv) carStatic(c);
   }
-  carPairs(); skidsFrame(dt);
+  carPairs(); skidsFrame(dt); streetDamageTick(dt);
   const P0 = plPos();
   for (const c of cars) {
     place(c, dt); if ((c.driver && !c.dead) || Math.abs(c.v) > 3) hitPeds(c);
+    if (Math.abs(c.v) > 3) carHitsProps(c);
     if ((c.slip > .3 || c._sk?.on) && Math.abs(c.x - P0.x) < 120 && Math.abs(c.z - P0.z) < 120) skidTick(c, dt);
   }
   for (const p of peds) pedTick(p, dt);

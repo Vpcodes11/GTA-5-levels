@@ -58,7 +58,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
-| `js/vehicleModels.js` | Loads the modelled sedan (also the police cruiser) and supercar from `assets/vehicles/` |
+| `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
 | `js/people.js` | Pedestrians (crossing on the walk phase, sitting, waiting at bus stops, phones) and the player body |
 | `js/streetProps.js` | Detailed street props (palms, trees, lamps, benches, bins, hydrants, bus shelters, dumpsters, planters, meters, newspaper boxes, kiosks, mopeds) and the shop-street clutter pass |

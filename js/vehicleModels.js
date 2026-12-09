@@ -154,6 +154,78 @@ export function makeVehicleModel(style, color) {
     const pivot = root.getObjectByName('axle-' + i);
     return [pivot, pivot.getObjectByName('wheel-spin'), i < 2];
   });
-  return { root, wheels, repaint, radius: template.radius,
-    dispose() { for (const finish of paint) finish.dispose(); } };
+  const damage = damageLook(root, paint);
+  return { root, wheels, repaint, damage: damage.update, radius: template.radius,
+    dispose() { for (const finish of paint) finish.dispose(); damage.dispose(); } };
+}
+
+// ---------- damage: dents, cracked glass and scuffed paint as a car loses health ----------
+let crackTex = null;
+function cracks() {
+  if (crackTex) return crackTex;
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.strokeStyle = '#fff'; g.lineCap = 'round';
+  // a few impact points, each with radial cracks and rings
+  for (let k = 0; k < 5; k++) {
+    const x = Math.random() * S, y = Math.random() * S, n = 9 + Math.floor(Math.random() * 6);
+    for (let i = 0; i < n; i++) {
+      let a = i / n * Math.PI * 2 + Math.random() * .3, px = x, py = y; g.lineWidth = 1.6; g.beginPath(); g.moveTo(px, py);
+      for (let j = 0; j < 7; j++) { a += (Math.random() - .5) * .5; px += Math.cos(a) * 18; py += Math.sin(a) * 18; g.lineTo(px, py); }
+      g.stroke();
+    }
+    for (let r = 10; r < 50; r += 14) { g.lineWidth = 1; g.beginPath(); g.arc(x, y, r + Math.random() * 6, 0, Math.PI * 2); g.stroke(); }
+  }
+  crackTex = new T.CanvasTexture(c); crackTex.wrapS = crackTex.wrapT = T.RepeatWrapping; crackTex.repeat.set(2, 2);
+  return crackTex;
+}
+function damageLook(root, paint) {
+  const glass = [], body = [];
+  root.traverse(node => { if (!node.isMesh) return; if (/^glass/i.test(node.material.name)) glass.push(node); else if (node.material.name === 'Vehicle paint') body.push(node); });
+  const box = new T.Box3().setFromObject(root, true), len = box.max.z - box.min.z;
+  let own = false, glassOwn = null, last = 100, dents = 0;
+  function dent() {
+    // the first hit gives this car its own copy of the body, so dents do not spread to other cars
+    if (!own) { for (const m of body) m.geometry = m.geometry.clone(); own = true; }
+    // centre the dent on the bodywork itself: a point on a front or rear corner, between sill and shoulder
+    const front = Math.random() < .6, H = box.max.y - box.min.y, m0 = body[Math.floor(Math.random() * body.length)];
+    root.updateMatrixWorld(true);
+    const rel0 = new T.Matrix4().copy(root.matrixWorld).invert().multiply(m0.matrixWorld), p0 = m0.geometry.attributes.position, v = new T.Vector3();
+    let cx = 0, cy = box.min.y + H * .45, cz = front ? box.max.z - .3 : box.min.z + .3;
+    for (let k = 0; k < 60; k++) {
+      v.fromBufferAttribute(p0, Math.floor(Math.random() * p0.count)).applyMatrix4(rel0);
+      if ((front ? v.z > box.max.z - .8 : v.z < box.min.z + .8) && v.y > box.min.y + H * .25 && v.y < box.min.y + H * .62) { cx = v.x; cy = v.y; cz = v.z; break; }
+    }
+    const r = .38 + Math.random() * .2, depth = .1 + Math.random() * .07;
+    for (const m of body) {
+      // work in the car's own frame (the frame box was measured in), wherever the car is in the city
+      root.updateMatrixWorld(true);
+      const pos = m.geometry.attributes.position, wp = new T.Vector3();
+      const rel = new T.Matrix4().copy(root.matrixWorld).invert().multiply(m.matrixWorld), inv = rel.clone().invert();
+      for (let i = 0; i < pos.count; i++) {
+        wp.fromBufferAttribute(pos, i).applyMatrix4(rel);
+        const d = Math.hypot(wp.x - cx, wp.y - cy, wp.z - cz); if (d > r) continue;
+        const f = (1 - d / r) ** 2 * depth;
+        wp.z -= Math.sign(wp.z - (box.min.z + box.max.z) / 2) * f; wp.x -= Math.sign(wp.x) * f * .6; wp.y -= f * .3;
+        wp.applyMatrix4(inv); pos.setXYZ(i, wp.x, wp.y, wp.z);
+      }
+      pos.needsUpdate = true; m.geometry.computeVertexNormals();
+    }
+    dents++;
+  }
+  return {
+    // hp: health left (0..100); amount: the hit that just landed
+    update(hp, amount = 0) {
+      if (amount >= 6 && dents < 8 && len > 2) dent();
+      const wear = 1 - Math.max(0, hp) / 100;
+      for (const f of paint) { f.roughness = .28 + wear * .4; f.metalness = .34 * (1 - wear * .6); }
+      if (hp < 70 && last >= 70 || hp < 35 && last >= 35) {
+        if (!glassOwn) { glassOwn = glass.map(m => { m.material = m.material.clone(); return m.material; }); }
+        // the crack lines are white on black, so the glass turns light where it is cracked and stays dark between
+        for (const g of glassOwn) { g.map = cracks(); g.map.repeat.set(hp < 35 ? 2.4 : 1.2, hp < 35 ? 2.4 : 1.2); g.color.set(0xdfe4e8); g.transmission = 0; g.opacity = hp < 35 ? .88 : .74; g.transparent = true; g.needsUpdate = true; }
+      }
+      if (hp <= 0) for (const m of glass) m.visible = false;   // blown out when the car burns
+      last = hp;
+    },
+    dispose() { if (own) for (const m of body) m.geometry.dispose(); if (glassOwn) for (const g of glassOwn) g.dispose(); },
+  };
 }

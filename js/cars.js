@@ -185,7 +185,7 @@ export function drive(c, thr, st, hand, dt, maxV) {
   c.slip += (ts - c.slip) * Math.min(1, dt * 10);
 }
 export function damageCar(c, amt, byPlayer) {
-  if (c.dead) return; c.hp -= amt;
+  if (c.dead) return; c.hp -= amt; c.model?.damage?.(c.hp, amt);
   if (c.hp <= 0) explode(c, byPlayer);
 }
 export function explode(c, byPlayer) {

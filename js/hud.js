@@ -6,8 +6,9 @@ import { WEAPONS } from './combat.js';
 import { stationName, speak } from './audio.js';
 import { portraits } from './assets.js';
 import { route } from './gps.js';
+import { streetAt } from './streets.js';
 
-let starEls, sayT = 0, bannerT = 0, resultT = 0, areaT = 0, toastT = 0, lastD = '', mc;
+let starEls, sayT = 0, bannerT = 0, resultT = 0, areaT = 0, toastT = 0, lastD = '', lastSt = '', mc;
 export function initHUD() { starEls = [...$('stars').children]; mc = $('map').getContext('2d'); }
 export function say(who, text, dur = 7) {
   speak(who, text);
@@ -51,7 +52,9 @@ export function setHelp() {
 }
 export function hudTick(dt) {
   const F = plPos(), dn = district(F.x, F.z), area = $('area');
-  if (dn !== lastD) { lastD = dn; $('dname').textContent = dn; area.style.opacity = 1; areaT = 4; }
+  // the district, and the street you are on: both shown for a few seconds when either changes
+  const st = streetAt(F.x, F.z);
+  if (dn !== lastD || (st && st !== lastSt)) { lastD = dn; if (st) lastSt = st; $('dname').textContent = dn; $('sname').textContent = lastSt; area.style.opacity = 1; areaT = 4; }
   if ((areaT -= dt) < 0) area.style.opacity = 0;
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true;
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;

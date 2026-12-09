@@ -43,6 +43,7 @@ kbd{font:600 13px Archivo,sans-serif;background:rgba(255,244,230,.16);border:1px
 #prompt,#toast{position:fixed;left:50%;transform:translateX(-50%);background:rgba(28,18,34,.62);padding:6px 14px;border-radius:6px;font-size:15px;white-space:nowrap}
 #prompt{bottom:58px}#toast{top:64px;font-weight:600}
 #area{position:fixed;right:22px;bottom:104px;text-align:right;transition:opacity .8s}
+#area span{display:block;font:800 15px Archivo,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.9;margin-bottom:2px}
 #area b{display:block;font:400 clamp(26px,4vw,40px)/1.05 Anton,Impact,sans-serif;letter-spacing:.02em}
 #speed{position:fixed;right:22px;bottom:44px;text-align:right;font:400 44px/1 Anton,Impact,sans-serif}
 #speed small{font:600 14px Archivo,sans-serif;margin-left:4px;color:#ffe2c9}

@@ -10,7 +10,8 @@ import { sfx, stationName } from './audio.js';
 import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
 import { makeVehicleModel, trafficStyle } from './vehicleModels.js';
-import { lightState } from './districts.js';
+import { lightState, spots } from './districts.js';
+import { detailed } from './streets.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
 export const cars = [];
@@ -268,7 +269,7 @@ export function aiCar(c, dt) {
   if (c.push > 0) c.push -= dt;
   else if (!(chase && c.ai && c.ai.direct)) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h), free = desired;
-    const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < 2.3) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued)) c.queued = true; } } };
+    const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < (o && o.kind === 'parked' && !o.driver ? 1.75 : 2.3)) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued)) c.queued = true; } } };
     for (const o of cars) if (o !== c) chk(o.x, o.z, 6, o);
     if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4, null);
     for (const p of crossers) chk(p.x, p.z, 4, WAITING);
@@ -340,12 +341,43 @@ export function initCars() {
   for (let n = 0; n < 44; n++) {
     const b = pick(blocks), side = Math.floor(R(0, 4)), u = R(-9, 9), o = HB + 1.05;
     const [x, z, h] = side === 0 ? [b.cx + u, b.cz - o, Math.PI / 2] : side === 1 ? [b.cx + u, b.cz + o, -Math.PI / 2] : side === 2 ? [b.cx - o, b.cz + u, 0] : [b.cx + o, b.cz + u, Math.PI];
+    if (detailed(b.cx, b.cz)) { pick(CARC); continue; } // Downtown gets its own tidy rows below (the draw keeps the random sequence as before)
     if (!cars.some(c => Math.hypot(c.x - x, c.z - z) < 6)) makeCar(x, z, h, 'parked');
   }
+  parkDowntown();
   makeCar(19.05, 92, Math.PI, 'parked');
+}
+// Downtown kerbs: cars parked neatly in the bays between the parking meters, nose to tail in the direction of
+// traffic, close to the kerb. Not in front of bus stops. Own random stream, so the rest of the game is unchanged.
+function parkDowntown() {
+  let seed = 8812; const r = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const o = HB + 1.0;
+  for (const b of blocks) {
+    if (Math.hypot(b.cx, b.cz + 22) > 70) continue; // the eight blocks around the tower and the bank
+    for (let side = 0; side < 4; side++) {
+      // n points from the block into the road; two bays sit just off the kerb at u = -3.1 and 3.1 along it
+      const [nx, nz] = [[0, -1], [0, 1], [-1, 0], [1, 0]][side];
+      const stop = spots.some(sp => sp.kind === 'stop' && sp.cx === b.cx && sp.cz === b.cz && sp.side === side);
+      if (stop) continue;
+      for (const u of [-3.1, 3.1]) {
+        if (r() > .34) continue;
+        const x = b.cx + nx * o + nz * u, z = b.cz + nz * o - nx * u, col = CARC[Math.floor(r() * CARC.length)];
+        if (cars.some(c => Math.hypot(c.x - x, c.z - z) < 5)) continue;
+        const c = makeCar(x, z, laneHeading(nx, nz), 'parked', col); c.tidy = true;
+      }
+    }
+  }
+}
+// The heading of traffic in the kerb lane at (x, z), whose kerb normal (pointing into the road) is (nx, nz).
+// Traffic keeps the side given by lanePt: offset (-fz, fx) * LO from the centre line for direction (fx, fz).
+function laneHeading(nx, nz) {
+  // the lane at offset -n from the road centre carries the direction f with (-fz, fx) = -n
+  const fx = -nz, fz = nx; return Math.atan2(fx, fz);
 }
 // keep traffic topped up as cars get destroyed or stolen
 export function trafficTop() {
+  // parked cars far from the player are not drawn (the car models are heavy; at that range they are specks)
+  { const T1 = plPos(); for (const c of cars) if (c.kind === 'parked' && !c.keep && c !== S.myCar) c.g.visible = Math.abs(c.x - T1.x) + Math.abs(c.z - T1.z) < 190; }
   const live = cars.filter(c => c.kind === 'traffic' && !c.dead).length; if (live >= 34) return;
   const T0 = plPos();
   for (let tries = 0; tries < 10; tries++) {

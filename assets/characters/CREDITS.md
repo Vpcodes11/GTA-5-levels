@@ -1,6 +1,6 @@
 # Character credits
 
-cop.glb, gang.glb and ped-1.glb to ped-6.glb are avatars from the **Microsoft Rocketbox Avatar Library**
+cop.glb, cop-2.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-12.glb are avatars from the **Microsoft Rocketbox Avatar Library**
 (https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, released under the **MIT License**.
 
 | Slot | Rocketbox avatar |
@@ -13,6 +13,15 @@ cop.glb, gang.glb and ped-1.glb to ped-6.glb are avatars from the **Microsoft Ro
 | ped-4 | Adults/Female_Adult_03 |
 | ped-5 | Adults/Male_Adult_10 |
 | ped-6 | Professions/Business_Female_02 |
+| ped-7 | Adults/Male_Adult_01 |
+| ped-8 | Adults/Female_Adult_05 |
+| ped-9 | Adults/Male_Adult_14 |
+| ped-10 | Adults/Female_Adult_11 |
+| ped-11 | Professions/Construction_Male_01 |
+| ped-12 | Professions/Delivery_Male_01 |
+| cop-2 (female officer) | Professions/Security_Female_01 |
+| swat (cops at 4+ stars) | Professions/Police_Male_02 |
+| gang-2 | Adults/Male_Adult_12 |
 
 Animations: Rocketbox motion capture (same library and licence): `m_/f_idle_neutral_01`, `m_/f_walk_neutral_01`,
 `m_/f_run_neutral_01`, retargeted onto each avatar by world-space bone rotation and baked in Blender.

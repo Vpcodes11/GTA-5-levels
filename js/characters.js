@@ -3,8 +3,16 @@
 import { T, R, clamp } from './util.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { S } from './state.js';
 
-const CHAR_SLOTS = ['player', 'cop', 'gang', 'ped-1', 'ped-2', 'ped-3', 'ped-4', 'ped-5', 'ped-6'];
+const CHAR_SLOTS = ['player', 'cop', 'cop-2', 'swat', 'gang', 'gang-2', 'ped-1', 'ped-2', 'ped-3', 'ped-4', 'ped-5', 'ped-6',
+  'ped-7', 'ped-8', 'ped-9', 'ped-10', 'ped-11', 'ped-12'];
+// look variants: a cop or gang member wears one of these at random; at 4+ stars cops arrive as SWAT
+const VARIANTS = { cop: ['cop', 'cop', 'cop-2'], gang: ['gang', 'gang-2'] };
+function variant(slot) {
+  if (slot === 'cop' && S.wanted >= 4 && models.swat) return 'swat';
+  const v = VARIANTS[slot]?.filter(s => models[s]); return v?.length ? v[Math.floor(Math.random() * v.length)] : slot;
+}
 const ANIMS = ['idle', 'walk', 'run', 'jump', 'punch', 'fall'];
 const MATCH = { idle: /idle/i, walk: /walk/i, run: /run|jog|sprint/i, jump: /jump/i, punch: /punch|jab|hook/i, fall: /fall|death|dying/i };
 export const models = {}; // slot -> template
@@ -84,6 +92,7 @@ const BONES = {
 };
 const v1 = new T.Vector3(), v2 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion();
 export function makeRig(slot) {
+  slot = variant(slot);
   const tpl = models[slot]; if (!tpl) return null;
   const obj = cloneSkinned(tpl), mixer = new T.AnimationMixer(obj), acts = {}, bones = {};
   for (const n of ANIMS) {
@@ -101,7 +110,7 @@ export function makeRig(slot) {
     if (bone.isBone && joint) fingers.push([bone, joint[1].toLowerCase() === 'index' ? .22 : Number(joint[2]) === 1 ? .45 : .62]);
   });
   const synth = !!(acts.idle && acts.idle.getClip() === idleCache.get(tpl));
-  return { obj, mixer, acts, bones, fingers, synth, saved: new Map(), t: R(0, 9), air: false, punch: 0, down: null,
+  return { slot, obj, mixer, acts, bones, fingers, synth, saved: new Map(), t: R(0, 9), air: false, punch: 0, down: null,
     look: { y: 0, p: 0, ty: 0, tp: 0, next: R(1, 4) }, w: { idle: 1, walk: 0, run: 0, jump: 0, punch: 0, fall: 0 } };
 }
 // Bones turned in code must be put back before the next frame: the mixer only rewrites a bone when its animated

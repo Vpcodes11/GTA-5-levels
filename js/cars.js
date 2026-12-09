@@ -186,7 +186,8 @@ export function drive(c, thr, st, hand, dt, maxV) {
   if (c.onS && c.v > 4 && c !== S.myCar) c.v -= c.v * .3 * dt;
   const dh = (yr + c.yv) * dt; c.h += dh;
   // tyre grip: strong normally, a little looser at speed, very loose on the handbrake
-  const grip = drift && av > 5 ? 1.3 : 10 - Math.min(av, 40) * .1;
+  // a wet road (weather.js) gives a third less grip
+  const grip = (drift && av > 5 ? 1.3 : 10 - Math.min(av, 40) * .1) * (1 - .33 * (S.wet || 0));
   c.sa = clamp((c.sa + dh) * Math.exp(-grip * dt), -1.3, 1.3);
   if (av < 1.5) c.sa *= Math.exp(-6 * dt);
   // sliding sideways scrubs speed

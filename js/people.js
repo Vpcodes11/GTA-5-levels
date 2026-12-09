@@ -100,9 +100,41 @@ function startIdle(p, sp, time) {
 // knock someone over: they fly with velocity v and lie down
 export function knock(p, vx, vy, vz, time = 9) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'down'; p.vx = vx; p.vy = vy; p.vz = vz; p.t = time; p.y = p.y || .18; }
 export function panic(x, z, r) {
-  for (const p of peds) if ((p.state === 'walk' || p.state === 'idle' || p.state === 'wait') && Math.hypot(p.x - x, p.z - z) < r) startFlee(p, x, z);
+  for (const p of peds) if ((p.state === 'walk' || p.state === 'idle' || p.state === 'wait' || p.state === 'look') && Math.hypot(p.x - x, p.z - z) < r) {
+    // some freeze and duck with their hands over their heads first
+    if (Math.random() < .35 && Math.hypot(p.x - x, p.z - z) < r * .7) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'duck'; p.duck = { t: R(.8, 1.8), x, z }; p.ox = p.oz = 0; }
+    else startFlee(p, x, z);
+  }
+}
+// Something happened at (x, z) (a crash, a car on fire): people on the nearby sidewalks drift over to the
+// nearest point of their own block, stop and stare; some hold up their phones to film it.
+export function gawk(x, z, r = 34) {
+  for (const p of peds) {
+    if (!(p.state === 'walk' || p.state === 'idle') || Math.hypot(p.x - x, p.z - z) > r || Math.random() < .25) continue;
+    if (p.idle) endIdle(p);
+    const s = pathS(x - p.b.cx, z - p.b.cz) + R(-2, 2);
+    let d = s - (((p.s % PER) + PER) % PER); if (d > PER / 2) d -= PER; if (d < -PER / 2) d += PER;
+    p.state = 'look'; p.look = { x, z, ds: d, t: R(8, 16), film: Math.random() < .45 }; p.ox = p.oz = 0;
+  }
+}
+function lookTick(p, dt) {
+  const L = p.look, step = Math.min(Math.abs(L.ds), 2.2 * dt), moving = Math.abs(L.ds) > .05;
+  if (moving) { p.s += Math.sign(L.ds) * step; L.ds -= Math.sign(L.ds) * step; } else L.t -= dt;
+  const [lx, lz, dx, dz] = pedPos(p.s); p.x = p.b.cx + lx; p.z = p.b.cz + lz; p.y = .18; p.g.position.set(p.x, .18, p.z);
+  const face = moving ? Math.atan2(dx * Math.sign(L.ds), dz * Math.sign(L.ds)) : Math.atan2(L.x - p.x, L.z - p.z), cur = p.g.rotation.y;
+  p.g.rotation.y = cur + wrap(face - cur) * Math.min(1, dt * 6);
+  p.pose += ((moving ? 0 : 1) - p.pose) * Math.min(1, dt * 3);
+  p.pk = L.film ? 'film' : null; animate(p, moving ? 2.2 : 0, false, dt); posePed(p, dt, p.pose, false); p.pk = null;
+  if (L.t <= 0) { p.state = 'walk'; p.look = null; p.pose = 0; }
+}
+function duckTick(p, dt) {
+  const D = p.duck; D.t -= dt; p.pose += (1 - p.pose) * Math.min(1, dt * 10);
+  const [lx, lz] = pedPos(p.s); p.x = p.b.cx + lx; p.z = p.b.cz + lz; p.g.position.set(p.x, .18, p.z);
+  p.pk = 'duck'; animate(p, 0, false, dt); posePed(p, dt, p.pose, false); p.pk = null;
+  if (D.t <= 0) { p.pose = 0; p.state = 'walk'; startFlee(p, D.x, D.z); }
 }
 function startFlee(p, x, z) {
+  p.look = null; p.duck = null; p.pose = 0;
   if (p.idle) endIdle(p); if (p.cross) dropCross(p);
   p.state = 'flee'; const a = pedPos(p.s + 1), b = pedPos(p.s - 1);
   p.dir = Math.hypot(p.b.cx + a[0] - x, p.b.cz + a[1] - z) > Math.hypot(p.b.cx + b[0] - x, p.b.cz + b[1] - z) ? 1 : -1; p.calm = 6;
@@ -195,11 +227,12 @@ function turnW(p, b, ax, ang) {
 }
 export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
 function posePed(p, dt, w, idle) {
-  const kind = idle && p.idle ? p.idle.kind : null, sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
+  const kind = p.pk || (idle && p.idle ? p.idle.kind : null), sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
+  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0;
   p.sitW = sit;
   if (p.rig) {
-    p.rig.obj.position.y = -.38 * sit;
-    if (!sit && !phone) return;
+    p.rig.obj.position.y = -.38 * sit - .5 * duck;
+    if (!sit && !phone && !film && !duck) return;
     p.turned = p.turned || new Map();
     const B = p.rig.bones; p.rig.obj.updateWorldMatrix(true, false); p.rig.obj.getWorldQuaternion(qa);
     AXX.set(1, 0, 0).applyQuaternion(qa); AXY.set(0, 1, 0).applyQuaternion(qa);
@@ -208,12 +241,22 @@ function posePed(p, dt, w, idle) {
       turnW(p, B.spine, AXX, -.06 * sit);
       turnW(p, B.arm, AXX, -.35 * sit); turnW(p, B.lArm, AXX, -.35 * sit); turnW(p, B.fore, AXX, -.5 * sit); turnW(p, B.lFore, AXX, -.5 * sit);
     }
+    // filming: the phone held up at eye height in the right hand
+    if (film) { turnW(p, B.arm, AXX, -1.15 * film); turnW(p, B.arm, AXY, .35 * film); turnW(p, B.fore, AXX, -1.0 * film); }
+    // ducking: knees bent, bent forward, both hands over the head
+    if (duck) {
+      for (const [up, lo] of [[B.lUp, B.lLeg], [B.rUp, B.rLeg]]) { turnW(p, up, AXX, -1.1 * duck); turnW(p, lo, AXX, 1.7 * duck); }
+      turnW(p, B.spine, AXX, .45 * duck); turnW(p, B.head, AXX, .3 * duck);
+      turnW(p, B.arm, AXX, -2.0 * duck); turnW(p, B.lArm, AXX, -2.0 * duck); turnW(p, B.fore, AXX, -2.1 * duck); turnW(p, B.lFore, AXX, -2.1 * duck);
+    }
     if (phone) { turnW(p, B.arm, AXX, -.45 * phone); turnW(p, B.fore, AXX, -1.7 * phone); turnW(p, B.neck, AXX, .25 * phone); turnW(p, B.head, AXX, .3 * phone); }
     return;
   }
   p.body.position.y -= .42 * sit;
   if (sit) { p.legs[0].rotation.x = p.legs[1].rotation.x = -1.45 * sit; p.arms[0].rotation.x = p.arms[1].rotation.x = -.5 * sit; }
   if (phone) { p.arms[1].rotation.x = -1.3 * phone; p.arms[1].rotation.z = .35 * phone; }
+  if (film) { p.arms[1].rotation.x = -2.2 * film; p.arms[1].rotation.z = .3 * film; }
+  if (duck) { p.body.position.y -= .45 * duck; p.legs[0].rotation.x = p.legs[1].rotation.x = -1.2 * duck; p.body.rotation.x = .5 * duck; p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 * duck; }
 }
 
 export function pedTick(p, dt) {
@@ -227,9 +270,11 @@ export function pedTick(p, dt) {
     animate(p, 4.2, false, dt); p.t -= dt; if (p.t < 0) spawnPed(p, true); return;
   }
   const scare = (S.wanted > 0 && dP < 25) || (S.myCar && Math.abs(S.myCar.v) > 14 && dP < 12);
-  if (scare && (p.state === 'walk' || p.state === 'idle' || p.state === 'wait')) startFlee(p, T0.x, T0.z);
+  if (scare && (p.state === 'walk' || p.state === 'idle' || p.state === 'wait' || p.state === 'look')) startFlee(p, T0.x, T0.z);
   if (p.state === 'flee') { p.calm -= dt; if (p.calm < 0 && dP > 30) p.state = 'walk'; }
   if (p.state === 'wait' || p.state === 'cross') return crossTick(p, dt);
   if (p.state === 'idle') return idleTick(p, dt);
+  if (p.state === 'look') return lookTick(p, dt);
+  if (p.state === 'duck') return duckTick(p, dt);
   pathTick(p, dt, p.state === 'flee' ? 4.2 : 1.3);
 }

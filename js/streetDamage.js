@@ -7,6 +7,7 @@ import { props, PROP } from './streetProps.js';
 import { emit } from './fx.js';
 import { sfx } from './audio.js';
 import { S } from './state.js';
+import { gawk } from './people.js';
 
 // per kind: hit radius, how much speed the car keeps, fall time, how far it slides
 const KIND = { lamp: [.45, .55, .9, .4], hydrant: [.4, .7, .35, 1.2], bin: [.45, .85, .4, 2.4], meter: [.3, .85, .35, .8], news: [.4, .8, .4, 1.8], moped: [.7, .8, .5, 2.2] };
@@ -49,6 +50,7 @@ function knock(ob, c) {
   sfx(ob.kind === 'lamp' || ob.kind === 'hydrant' ? 'crash' : 'hit', ob.x, ob.z);
   if (c === S.myCar) S.shake = Math.max(S.shake, ob.kind === 'lamp' ? .5 : .2);
   if (ob.kind === 'hydrant') gushing.push({ x: ob.x, z: ob.z, t: 14, acc: 0 });
+  if (ob.kind === 'hydrant' || ob.kind === 'lamp') gawk(ob.x, ob.z, 28);
 }
 // Called for each moving car: knocks over whatever its nose runs into.
 export function carHitsProps(c) {

@@ -3,7 +3,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
 import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid, randNode } from './world.js';
 import { S, plPos } from './state.js';
-import { peds, pl, knock, crossers } from './people.js';
+import { peds, pl, knock, crossers, gawk } from './people.js';
 import { crime } from './police.js';
 import { agents, damagePlayer } from './combat.js';
 import { sfx, stationName } from './audio.js';
@@ -136,7 +136,7 @@ export function makeCar(x, z, h, kind, color, sport) {
     }
   }
   g.rotation.order = 'YXZ'; scene.add(g);
-  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, yv: 0, px: 0, pz: 0, by: 0, byv: 0, daze: 0, sa: 0, slip: 0, ax: 0, ay: 0, roll: 0, rv: 0, pitch: 0, pv: 0, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
+  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, scared: 0, dodge: 0, dodgeS: 0, yv: 0, px: 0, pz: 0, by: 0, byv: 0, daze: 0, sa: 0, slip: 0, ax: 0, ay: 0, roll: 0, rv: 0, pitch: 0, pv: 0, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
   cars.push(c); place(c, 0); return c;
 }
 export function repaintCar(c, color) {
@@ -204,7 +204,7 @@ export function damageCar(c, amt, byPlayer) {
   if (c.hp <= 0) explode(c, byPlayer);
 }
 export function explode(c, byPlayer) {
-  c.dead = true; c.hp = 0; c.v *= .2; if (c.model) c.model.repaint(0x1c1a18); else c.body.material = burnt; explosion(c.x, .5, c.z); sfx('boom', c.x, c.z);
+  c.dead = true; c.hp = 0; c.v *= .2; crowd(c.x, c.z, true); if (c.model) c.model.repaint(0x1c1a18); else c.body.material = burnt; explosion(c.x, .5, c.z); sfx('boom', c.x, c.z);
   if (c.police && byPlayer) crime(3); else if (byPlayer) crime(1);
   S.shake = Math.max(S.shake, 1 / (1 + Math.hypot(c.x - plPos().x, c.z - plPos().z) / 10));
   for (const o of cars) if (o !== c && !o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 7) damageCar(o, 45, byPlayer);
@@ -226,7 +226,7 @@ export function carStatic(c) {
       c.x += dx * (1 - d); c.z += dz * (1 - d);
       const imp = -(fx * c.v * dx + fz * c.v * dz);
       if (imp > 0) {
-        if (imp > 7) { c.v *= -.25; damageCar(c, imp * 1.6, c === S.myCar); sparks(px, .8, pz); sfx('crash', px, pz); if (c === S.myCar) S.shake = .6; spinFrom(c, px, pz, dx, dz, imp * .5); c.daze = 1.2; }
+        if (imp > 7) { c.v *= -.25; damageCar(c, imp * 1.6, c === S.myCar); sparks(px, .8, pz); sfx('crash', px, pz); crowd(px, pz); if (c === S.myCar) S.shake = .6; spinFrom(c, px, pz, dx, dz, imp * .5); c.daze = 1.2; }
         else c.v *= 1 - .5 * imp / 7;
       }
     }
@@ -259,6 +259,7 @@ export function aiCar(c, dt) {
     if (S.freeze) desired = 0;
   } else {
     const dP = Math.hypot(T0.x - c.x, T0.z - c.z);
+    if (!chase && !c.police) { react(c, dP, dt); if (!c.driver) { drive(c, 0, 0, true, dt, 0); return; } }
     if (chase && dP < 35) { ai.direct = true; tx = T0.x; tz = T0.z; desired = dP < 9 ? Math.max(0, (dP - 4) * 2.5) : 24; }
     else {
       if (ai.direct) resetAI(c, chase);
@@ -273,7 +274,8 @@ export function aiCar(c, dt) {
   // Traffic lights: ordinary traffic (and police that are not chasing) stops at the stop line on red, and on
   // amber when it can still stop. Once past the line it carries on through the junction.
   c.held = false;
-  if (!c.race && !chase && c.ai) {
+  if (c.scared > 0) { c.scared -= dt; desired = Math.max(desired, c.ai?.phase === 'turn' ? 12 : 26); }
+  if (!c.race && !chase && c.ai && !(c.scared > 0)) {
     const A = node(c.ai.from), B = node(c.ai.to); let ux = B.x - A.x, uz = B.z - A.z; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
     const d = (B.x - c.x) * ux + (B.z - c.z) * uz, lat = Math.abs((B.x - c.x) * uz - (B.z - c.z) * ux);
     if (d > STOP - .6 && d < 40 && lat < 9) {
@@ -292,10 +294,45 @@ export function aiCar(c, dt) {
     // a car in a queue waits longer, but not for ever: two cars nose to nose at a junction would otherwise wait on each other
     if (desired < 1 && free > 1) { c.wait += dt * (c.queued ? .25 : 1); if (c.wait > (c.race ? 1.2 : 4)) { c.wait = 0; c.push = 2.5; } } else c.wait = 0;
   }
-  const diff = wrap(Math.atan2(tx - c.x, tz - c.z) - c.h); let st = clamp(diff * 2.2, -1, 1), thr = c.v < desired - .5 ? 1 : c.v > desired + 1 ? -.6 : 0;
+  const diff = wrap(Math.atan2(tx - c.x, tz - c.z) - c.h); let st = clamp(diff * 2.2 + (c.dodge > 0 ? c.dodgeS * .9 : 0), -1, 1), thr = c.v < desired - .5 ? 1 : c.v > desired + 1 ? -.6 : 0;
   if (c.rev > 0) { c.rev -= dt; thr = -1; st = -st; }
   else if (thr > 0 && Math.abs(c.v) < .8 && desired > 3) { c.stuck += dt; if (c.stuck > 1.5) { c.stuck = 0; c.rev = 1.1; } } else c.stuck = 0;
+  if (c.dodge > 0) c.dodge -= dt;
   drive(c, thr, st, false, dt, Math.max(desired + 2, 6));
+}
+// Ordinary drivers react to the player: gunfire nearby makes them floor it; a gun pointed at a stopped car makes
+// the driver jump out and run; a car coming at them head-on makes them swerve and lean on the horn.
+function react(c, dP, dt) {
+  if (dP > 40) return;
+  if (!S.myCar) {
+    if (S.firing && S.weapon > 0 && dP < 32 && !(c.scared > 0)) { c.scared = R(4, 7); if (Math.random() < .5) sfx('horn', c.x, c.z); }
+    if (S.aiming && S.weapon > 0 && dP < 16) {
+      const ax = -Math.sin(S.yaw), az = -Math.cos(S.yaw), dx = c.x - S.pos.x, dz = c.z - S.pos.z, along = dx * ax + dz * az;
+      if (along > 0 && Math.abs(dx * az - dz * ax) < 2.2) {
+        if (Math.abs(c.v) < 4 && !c.keep) bail(c); else if (!(c.scared > 0)) c.scared = R(4, 7);
+      }
+    }
+    return;
+  }
+  const P = S.myCar, fx = Math.sin(c.h), fz = Math.cos(c.h), dx = P.x - c.x, dz = P.z - c.z, a = dx * fx + dz * fz, lat = dx * fz - dz * fx;
+  const head = Math.sin(P.h) * fx + Math.cos(P.h) * fz, closing = c.v - P.v * head;
+  if (!(c.dodge > 0) && a > 4 && a < 30 && Math.abs(lat) < 2.6 && head < -.6 && closing > 14) {
+    c.dodge = .9; c.dodgeS = lat > 0 ? -1 : 1; sfx('horn', c.x, c.z);
+  }
+}
+// The driver gets out on the far side and runs away from the player; the car stays where it stopped.
+export function bail(c) {
+  if (!c.driver || c === S.myCar) return;
+  c.driver = false; c.kind = 'parked'; c.ai = null; c.scared = 0; sfx('door', c.x, c.z);
+  const p = peds.find(p => p.state !== 'down' && Math.hypot(p.x - S.pos.x, p.z - S.pos.z) > 40); if (!p) return;
+  const side = Math.sign((S.pos.x - c.x) * Math.cos(c.h) - (S.pos.z - c.z) * Math.sin(c.h)) || 1;
+  p.state = 'free'; p.x = c.x - Math.cos(c.h) * 2.2 * side; p.z = c.z + Math.sin(c.h) * 2.2 * side; p.fh = Math.atan2(p.x - S.pos.x, p.z - S.pos.z); p.t = 7; p.g.rotation.set(0, 0, 0);
+}
+// a crowd gathers after a crash (not more than once every few seconds in the same place)
+let lastCrowd = { x: 1e9, z: 0, t: -99 };
+export function crowd(x, z, force) {
+  if (!force && Math.hypot(x - lastCrowd.x, z - lastCrowd.z) < 15 && S.t - lastCrowd.t < 12) return;
+  lastCrowd = { x, z, t: S.t }; gawk(x, z);
 }
 // Turn an impulse at (px, pz) along (nx, nz) of size j into yaw spin (y torque = rz Fx - rx Fz).
 function spinFrom(c, px, pz, nx, nz, j) {
@@ -319,7 +356,7 @@ export function carPairs() {
           if (rel > 3) { spinFrom(a, ax, az, -ex, -ez, rel); spinFrom(b, bx, bz, ex, ez, rel); a.daze = b.daze = Math.min(2.5, rel * .15); }
           if (rel > 5) {
             const mine = a === S.myCar || b === S.myCar, o = a === S.myCar ? b : a;
-            damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2);
+            damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2); crowd((a.x + b.x) / 2, (a.z + b.z) / 2);
             if (mine) { S.shake = .5; if (o.police) crime(1); }
           }
         }

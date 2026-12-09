@@ -16,7 +16,7 @@ export const downtown = (x, z) => Math.hypot(x, z + 22) < 80;
 export const detailed = (x, z) => Math.abs(x) < 90 && z > -112 && z < 92;
 // road wear and street signs also round the Old Mission block (its own props and parking come with oldMission.js)
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-const roadDetail = (x, z) => detailed(x, z) || (!NOBLOCK && x > -156 && x < -108 && z > 64 && z < 112);
+const roadDetail = (x, z) => detailed(x, z) || (!NOBLOCK && x > -156 && x < -20 && z > 64 && z < 112); // with the beach-road row east of it
 
 // Street names: avenues run north-south (along z) at x = (i - 3.5) * 44, streets run east-west at z = (j - 3.5) * 44.
 const AVES = ['Juniper Ave', 'Palmetto Ave', 'Cormorant Ave', 'Adobe Ave', 'Bayfront Ave', 'Sunreach Ave', 'Lantern Ave', 'Copperline Ave', 'Foundry Ave', 'Gannet Ave', 'Bollard Ave', 'Wharf Ave', 'Tidewater Ave'];

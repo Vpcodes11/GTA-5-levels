@@ -13,6 +13,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { scene, bldgs, addBox, HB, P } from './world.js';
 
 export const BLOCK = { cx: -132, cz: 88 };
+// the beach-road row: the Old Mission block (with oldMission.js's shopfronts) and the next two blocks east along Strand Blvd
+export const BLOCKS = [{ cx: -132, cz: 88, main: true }, { cx: -88, cz: 88 }, { cx: -44, cz: 88 }];
 export const blockOn = !new URLSearchParams(location.search).has('noblock');
 export const omStats = { loaded: false, pieces: 0, tris: 0, ms: 0 };
 const at = f => new URL('../assets/oldmission/' + f, import.meta.url).href;
@@ -29,7 +31,7 @@ async function load() {
 const far = []; let showcase = null;
 export const facadesShown = () => ({ art: far[0]?.visible, car: showcase?.visible });
 export function facadesTick(cam) {
-  const d = Math.hypot(cam.x - BLOCK.cx, cam.z - BLOCK.cz), on = d < 250;
+  const d = Math.hypot(cam.x + 88, cam.z - 88), on = d < 300; // the middle of the row
   if (far.length && far[0].visible !== on) for (const m of far) m.visible = on;
   if (showcase) showcase.visible = Math.hypot(cam.x - omStats.car.x, cam.z - omStats.car.z) < 120;
 }
@@ -90,15 +92,15 @@ function buildOldMission() {
   // coastal pastels over the grey plaster
   const PASTEL = [0xf6efe4, 0xcfe8da, 0xf7d3d6, 0xd2e1f3, 0xf9e8b8, 0xf2d9c6].map(c => new T.Color(c));
   const OUT = .27; // the panels stand this far proud of the building box, so the window recesses show
-  const grime = [], { cx, cz } = BLOCK; let bi = 0;
-  for (const b of bldgs) {
+  const grime = [], planters = []; let bi = 0;
+  for (const { cx, cz, main } of BLOCKS) for (const b of bldgs) {
     if (Math.round(b.x / P) * P !== cx || Math.round(b.z / P) * P !== cz || b.glass) continue;
-    if (Math.abs(b.x + 138.5) < 1.5 && Math.abs(b.z - 95.4) < 1.5) continue; // the cannery-sign landmark (oldMission.js)
+    if (main && Math.abs(b.x + 138.5) < 1.5 && Math.abs(b.z - 95.4) < 1.5) continue; // the cannery-sign landmark (oldMission.js)
     // the shopfront at street level (world.js) stays; the kit clads the floors above it
     const tint = PASTEL[bi++ % PASTEL.length], upper = bi % 2 ? 'win' : 'win2';
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       // street level stays: the shopfronts (3.95 m), or oldMission.js's taller kit shopfronts on Cormorant Ave (4.55 m)
-      const SHOP = nx === 1 && b.x + b.w / 2 > -121.5 ? 4.55 : 3.95, y0 = (b.base ?? .18) + SHOP, h = b.top - y0, floors = Math.round(h / 3), sy = floors ? h / (floors * 3) : 1;
+      const SHOP = main && nx === 1 && b.x + b.w / 2 > -121.5 ? 4.55 : 3.95, y0 = (b.base ?? .18) + SHOP, h = b.top - y0, floors = Math.round(h / 3), sy = floors ? h / (floors * 3) : 1;
       if (h < 1) continue;
       const half = nx ? b.w / 2 : b.d / 2, len = (nx ? b.d : b.w) + OUT * 2, fx = b.x + nx * (half + OUT), fz = b.z + nz * (half + OUT);
       if (Math.abs((nx ? fx - cx : fz - cz)) < HB - 5) continue; // street faces only
@@ -115,10 +117,12 @@ function buildOldMission() {
         put('crown', crown, mat4(px, b.top - .62, pz, ry, sx, 1, 1));
       }
       grime.push([fx + nx * .6, fz + nz * .6, ry, len]);
+      // planters against the wall at both ends of a long street face
+      if (len > 7) for (const sgn of [-1, 1]) planters.push([fx + nx * .75 + tx * sgn * (len / 2 - 1.4), fz + nz * .75 + tz * sgn * (len / 2 - 1.4)]);
     }
   }
   // the block's pavement: concrete slabs with relief and a varied finish
-  if (parts.pavC) {
+  if (parts.pavC) for (const { cx, cz } of BLOCKS) {
     const slab = scene.children.find(m => m.isMesh && Math.abs(m.position.x - cx) < .1 && Math.abs(m.position.z - cz) < .1 && m.geometry.parameters?.width === HB * 2);
     if (slab) {
       const rep = t => { if (!t) return t; t = t.clone(); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(8, 8); t.needsUpdate = true; return t; };
@@ -133,8 +137,7 @@ function buildOldMission() {
   }
   // planted shrubs along the walls, rusty bins at the kerb, buoys off the beach
   const shrubs = ['shrub_02_a', 'shrub_02_b', 'shrub_02_d'].map(nm => parts.shrubs && piece(parts.shrubs, nm));
-  const spots = [[-145, 104.4], [-139.5, 104.4], [-126, 104.4], [-119, 104.4], [-147.7, 94], [-147.7, 82]];
-  spots.forEach(([x, z], i) => { const s = shrubs[i % 3]; if (s) { put('shrub' + (i % 3), s, mat4(x, .18, z, i * 1.7, .55, .55, .55)); addBox({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: 1.2 }); } });
+  planters.forEach(([x, z], i) => { const s = shrubs[i % 3]; if (s) { put('shrub' + (i % 3), s, mat4(x, .18, z, i * 1.7, .55, .55, .55)); addBox({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: 1.2 }); } });
   if (parts.can) { const can = [...parts.can.children].flatMap(c => piece(parts.can, c.name) || []); for (const [x, z, r] of [[-136.8, 103.4, .3], [-148.2, 79, 1.9]]) { put('can', can, mat4(x, .18, z, r)); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: 1 }); } }
   if (parts.buoy) { const bu = piece(parts.buoy, 'ocean_buoy'); for (const [x, z] of [[-142, 190], [-118, 204]]) put('buoy', bu, mat4(x, -.9, z, x)); }
   flush(scene);

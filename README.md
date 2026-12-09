@@ -44,6 +44,12 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
+**Benchmark:** open http://localhost:8000/?bench to measure your own machine. It waits for the city to load, then
+drives the same one-minute loop every time (Downtown, the Midtown edge, Old Mission and the beach road) with
+traffic and people running, and shows the average and 1%-low frame rate, frame times, draw calls, triangles and
+your GPU, with buttons to copy or download the results as JSON. Add `&q=low`, `&q=medium` or `&q=high` for a
+quality level, `&hour=21` for night and `&weather=rain` or `&weather=fog`. Nothing is saved.
+
 ## Controls
 
 | Key | Action |
@@ -51,7 +57,7 @@ Then open http://localhost:8000.
 | WASD | Move / drive |
 | Shift | Run |
 | Space | Jump / handbrake |
-| E or F | Enter or leave a car, use the shop |
+| E or F | Enter or leave a car, use the shop, go into or out of a café, fish shop or mart |
 | 1 2 3 / Q | Pick or cycle weapons (once bought) |
 | Right mouse | Aim |
 | Left mouse | Punch / shoot |
@@ -62,6 +68,7 @@ Then open http://localhost:8000.
 | N | Phone: call contacts, read texts, see your stats |
 | Enter | Retry a failed job while its card is up |
 | T (hold) | Speed up time |
+| Y | Change the weather (clear, rain, fog) |
 | G | Graphics quality: Low, Medium, High (also on the start screen) |
 | Space, Enter or click | Next line in a cutscene |
 
@@ -98,9 +105,13 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/bus.js` | The Downtown bus loop: two city buses that stop at the shelters, where people get on and off |
 | `js/streetDamage.js` | Lamp posts, hydrants (which then spray water), bins, meters, news boxes and mopeds that cars knock over |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
+| `js/weather.js` | Clear, rain and morning fog (Y, or `?weather=`): GPU rain streaks, wet glossy roads and puddles, less grip in the wet, fog, and headlight pools from traffic at night |
+| `js/interiors.js` | Walk-in shops: Marea Café and Mission Fish Co. in Old Mission and a 24 HR MART Downtown (E at the door); rooms with a shopkeeper and a counter to buy food for health |
+| `js/streetEvents.js` | Small events on the finished streets outside missions: a bag snatch (knock the thief down for a reward) and a fender-bender at a red light |
+| `js/bench.js` | The `?bench` benchmark drive |
 | `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
-| `js/people.js` | Pedestrians (crossing on the walk phase, sitting, waiting at bus stops, phones) and the player body |
+| `js/people.js` | Pedestrians (crossing on the walk phase, sitting, waiting at bus stops, phones, chatting in pairs, phone calls) and the player body |
 | `js/oldMission.js` | Old Mission's finished block (Cormorant Ave at Strand Blvd): Mission Fish Co. and its delivery door, Marea Café, the 1911 cannery ghost sign and plaque, salt and road wear, locals, its sounds. Loaded on approach |
 | `js/localStretches.js` | Lighter passes on one Midtown stretch (Coral Laundry, Palma Market, Seabright Auto Repair) and Downtown (12 Loop transit maps, civic wayfinding, a loading bay). Built on approach |
 | `js/boardwalk.js` | Boardwalk After Dark by the Ferris wheel: the Big Wave Burgers kiosk (food props from Kenney's Food Kit, CC0), deck, rail and string lights, a crowd borrowed from the pedestrian pool that shifts at dusk, and the Ferris wheel ride (E at the platform stairs) |
@@ -125,7 +136,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/props/kenney-food/` | Food props on the burger kiosk (Kenney Food Kit, CC0, source in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), walk-in shops and street events (`interiors-test.js`), crowd chats and calls (`crowd-life-test.js`), the benchmark (`bench-test.js`) |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

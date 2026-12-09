@@ -23,6 +23,9 @@ import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 import { initActivities, activitiesTick, activityBlips } from './activities.js';
 import { initSkids, skidTick, skidsFrame } from './skids.js';
+import { initWeather, weatherTick, cycleWeather } from './weather.js';
+import { streetEventsTick } from './streetEvents.js';
+import { interiorTick, interiorPrompt } from './interiors.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
@@ -30,7 +33,7 @@ import { initBoardwalk, boardwalkTick, boardwalkPrompt } from './boardwalk.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD(); initBoardwalk();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initWeather(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD(); initBoardwalk();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -45,6 +48,7 @@ loadCharacters().then(f => {
 // ---------- input ----------
 const K = S.keys; let trigger = false;
 addEventListener('keydown', e => {
+  if (e.code === 'KeyY' && !e.repeat && !S.shopOpen) toast('Weather: ' + cycleWeather());
   if (e.code === 'KeyG' && !e.repeat && !S.shopOpen) { nextQuality(); gfx.value = Q.level; toast('Graphics: ' + qName[Q.level]); }
   if (S.playing && phoneOpen() && phoneKey(e.code)) { e.preventDefault(); return; }
   K[e.code] = true;
@@ -181,10 +185,12 @@ function step(dt) {
   const real = dt; if (S.dying > 0) { dt *= .4; S.dying -= real; if (S.dying <= 0) finishDying(); }
   S.t += dt; const t = S.t;
   if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
-  applyTime(); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
+  applyTime(); weatherTick(dt); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
+  if (S.playing && !S.dying && !cineOn() && interiorTick(dt)) S.useQ = false;
   const onWheel = boardwalkTick(dt);
   if (S.dying > 0) dyingTick(dt); else if (S.myCar) inCar(dt); else if (!onWheel) onFoot(dt);
   boardwalkPrompt();
+  { const ip = interiorPrompt(); if (ip && !S.myCar) { $('prompt').hidden = false; $('prompt').textContent = ip; } }
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;
@@ -203,7 +209,7 @@ function step(dt) {
   if (S.playing) {
     policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t); phoneTick(dt);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
-    doubleParkTick(dt); trafficCrimes(dt);
+    doubleParkTick(dt); trafficCrimes(dt); streetEventsTick(dt);
     if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
   }
@@ -240,3 +246,4 @@ function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 window.__game = { S, pl, cars, peds, agents, step, begin, save, camera, fire: () => { trigger = true; S.firing = true; } };
 frame();
+if (new URLSearchParams(location.search).has('bench')) import('./bench.js').then(m => m.startBench());

@@ -32,3 +32,59 @@ export const PROP = {
   bin: ['bin_body', 'bin_trim'],
   shelter: ['shelter_base', 'shelter_frame', 'shelter_glass', 'shelter_ad'],
 };
+
+PROP.dumpster = ['dumpster_body', 'dumpster_lids'];
+PROP.meter = ['meter_post', 'meter_glass'];
+PROP.news = ['news_box', 'news_front'];
+PROP.planter = ['planter_box', 'planter_shrub'];
+PROP.kiosk = ['kiosk_frame', 'kiosk_panel'];
+PROP.bags = ['trash_bags'];
+PROP.moped = ['moped_body', 'moped_trim', 'moped_tyres', 'moped_chrome'];
+const SMALL = /meter|news|bags|moped_(trim|chrome)/;
+
+// Shop-street clutter: planters, dumpsters with trash bags and phone kiosks against shop walls; parking meters,
+// newspaper boxes and parked mopeds along the curb. Uses its own random stream, so the seeded city layout and the
+// furniture districts.js places stay where they are. Pedestrians walk a square 14.4 m from each block's centre.
+export function dressStreets({ scene, blocks, bldgs, addBox, HB, P }) {
+  if (!props.dumpster_body) return 0;
+  let seed = 4421; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const mats = {}, o = new T.Object3D(), PATH = 14.4 - .45, CURB = HB - .45;
+  const put = (kind, x, z, ry, box) => {
+    o.position.set(x, .18, z); o.rotation.set(0, ry, 0); o.updateMatrix();
+    for (const k of PROP[kind]) (mats[k] = mats[k] || []).push(o.matrix.clone());
+    if (box) { const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), hx = box[0] * c + box[1] * s, hz = box[0] * s + box[1] * c; addBox({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, top: .18 + box[2] }); }
+  };
+  for (const b of blocks) {
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    if (Math.abs(b.x1 - b.x0 - 2 * HB) > 1) continue;
+    for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      // shop walls facing this street: [from, to] along the edge and their distance from the block centre
+      const faces = [];
+      for (const w of bldgs) {
+        if (Math.round(w.x / P) * P !== cx || Math.round(w.z / P) * P !== cz || w.glass || (w.base ?? .18) > .3) continue;
+        const d = nx ? (w.x - cx) * nx + w.w / 2 : (w.z - cz) * nz + w.d / 2, half = nx ? w.d / 2 : w.w / 2, mid = nx ? (w.z - cz) * -nx : (w.x - cx) * nz;
+        if (d > HB - 4.5 && d < PATH - .6) faces.push([mid - half + .6, mid + half - .6, d]);
+      }
+      if (!faces.length) continue;
+      const ry = Math.atan2(nx, nz), at = (u, d) => [cx + nx * d + nz * u, cz + nz * d - nx * u];
+      const wall = (u, depth) => { const f = faces.find(f => u > f[0] && u < f[1]); return f && f[2] + depth + .1 < PATH ? f[2] + depth / 2 + .08 : null; };
+      // against the walls
+      for (const u of [-10.5, -4.5, 1.5, 7.5]) {
+        const r = rnd();
+        if (r < .14) { const d = wall(u, 1.1); if (d !== null) { put('dumpster', ...at(u, d), ry, [.95, .55, 1.3]); if (rnd() < .75) { const d2 = wall(u + 1.6, .8); if (d2 !== null) put('bags', ...at(u + 1.6, d2), ry + rnd() * 6); } } }
+        else if (r < .5) { const d = wall(u, 1.25); if (d !== null) put('planter', ...at(u, d), ry, [.62, .62, .6]); }
+        else if (r < .58) { const d = wall(u, .6); if (d !== null) put('kiosk', ...at(u, d), ry, [.38, .32, 2.3]); }
+      }
+      // along the curb, between the benches, bins and hydrants districts.js places at -9, -3, 3 and 9
+      for (const u of [-6, 0, 6]) if (rnd() < .55) put('meter', ...at(u, CURB), ry + Math.PI);
+      if (rnd() < .4) put('news', ...at(-12.3, CURB - .1), ry + Math.PI, [.25, .22, 1.1]);
+      if (rnd() < .22) put('moped', ...at(12.4, CURB - .15), ry + Math.PI / 2 + (rnd() - .5) * .4, [.3, .25, 1.1]);
+    }
+  }
+  let n = 0;
+  for (const k in mats) {
+    const im = new T.InstancedMesh(props[k].geo, props[k].mat, mats[k].length);
+    mats[k].forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = !SMALL.test(k); im.receiveShadow = true; scene.add(im); n += mats[k].length;
+  }
+  return n;
+}

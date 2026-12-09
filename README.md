@@ -61,6 +61,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/vehicleModels.js` | Loads the modelled sedan (also the police cruiser) and supercar from `assets/vehicles/` |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
 | `js/people.js` | Pedestrians and the player body |
+| `js/streetProps.js` | Detailed street props (palms, trees, lamps, benches, bins, hydrants, bus shelters, dumpsters, planters, meters, newspaper boxes, kiosks, mopeds) and the shop-street clutter pass |
 | `js/characters.js` | Rigged 3D characters (Mixamo .glb/.fbx) and animation blending |
 | `js/combat.js` | Weapons, shooting, gang members and police on foot |
 | `js/police.js` | Wanted level, chases, roadblocks, busted / wasted |

@@ -43,6 +43,15 @@ MAT = dict(
     glass=mat('ShelterGlass', (170, 200, 210), .05, 0.),
     ad=mat('ShelterAd', (255, 255, 255), .4, image='shelter_ad.png', emit=(255, 255, 255), es=.15),
     concrete=mat('Concrete', (150, 148, 142), .9),
+    dgreen=mat('DumpsterGreen', (30, 72, 48), .55, .5),
+    blackplastic=mat('BlackPlastic', (18, 18, 20), .45),
+    meter=mat('MeterGrey', (96, 102, 108), .4, .7),
+    meterglass=mat('MeterGlass', (40, 60, 70), .05, .2),
+    news=mat('NewsBox', (255, 255, 255), .45, .2, image='newsbox.png'),
+    bag=mat('TrashBag', (14, 14, 16), .25),
+    kiosk=mat('KioskSteel', (150, 154, 158), .35, .8),
+    scooter=mat('ScooterPaint', (196, 40, 36), .3, .3),
+    rubber=mat('Tyre', (16, 16, 17), .85),
 )
 MAT['glass'].node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = .25; MAT['glass'].surface_render_method = 'BLENDED'
 parts = {}
@@ -191,7 +200,78 @@ def shelter():
     put('shelter_ad', [box(.04, 1.6, 1.0, (1.7, 1.25, -.05))], MAT['ad'])
     put('shelter_base', [box(3.8, .06, 1.7, (0, .03, 0))], MAT['concrete'])
 
+
+# ---------------- dumpster, lids toward the street side (+z)
+def dumpster():
+    body = [box(1.9, 1.05, 1.1, (0, .62, 0), .04)]
+    body += [box(.06, .3, 1.1, (x, .55, 0), .01) for x in (-.97, .97)]          # side ribs
+    body += [box(1.9, .08, .06, (0, .3, z), .01) for z in (-.56, .56)]
+    put('dumpster_body', body, MAT['dgreen'])
+    lids = [box(.93, .05, 1.16, (x, 1.18, -.03), .02, rot=(math.radians(-6), 0, 0)) for x in (-.48, .48)]
+    for x in (-.8, .8):
+        for z in (-.42, .42): lids.append(cyl(.08, .08, .06, (x, .08, z), 12, rot=(0, math.pi / 2, 0)))
+    put('dumpster_lids', lids, MAT['blackplastic'])
+
+# ---------------- parking meter
+def meter():
+    put('meter_post', [cyl(.035, .035, 1.15, (0, .575, 0), 10), box(.18, .32, .14, (0, 1.32, 0), .03), cyl(.09, .09, .14, (0, 1.5, 0), 16, rot=(math.pi / 2, 0, 0))], MAT['meter'])
+    put('meter_glass', [box(.12, .1, .01, (0, 1.42, .071), .005), cyl(.07, .07, .01, (0, 1.5, .072), 16, rot=(math.pi / 2, 0, 0))], MAT['meterglass'])
+
+# ---------------- newspaper box (front faces +z)
+def newsbox():
+    b = box(.48, 1.0, .42, (0, .55, 0), .03)
+    me = b.data
+    put('news_box', [b, box(.44, .05, .38, (0, 1.07, 0), .015), box(.08, .05, .08, (-.18, .03, -.15)), box(.08, .05, .08, (.18, .03, -.15)), box(.08, .05, .08, (-.18, .03, .15)), box(.08, .05, .08, (.18, .03, .15))], MAT['blackplastic'])
+    bpy.ops.mesh.primitive_plane_add(size=1); f = bpy.context.active_object; f.scale = (.44, .92, 1); f.rotation_euler = (math.pi / 2, 0, 0); f.location = B(0, .56, .212)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    put('news_front', [f], MAT['news'])
+
+# ---------------- concrete planter with a shrub
+def planter():
+    p = box(1.2, .5, 1.2, (0, .25, 0), .04)
+    put('planter_box', [p, box(1.28, .06, 1.28, (0, .51, 0), .02)], MAT['concrete'])
+    cards = []
+    for k in range(16):
+        bpy.ops.mesh.primitive_plane_add(size=random.uniform(.7, 1.0)); o = bpy.context.active_object
+        o.rotation_euler = (random.uniform(0, 3.14), random.uniform(0, 3.14), random.uniform(0, 3.14))
+        o.location = B(random.uniform(-.25, .25), random.uniform(.85, 1.25), random.uniform(-.25, .25))
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True); cards.append(o)
+    put('planter_shrub', cards, MAT['leaves'])
+
+# ---------------- phone kiosk (generic, faces +z)
+def kiosk():
+    put('kiosk_frame', [cyl(.06, .06, 2.2, (0, 1.1, -.25), 10), box(.75, .08, .6, (0, 2.24, -.02), .02), box(.7, 1.0, .05, (0, 1.4, -.25), .01),
+                        box(.32, .46, .14, (0, 1.38, -.17), .03)], MAT['kiosk'])
+    put('kiosk_panel', [box(.66, .16, .02, (0, 2.08, .27), .005), box(.2, .26, .02, (0, 1.4, -.095), .005)], MAT['meterglass'])
+
+# ---------------- a pile of trash bags
+def bags():
+    out = []
+    for x, z, r in ((0, 0, .32), (.42, .12, .28), (-.36, .15, .27), (.1, -.36, .26), (.2, .1, .22)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=B(x, r * .8, z)); o = bpy.context.active_object
+        for v in o.data.vertices: v.co *= random.uniform(.85, 1.12)
+        o.scale = (1, 1, .82); bpy.ops.object.transform_apply(location=False, rotation=False, scale=True); out.append(o)
+        out.append(cyl(.03, .07, .12, (x, r * 1.55, z), 8))
+    put('trash_bags', out, MAT['bag'])
+
+# ---------------- parked moped, nose toward +z
+def moped():
+    shell = [box(.3, .62, .14, (0, .62, .7), .05, rot=(math.radians(14), 0, 0)),     # front apron and leg shield
+             box(.34, .3, .66, (0, .56, -.3), .08),                                       # rear body over the engine
+             box(.26, .07, .62, (0, .3, .12), .03),                                       # floorboard
+             box(.22, .2, .3, (0, .95, .84), .06, rot=(math.radians(-10), 0, 0)),        # headlight nose
+             box(.12, .16, .14, (0, .32, .74), .03)]                                      # front mudguard
+    for o in shell:
+        sd = o.modifiers.new('s', 'SUBSURF'); sd.levels = 2
+    put('moped_body', shell, MAT['scooter'])
+    trim = [box(.27, .1, .56, (0, .76, -.25), .04), cyl(.016, .016, .62, (0, 1.06, .74), 8, rot=(0, math.pi / 2, 0)), cyl(.022, .022, .5, (0, .82, .74), 8, rot=(math.radians(-18), 0, 0))]
+    put('moped_trim', trim, MAT['blackplastic'])
+    tyres = [cyl(.2, .2, .1, (0, .2, z), 18, rot=(0, math.pi / 2, 0)) for z in (.68, -.52)]
+    put('moped_tyres', tyres, MAT['rubber'])
+    put('moped_chrome', [cyl(.11, .11, .11, (0, .2, z), 12, rot=(0, math.pi / 2, 0)) for z in (.68, -.52)] + [cyl(.05, .05, .07, (0, 1.0, .9), 10, rot=(math.pi / 2, 0, 0))], MAT['chrome'])
+
 palm(); tree(); lamp(); signal(); hydrant(); bench(); litter(); shelter()
+dumpster(); meter(); newsbox(); planter(); kiosk(); bags(); moped()
 for o in list(bpy.data.objects):
     if o.name not in parts: bpy.data.objects.remove(o, do_unlink=True)
 bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_yup=True, export_apply=True, export_image_format='AUTO')

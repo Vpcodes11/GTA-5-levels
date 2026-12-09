@@ -11,6 +11,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { cineOn, cineFocus } from './cutscene.js';
 
 // colour grade in linear light, before the tone curve: a little more saturation, cool shadows, warm highlights,
 // a soft vignette, and a desaturated, darker picture when the player is hurt or dying
@@ -26,7 +28,7 @@ const Grade = {
     gl_FragColor=vec4(c,t.a);}`,
 };
 
-let composer = null, ao, bloom, grade, aa;
+let composer = null, ao, bloom, grade, aa, dof;
 function build(q) {
   if (composer) { composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); for (const p of composer.passes) p.dispose && p.dispose(); composer = null; }
   if (!q.bloom && !q.ao && q.aa === 'none') return;
@@ -42,6 +44,9 @@ function build(q) {
   }
   bloom = null;
   if (q.bloom) { bloom = new UnrealBloomPass(new T.Vector2(w, h), .3, .55, .92); composer.addPass(bloom); }
+  // depth of field for cutscenes on High: the speaker sharp, the street behind them soft
+  dof = null;
+  if (q.ao) { dof = new BokehPass(scene, camera, { focus: 10, aperture: .00035, maxblur: .0055 }); dof.enabled = false; composer.addPass(dof); }
   grade = new ShaderPass(Grade); composer.addPass(grade);
   composer.addPass(new OutputPass());
   aa = q.aa === 'smaa' ? new SMAAPass() : q.aa === 'fxaa' ? new FXAAPass() : null;
@@ -52,5 +57,6 @@ export function render(grey = 0) {
   if (!composer) { renderer.render(scene, camera); return; }
   if (bloom) { bloom.strength = .22 + nf * .55; bloom.threshold = .95 - nf * .25; }
   grade.uniforms.grey.value = grey;
+  if (dof) { dof.enabled = cineOn(); if (dof.enabled) dof.uniforms.focus.value = cineFocus(); }
   composer.render();
 }

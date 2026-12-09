@@ -156,6 +156,20 @@ export function rigUpdate(r, dt, hs, air, aim, punch, yaw, armed) {
   }
 }
 
+// Talking, layered over the idle: nods and head tilts on the stressed words, a slight lean in, and the hands
+// coming up to gesture. w fades it in and out. Call it right after rigUpdate for the same rig.
+export function rigTalk(r, dt, w = 1) {
+  if (!r || w <= 0) return;
+  const B = r.bones; axes(r); r.talkT = (r.talkT || R(0, 9)) + dt; const t = r.talkT;
+  const beat = Math.max(0, Math.sin(t * 7.1) * Math.sin(t * 2.7 + 1.3)), sway = Math.sin(t * .8);
+  rotW(B.head, AX.x, (.07 * beat + .03 * Math.sin(t * 1.9)) * w); rotW(B.head, AX.z, .05 * sway * w); rotW(B.neck, AX.y, .08 * Math.sin(t * .55) * w);
+  rotW(B.spine2, AX.x, .035 * w);
+  // the right hand does most of the talking; the left joins in now and then
+  const g = (.55 + .45 * Math.sin(t * 1.1)) * w, g2 = Math.max(0, Math.sin(t * .7 + 2)) * w, e = beat * w;
+  rotW(B.arm, AX.x, -(.22 * g + .1 * e)); rotW(B.arm, AX.z, -.1 * g); rotW(B.fore, AX.x, -(.75 * g + .25 * e)); rotW(B.hand, AX.x, -.25 * e);
+  rotW(B.lArm, AX.x, -(.18 * g2)); rotW(B.lArm, AX.z, .08 * g2); rotW(B.lFore, AX.x, -(.6 * g2 + .15 * e * g2));
+}
+
 // ---------- procedural motion layered on top of the clips ----------
 const qo = new T.Quaternion(), qp = new T.Quaternion(), AX = { x: new T.Vector3(), y: new T.Vector3(), z: new T.Vector3() };
 // the character's own axes in world space: x = its left, y = up, z = forward

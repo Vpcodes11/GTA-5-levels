@@ -4,7 +4,8 @@ import { S, plPos } from './state.js';
 import { scene, nodeX, nodeZ, LO, ground } from './world.js';
 import { pl, person, upgrade, animate } from './people.js';
 import { pedModels } from './characters.js';
-import { playCine, cineOn, talkShots } from './cutscene.js';
+import { playCine, cineOn, talkShots, cineSpeaker } from './cutscene.js';
+import { rigTalk } from './characters.js';
 import { cars, makeCar, enterCar, exitCar, removeCar, resetAI, CARC, repaintCar } from './cars.js';
 import { spawnAgent, clearAgents } from './combat.js';
 import { crime, clearWanted } from './police.js';
@@ -500,7 +501,12 @@ export function missionTick(dt, t) {
   objText = ''; objTarget = null;
   const d = MISSIONS[S.missionIdx], P0 = S.myCar || S.pos;
   giverTick(d, P0);
-  for (const p of actors) animate(p, p.spd || 0, false, dt, false, 0);
+  const who = cineSpeaker();
+  for (const p of actors) {
+    animate(p, p.spd || 0, false, dt, false, 0);
+    p.talkW = (p.talkW || 0) + ((who === p.who ? 1 : 0) - (p.talkW || 0)) * Math.min(1, dt * 5);
+    if (p.rig && p.talkW > .01) rigTalk(p.rig, dt, p.talkW);
+  }
   if (cur) { if (cur.ready && !cineOn()) d.tick(cur, dt); }
   else if (d && !S.activity) {
     startMk.visible = true; startMk.position.set(d.start.x, .02, d.start.z);

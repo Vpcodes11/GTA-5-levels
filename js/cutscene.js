@@ -21,6 +21,9 @@ function build() {
 // Shot length grows with the line so there is time to read it.
 export const readTime = text => Math.max(2.6, text.length * .058);
 export const cineOn = () => !!shots;
+// who is speaking in the current shot, and how far the camera is focused (for depth of field)
+export const cineSpeaker = () => shots && shots[idx] && shots[idx].line ? shots[idx].line[0] : null;
+let focus = 10; export const cineFocus = () => focus;
 export function playCine(list, onDone) {
   build(); shots = list; idx = -1; done = onDone || null;
   S.freeze = true; S.firing = S.aiming = false; document.body.classList.add('cine'); next();
@@ -49,7 +52,11 @@ export function cineTick(dt, cam) {
   const s = shots[idx]; t += dt;
   const k = Math.min(1, t / s.dur), e = k * k * (3 - 2 * k);
   cam.position.copy(V(s.cam)); if (s.to) cam.position.lerp(V(s.to), e);
-  b.copy(V(s.look)); if (s.look2) b.lerp(V(s.look2), e); cam.lookAt(b);
+  b.copy(V(s.look)); if (s.look2) b.lerp(V(s.look2), e);
+  // a handheld camera: a slow drift of a few centimetres, never perfectly still
+  const T0 = S.t, hx = Math.sin(T0 * .53) * .5 + Math.sin(T0 * 1.31) * .25, hy = Math.sin(T0 * .71 + 1) * .5 + Math.sin(T0 * 1.7) * .2;
+  cam.position.x += hx * .035; cam.position.y += hy * .025; b.x += hy * .02; b.y += hx * .015;
+  cam.lookAt(b); focus = cam.position.distanceTo(b);
   const fov = s.fov || 42; if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
   // a voiced line holds the shot until it has been said (with a limit, in case a voice never reports back)
   if (t >= s.dur && (!s.voice || s.voice.done || t > s.dur + 6)) next();

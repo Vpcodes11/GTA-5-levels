@@ -9,7 +9,7 @@ import { agents, damagePlayer } from './combat.js';
 import { sfx, stationName } from './audio.js';
 import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
-import { makeVehicleModel } from './vehicleModels.js';
+import { makeVehicleModel, trafficStyle } from './vehicleModels.js';
 import { lightState } from './districts.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 
@@ -113,8 +113,8 @@ function addCruiserTrim(model, add) {
 // Sedans, police cruisers and sports cars use the modelled GLBs when they have loaded; SUVs, and every style
 // if the models are missing, use the procedural bodies above.
 export function makeCar(x, z, h, kind, color, sport) {
-  const g = new T.Group(), police = kind === 'police', style = sport ? 'sport' : police ? 'sedan' : Math.random() < .28 ? 'suv' : 'sedan';
-  const colorValue = police ? 0x15171c : color || pick(CARC), model = style === 'suv' ? null : makeVehicleModel(sport, colorValue);
+  const g = new T.Group(), police = kind === 'police', model0 = sport ? 'sport' : police ? 'sedan' : trafficStyle();
+  const colorValue = police ? 0x15171c : color || pick(CARC), model = makeVehicleModel(model0, colorValue), style = model || model0 === 'suv' ? model0 : 'sedan';
   const add = (geo, mat, sh) => { const m = new T.Mesh(geo, mat); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
   const addAt = (geo, mat, px, py, pz, sh) => { const m = add(geo, mat, sh); m.position.set(px, py, pz); return m; };
   const wheels = [];

@@ -16,6 +16,11 @@ const specs = {
   },
 };
 
+// Original Sunreach Bay bodies (tools/vehicles/build_vehicle.py) on CarConcept wheels (CC BY 4.0); credits in assets/vehicles/README.md
+for (const [key, name] of [['suv', 'Sunreach SUV'], ['pickup', 'Sunreach pickup'], ['van', 'Sunreach courier van']])
+  specs[key] = { file: 'sunreach-' + key + '.glb', name, yaw: 0, tire: /^Wheel(Front|Rear)(L|R)Tire/, paint: 'Paint',
+    wheelPart: /^Wheel(Front|Rear)(L|R)/, fixedPart: /BrakePad/ };
+
 const templates = {};
 const HOSTED = { 'harbor-supercar.glb': '/_blob/5358a0b71febc77681ba8913b7d79947', 'traffic-sedan.glb': '/_blob/14f397c0312335d317265434f65fbc61' };
 export async function loadVehicleModels() {
@@ -34,7 +39,7 @@ export async function loadVehicleModels() {
   }));
 }
 
-const sourceName = part => part.userData.name || part.parent.userData.name || part.name;
+const sourceName = part => part.userData.name || part.parent.userData.name || part.name || part.parent.name;
 
 function prepare(model, spec) {
   model.rotation.y = spec.yaw;
@@ -42,11 +47,13 @@ function prepare(model, spec) {
   model.updateMatrixWorld(true);
   const parts = [];
   model.traverse(part => { if (part.isMesh) parts.push(part); });
-  const axles = parts.filter(part => spec.tire.test(sourceName(part))).map(part => {
-    const bounds = new T.Box3().setFromObject(part, true);
-    return { center: bounds.getCenter(new T.Vector3()), radius: (bounds.max.y - bounds.min.y) / 2,
-      fixed: new Map(), rolling: new Map() };
-  });
+  // one axle per hub: a tyre made of several meshes (tread, sidewall) counts once
+  const axles = [];
+  for (const part of parts.filter(part => spec.tire.test(sourceName(part)))) {
+    const bounds = new T.Box3().setFromObject(part, true), center = bounds.getCenter(new T.Vector3());
+    if (axles.some(a => a.center.distanceTo(center) < .25)) continue;
+    axles.push({ center, radius: (bounds.max.y - bounds.min.y) / 2, fixed: new Map(), rolling: new Map() });
+  }
   if (axles.length !== 4) throw new Error('Expected four wheel groups.');
   axles.sort((a, b) => b.center.z - a.center.z || a.center.x - b.center.x);
   const coachwork = new Map();
@@ -59,7 +66,7 @@ function prepare(model, spec) {
       const axle = axles.reduce((closest, candidate) =>
         candidate.center.distanceToSquared(center) < closest.center.distanceToSquared(center) ? candidate : closest);
       geometry.translate(-axle.center.x, -axle.center.y, -axle.center.z);
-      batches = sourceName(part).startsWith('Brake caliper') ? axle.fixed : axle.rolling;
+      batches = (spec.fixedPart ? spec.fixedPart.test(sourceName(part)) : sourceName(part).startsWith('Brake caliper')) ? axle.fixed : axle.rolling;
     }
     const attributes = Object.keys(geometry.attributes).sort().join(',');
     const key = part.material.uuid + attributes;
@@ -91,9 +98,37 @@ function addBatches(group, batches) {
   }
 }
 
-export function makeVehicleModel(sport, color) {
-  const template = templates[sport ? 'sport' : 'sedan'];
+// The traffic mix: styles whose model has loaded, by weight. Police and race cars choose their own.
+const MIX = { sedan: .42, taxi: .14, suv: .2, pickup: .12, van: .12 };
+export function trafficStyle() {
+  const ok = Object.keys(MIX).filter(k => templates[k === 'taxi' ? 'sedan' : k]);
+  if (!ok.length) return Math.random() < .28 ? 'suv' : 'sedan';
+  let r = Math.random() * ok.reduce((t, k) => t + MIX[k], 0);
+  for (const k of ok) if ((r -= MIX[k]) <= 0) return k;
+  return ok[0];
+}
+
+// Taxi: the traffic sedan in cab yellow with a lit roof sign.
+const TAXI_YELLOW = 0xf2b51c;
+let signParts = null;
+function taxiSign() {
+  if (signParts) return signParts;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#f7d046'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#141414'; g.font = 'bold 40px Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TAXI', 128, 34);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
+  const face = new T.MeshStandardMaterial({ name: 'Taxi sign', map: t, emissive: 0xffe9a0, emissiveMap: t, emissiveIntensity: .7, roughness: .5 });
+  const base = new T.MeshStandardMaterial({ name: 'Taxi sign base', color: 0x1b1b1d, roughness: .5 });
+  const shape = new T.BoxGeometry(.72, .2, .26);
+  return signParts = { shape, faceMats: [base, base, base, base, face, face], foot: new T.BoxGeometry(.5, .04, .22), base };
+}
+
+export function makeVehicleModel(style, color) {
+  if (typeof style === 'boolean') style = style ? 'sport' : 'sedan';
+  const taxi = style === 'taxi', template = templates[taxi ? 'sedan' : style];
   if (!template) return null;
+  if (taxi) color = TAXI_YELLOW;
+  else if (style === 'van' && Math.random() < .7) color = 0xf2f2ee;   // courier vans come mostly in fleet white
   const root = template.root.clone();
   const paint = [];
   root.traverse(node => {
@@ -108,6 +143,13 @@ export function makeVehicleModel(sport, color) {
   });
   function repaint(value) { for (const finish of paint) finish.color.setHex(value); }
   repaint(color);
+  if (taxi) {
+    // sit the sign on the roof: the highest point of the body, a little behind its middle
+    const bounds = new T.Box3().setFromObject(template.root, true), z = (bounds.min.z + bounds.max.z) / 2 - .25, P = taxiSign();
+    const sign = new T.Mesh(P.shape, P.faceMats); sign.position.set(0, bounds.max.y + .1, z); sign.castShadow = true;
+    const foot = new T.Mesh(P.foot, P.base); foot.position.set(0, bounds.max.y - .005, z);
+    root.add(sign, foot);
+  }
   const wheels = [0, 1, 2, 3].map(i => {
     const pivot = root.getObjectByName('axle-' + i);
     return [pivot, pivot.getObjectByName('wheel-spin'), i < 2];

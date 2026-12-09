@@ -9,3 +9,15 @@ models released under [CC0 1.0 Universal](https://creativecommons.org/publicdoma
 The GLBs are unchanged. The game builds wheel pivots and paint controls on
 load. The police cruiser uses the sedan with original Sunreach Bay door
 graphics and the game's animated light bar.
+
+## SUV, pickup and courier van
+
+`sunreach-suv.glb`, `sunreach-pickup.glb` and `sunreach-van.glb` have original bodies
+made for Sunreach Bay with `tools/vehicles/build_vehicle.py` (Blender), including the
+invented Coastline Couriers livery. Their tyres, rims and brakes come from
+[CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept)
+(© 2024 Darmstadt Graphics Group GmbH, model by Eric Chadwick, based on a CC0 model by
+Unity Fan), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), rescaled
+and re-finished, with the Khronos logos removed.
+
+Taxis are the traffic sedan in cab yellow with a roof sign the game adds at load.

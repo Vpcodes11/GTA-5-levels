@@ -27,7 +27,7 @@ export function clearAgents(team) { for (const a of agents.slice()) if (!team ||
 export function damagePlayer(amt) {
   if (!S.playing || S.dying > 0) return;
   if (S.armor > 0) { const a = Math.min(S.armor, amt * .7); S.armor -= a; amt -= a; }
-  S.health -= amt; S.hurt = .6; S.shake = Math.max(S.shake, .25);
+  S.stats.dmg += amt; S.health -= amt; S.hurt = .6; S.shake = Math.max(S.shake, .25);
 }
 
 function agentFire(a, T0, d) {
@@ -94,7 +94,7 @@ export function playerAttack(dt, trigger, held) {
   }
   if (!(w.auto ? held : trigger) || S.fireCD > 0) return;
   if (S.ammo[w.key] <= 0) { if (trigger) sfx('click'); S.fireCD = .3; return; }
-  S.ammo[w.key]--; S.fireCD = w.rate; S.face = S.yaw + Math.PI;
+  S.ammo[w.key]--; S.stats.shots++; S.fireCD = w.rate; S.face = S.yaw + Math.PI;
   camera.getWorldDirection(ray); ray.x += R(-1, 1) * w.spread; ray.y += R(-1, 1) * w.spread; ray.z += R(-1, 1) * w.spread; ray.normalize();
   org.copy(camera.position);
   // light aim assist: snap to the nearest person close to the crosshair (more on touch screens)
@@ -118,6 +118,7 @@ export function playerAttack(dt, trigger, held) {
   const hx = org.x + ray.x * best, hy = org.y + ray.y * best, hz = org.z + ray.z * best;
   const fx = Math.sin(S.face), fz = Math.cos(S.face), gx = S.pos.x + fx * .7 + fz * .35, gz = S.pos.z + fz * .7 - fx * .35, gy = S.pos.y + 1.55;
   tracer(gx, gy, gz, hx, hy, hz); muzzle(gx, gy, gz); sfx(w.snd); S.shake = Math.max(S.shake, .06);
+  if (hit) S.stats.hits++;
   if (hit && hit.legs) hitPerson(hit, w.dmg, ray.x, ray.z, hx, hy, hz);
   else if (hit) { damageCar(hit, w.dmg * .35, true); sparks(hx, hy, hz); if (hit.police) crime(2); }
   else sparks(hx, hy, hz);

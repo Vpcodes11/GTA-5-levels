@@ -6,7 +6,7 @@ import { pl, peds, initPeds, pedTick, animate, knock, fallTick, equipPlayerModel
 import { cars, initCars, aiCar, drive, carStatic, carPairs, place, hitPeds, nearestCar, enterCar, exitCar, trafficTop } from './cars.js';
 import { agents, agentsTick, playerAttack, WEAPONS } from './combat.js';
 import { policeTick, copDist, endRun } from './police.js';
-import { initMissions, missionTick, getBlips, closeShop, setLatch } from './missions.js';
+import { initMissions, missionTick, getBlips, closeShop, setLatch, retryMission } from './missions.js';
 import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast, banner, fade } from './hud.js';
 import { initAudio, audioTick, STATIONS, sfx, toggleVoices } from './audio.js';
 import { openMap, closeMap, mapOpen, openWheel, closeWheel, wheelOpen } from './menus.js';
@@ -46,6 +46,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Tab') e.preventDefault();
   if (e.repeat || !S.playing || mapOpen()) return;
   if (S.shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closeShop(); return; }
+  if (e.code === 'Enter' && retryMission()) return;
   if (cineOn()) return;
   if (e.code === 'KeyE' || e.code === 'KeyF') S.useQ = true;
   if (e.code === 'Digit1') S.weapon = 0;

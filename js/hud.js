@@ -7,7 +7,7 @@ import { stationName, speak } from './audio.js';
 import { portraits } from './assets.js';
 import { route } from './gps.js';
 
-let starEls, sayT = 0, bannerT = 0, areaT = 0, toastT = 0, lastD = '', mc;
+let starEls, sayT = 0, bannerT = 0, resultT = 0, areaT = 0, toastT = 0, lastD = '', mc;
 export function initHUD() { starEls = [...$('stars').children]; mc = $('map').getContext('2d'); }
 export function say(who, text, dur = 7) {
   speak(who, text);
@@ -16,6 +16,19 @@ export function say(who, text, dur = 7) {
   const b = document.createElement('b'); b.textContent = who + ': '; el.append(b, text); el.hidden = false; sayT = dur;
 }
 export function banner(title, sub, color, dur = 4) { $('bt').textContent = title; $('bt').style.color = color; $('bs').textContent = sub; $('banner').hidden = false; bannerT = dur; }
+// The end-of-mission card: title, subtitle, stat rows [label, value, total?] and a hint line (may hold <kbd>).
+export function results(title, color, sub, rows = [], hint = '', dur = 7) {
+  $('rt').textContent = title; $('rt').style.color = color; $('rn').textContent = sub;
+  const ul = $('rs'); ul.innerHTML = '';
+  rows.forEach(([k, v, total], i) => {
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
+    a.textContent = k; b.textContent = v; li.append(a, b); if (total) li.className = 'total'; li.style.animationDelay = (.35 + i * .22) + 's'; ul.append(li);
+  });
+  $('rh').innerHTML = hint; $('rh').hidden = !hint;
+  const el = $('result'); el.hidden = true; void el.offsetWidth; el.hidden = false; resultT = dur; $('banner').hidden = true; bannerT = 0;
+}
+export const hideResults = () => { $('result').hidden = true; resultT = 0; };
+export const resultsOpen = () => resultT > 0;
 export function toast(text) { const el = $('toast'); el.textContent = text; el.hidden = false; toastT = 3; }
 export function fade() { const f = $('fade'); f.style.transition = 'none'; f.style.opacity = 1; requestAnimationFrame(() => requestAnimationFrame(() => { f.style.transition = 'opacity 1.2s'; f.style.opacity = 0; })); }
 export function renderStars() {
@@ -42,6 +55,7 @@ export function hudTick(dt) {
   if ((areaT -= dt) < 0) area.style.opacity = 0;
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true;
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
+  if (resultT > 0 && (resultT -= dt) <= 0) $('result').hidden = true;
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true;
   $('speed').hidden = !S.myCar; if (S.myCar) $('kmh').textContent = Math.round(Math.abs(S.myCar.v) * 3.6);
   if (S.myCar) { const h = $('carhp'); h.style.width = clamp(S.myCar.hp, 0, 100) + '%'; h.style.background = S.myCar.hp < 35 ? '#ff7a35' : '#fff4e6'; }

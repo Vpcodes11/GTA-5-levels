@@ -10,6 +10,7 @@ const CHAR_SLOTS = ['player', 'cop', 'cop-2', 'swat', 'gang', 'gang-2', 'ped-1',
 // look variants: a cop or gang member wears one of these at random; at 4+ stars cops arrive as SWAT
 const VARIANTS = { cop: ['cop', 'cop', 'cop-2'], gang: ['gang', 'gang-2'] };
 function variant(slot) {
+  if (slot[0] === '=') return slot.slice(1); // '=cop': exactly this model (story characters keep one look)
   if (slot === 'cop' && S.wanted >= 4 && models.swat) return 'swat';
   const v = VARIANTS[slot]?.filter(s => models[s]); return v?.length ? v[Math.floor(Math.random() * v.length)] : slot;
 }

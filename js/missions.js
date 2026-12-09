@@ -9,7 +9,7 @@ import { rigTalk } from './characters.js';
 import { cars, makeCar, enterCar, exitCar, removeCar, resetAI, CARC, repaintCar } from './cars.js';
 import { spawnAgent, clearAgents } from './combat.js';
 import { crime, clearWanted } from './police.js';
-import { say, banner, toast, setObjective, money$, renderStars, fade } from './hud.js';
+import { say, banner, toast, setObjective, money$, renderStars, fade, results, hideResults, resultsOpen } from './hud.js';
 import { sfx } from './audio.js';
 import { save } from './save.js';
 
@@ -27,7 +27,7 @@ const alive = list => list.filter(a => a.state !== 'down' && a.hp > 0).length;
 // Each named character uses its own model slot if one is loaded (rico, dee, cop), else a pedestrian model, else the box body.
 const LOOKS = { Rico: [0xc8312b, 0x2b2b33, 0xb97c55, 0x111111, 0], Dee: [0x2b2b33, 0x1f2a44, 0x8d5a3b, 0x6b4a2b, 0x111111], 'Officer Hale': [0x23406e, 0x1a2238, 0xf1c8a4, 0x888888, 0x1a2a4a],
   Nico: [0xd9a441, 0x3b3b40, 0xc68e62, 0x2a1d14, 0], 'Captain Ortega': [0x1d2c4a, 0x161c2c, 0x9c6b48, 0x2a2a2a, 0x10182a] };
-const SLOT = { Rico: 'rico', Dee: 'dee', 'Officer Hale': 'cop', 'Captain Ortega': 'cop' };
+const SLOT = { Rico: 'rico', Dee: 'dee', 'Officer Hale': '=cop', 'Captain Ortega': '=cop-2' };
 const actors = [];
 function actor(who, x, z) {
   const L = LOOKS[who], p = person(L[0], L[1], L[2], L[3], true, L[4]);
@@ -428,18 +428,43 @@ function ending(m) {
   playCine(shots, () => { fade(); if (cur === m) pass(m); });
 }
 
+// The stats of the job so far: time since it began (after the intro), shots, hits and damage since then.
+function statsOf(m) {
+  const z = m.st0 || { t: S.t, shots: 0, hits: 0, dmg: 0 }, st = S.stats, t = Math.max(0, S.t - z.t), shots = st.shots - z.shots, hits = st.hits - z.hits;
+  return { time: Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), acc: shots ? Math.round(Math.min(1, hits / shots) * 100) + '%' : '—', dmg: String(Math.round(st.dmg - z.dmg)) };
+}
 function pass(m) {
-  const d = MISSIONS[S.missionIdx]; S.money += d.reward; money$();
-  banner('MISSION PASSED', '+$' + d.reward.toLocaleString('en-US'), '#8ee07a', 4.5); sfx('pass');
+  const d = MISSIONS[S.missionIdx], st = statsOf(m); S.money += d.reward; money$();
+  results('MISSION PASSED', '#ffd23f', d.name, [['Time taken', st.time], ['Accuracy', st.acc], ['Damage taken', st.dmg], ['Cash', '$' + d.reward.toLocaleString('en-US'), true]], '', 7);
+  sfx('pass');
   if (d.cleanup) d.cleanup(m, false); cur = null; S.missionIdx++; save();
-  if (S.missionIdx >= MISSIONS.length) setTimeout(() => toast('Every job done. The city is yours to roam.'), 5000);
-  else if (S.missionIdx === ACTS[2]) setTimeout(() => toast('Act 3: Officer Hale wants to meet you on Coral Strand.'), 5000);
+  if (S.missionIdx >= MISSIONS.length) setTimeout(() => toast('Every job done. The city is yours to roam.'), 7500);
+  else if (S.missionIdx === ACTS[2]) setTimeout(() => toast('Act 3: Officer Hale wants to meet you on Coral Strand.'), 7500);
 }
 function fail(reason) { failMission(reason, 0); }
+// A failed job can be retried while its card is up: back to the start, straight into the job without the intro.
+let failed = null;
 export function failMission(reason, delay = 0) {
   if (!cur) return; const d = MISSIONS[S.missionIdx]; if (d.cleanup) d.cleanup(cur, true); cur = null;
-  setTimeout(() => { banner('MISSION FAILED', reason, '#ff7a35', 4); sfx('fail'); }, delay);
+  const idx = S.missionIdx;
+  setTimeout(() => {
+    if (cur || S.missionIdx !== idx) return; failed = { idx };
+    results('MISSION FAILED', '#e2483b', reason, [], '<kbd>Enter</kbd> retry <button type="button" id="retry">Retry</button>', 9); sfx('fail');
+    const b = $('retry'); if (b) b.onclick = () => retryMission();
+  }, delay);
 }
+export const canRetry = () => !!(failed && resultsOpen() && !cur && failed.idx === S.missionIdx && S.playing && !(S.dying > 0));
+export function retryMission() {
+  if (!canRetry()) return false;
+  const d = MISSIONS[failed.idx]; failed = null; hideResults(); fade();
+  if (S.myCar) exitCar(true);
+  clearWanted(); clearAgents('cop'); S.health = 100; S.vel.set(0, 0, 0);
+  S.pos.set(d.start.x, ground(d.start.x, d.start.z, .5) + .2, d.start.z); S.face = S.yaw + Math.PI;
+  if (giver) { dropActor(giver.p); giver = null; }
+  startMission(d, true); return true;
+}
+// finish the current job at once (tests and debugging)
+export const passMission = () => { if (cur) pass(cur); };
 export const missionActive = () => !!cur;
 export const missionState = () => cur;
 
@@ -489,10 +514,10 @@ function giverTick(d, P0) {
   }
   if (!giver && d && !cur && near(P0, d.start, 90)) { const g = giverSpot(d.start); giver = { idx: S.missionIdx, p: actor(d.giver, g.x, g.z) }; }
 }
-function startMission(d) {
-  const m = cur = {}; startMk.visible = false; banner(d.name.toUpperCase(), 'A job for ' + d.giver, '#ffd23f', 2.5);
-  const go = () => { if (cur !== m) return; m.ready = true; d.begin(m); };
-  if (!d.intro) return go();
+function startMission(d, retry) {
+  const m = cur = {}; startMk.visible = false; failed = null; hideResults(); banner(d.name.toUpperCase(), retry ? 'Retry' : 'A job for ' + d.giver, '#ffd23f', 2.5);
+  const go = () => { if (cur !== m) return; m.ready = true; m.st0 = { t: S.t, ...S.stats }; d.begin(m); };
+  if (!d.intro || retry) return go();
   if (!giver) { say(...d.intro.at(-1)); return go(); }
   const G = giver.p, P = { x: S.pos.x, z: S.pos.z };
   faceTo(G, P.x, P.z); S.face = Math.atan2(G.x - P.x, G.z - P.z); pl.g.rotation.y = S.face; S.vel.set(0, 0, 0);

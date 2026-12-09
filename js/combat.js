@@ -22,6 +22,8 @@ export function spawnAgent(team, x, z, look = team) {
   p.gun.visible = true; upgrade(p, look);
   // the gang carries old revolvers; the police keep the service pistol
   if (!cop) { p.gun.clear(); p.gun.add(makeHandheld(false, 'revolver')); }
+  // SWAT (cops at 4+ stars) carry the compact SMG
+  else if (p.rig?.slot === 'swat') { p.gun.clear(); p.gun.add(makeHandheld(true)); }
   Object.assign(p, { team, x, z, y: ground(x, z, .5), hp: team === 'cop' ? 100 : 80, state: 'go', fireT: R(.8, 1.6), face: 0, life: 0, alert: false });
   p.g.position.set(x, p.y, z); agents.push(p); return p;
 }

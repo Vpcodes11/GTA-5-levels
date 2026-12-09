@@ -20,6 +20,14 @@ try {
 } catch (error) {
   console.warn('Using built-in street props', error);
 }
+// separate CC0 props (sources in assets/props/README.md): one mesh each, used only when its file loads
+for (const [file, name] of [['utility-box.glb', 'utility_box']]) {
+  try {
+    const { scene } = await new GLTFLoader().loadAsync(new URL('../assets/props/' + file, import.meta.url).href);
+    scene.updateMatrixWorld(true); let mesh = null; scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });
+    if (mesh) props[name] = { geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mat: mesh.material };
+  } catch (error) { console.warn('Skipping street prop ' + file, error); }
+}
 export const hasProps = () => !!props.palm_trunk;
 // part names that make up each prop
 export const PROP = {
@@ -34,6 +42,7 @@ export const PROP = {
 };
 
 PROP.dumpster = ['dumpster_body', 'dumpster_lids'];
+PROP.utility = ['utility_box'];
 PROP.meter = ['meter_post', 'meter_glass'];
 PROP.news = ['news_box', 'news_front'];
 PROP.planter = ['planter_box', 'planter_shrub'];
@@ -79,6 +88,29 @@ export function dressStreets({ scene, blocks, bldgs, addBox, HB, P }) {
       for (const u of [-6, 0, 6]) if (rnd() < .55) put('meter', ...at(u, CURB), ry + Math.PI);
       if (rnd() < .4) put('news', ...at(-12.3, CURB - .1), ry + Math.PI, [.25, .22, 1.1]);
       if (rnd() < .22) put('moped', ...at(12.4, CURB - .15), ry + Math.PI / 2 + (rnd() - .5) * .4, [.3, .25, 1.1]);
+    }
+  }
+  // Downtown (the blocks around the bank and Sunreach Tower): utility cabinets at the back of the pavement, against
+  // any building wall, glass towers included. Own random stream, so the clutter above stays exactly where it was.
+  if (props.utility_box) {
+    let s2 = 5153; const r2 = () => { s2 = s2 + 0x6D2B79F5 | 0; let t = Math.imul(s2 ^ s2 >>> 15, 1 | s2); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    for (const b of blocks) {
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      if (Math.abs(b.x1 - b.x0 - 2 * HB) > 1 || Math.abs(cx) > P + 1 || cz < -2 * P - 1 || cz > P + 1) continue;
+      for (const [nx, nz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+        const ry = Math.atan2(nx, nz), at = (u, d) => [cx + nx * d + nz * u, cz + nz * d - nx * u];
+        for (const u of [-13.2, 4.5]) {
+          if (r2() > .5) continue;
+          // the wall of whichever building is behind this spot, if it stands near the pavement
+          let best = null;
+          for (const w of bldgs) {
+            if (Math.round(w.x / P) * P !== cx || Math.round(w.z / P) * P !== cz || (w.base ?? .18) > .3) continue;
+            const d = nx ? (w.x - cx) * nx + w.w / 2 : (w.z - cz) * nz + w.d / 2, half = nx ? w.d / 2 : w.w / 2, mid = nx ? (w.z - cz) * -nx : (w.x - cx) * nz;
+            if (u > mid - half + .7 && u < mid + half - .7 && d > HB - 4.5 && d < PATH - .8 && (best === null || d > best)) best = d;
+          }
+          if (best !== null) put('utility', ...at(u, best + .24), ry, [.48, .24, 1.12]);
+        }
+      }
     }
   }
   let n = 0;

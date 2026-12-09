@@ -116,6 +116,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/characters/` | Character models: `player.glb`, `cop` and `cop-2` (police, picked at random), `swat` (police at 4+ stars), `gang` and `gang-2`, `ped-1` … `ped-12` (Rocketbox, MIT; see CREDITS.md). Rico and Dee use pedestrian models until they get their own |
 | `assets/facade-wall*.jpg` | Building wall textures: painted plaster (ambientCG, CC0) with the window layout; sources in `assets/README.md` |
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
+| `assets/props/` | Street props (`street-props.glb`, original) and a CC0 utility cabinet for Downtown (sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
 | `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown street detail, a city tour, graphics views, characters |

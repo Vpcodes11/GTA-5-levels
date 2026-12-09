@@ -25,6 +25,14 @@ async function load() {
   [parts.pavN, parts.pavR, parts.pavC] = await Promise.all([tex(at('pavement-normal.jpg')), tex(at('pavement-rough.jpg')), tex(new URL('../assets/sidewalk.jpg', import.meta.url).href)]);
   omStats.loaded = !!parts.kit; omStats.ms = Math.round(performance.now() - t0);
 }
+// Draw distance: the block's art is not drawn from more than 250 m away, the detailed sedan not beyond 120 m.
+const far = []; let showcase = null;
+export const facadesShown = () => ({ art: far[0]?.visible, car: showcase?.visible });
+export function facadesTick(cam) {
+  const d = Math.hypot(cam.x - BLOCK.cx, cam.z - BLOCK.cz), on = d < 250;
+  if (far.length && far[0].visible !== on) for (const m of far) m.visible = on;
+  if (showcase) showcase.visible = Math.hypot(cam.x - omStats.car.x, cam.z - omStats.car.z) < 120;
+}
 export async function initFacades() { if (!blockOn) return omStats; await load(); return buildOldMission(); }
 
 // one instanced mesh per (piece, primitive); placements are matrices in world space
@@ -45,7 +53,7 @@ function flush(scene) {
   for (const [, { prims, items }] of inst) for (const p of prims) {
     const im = new T.InstancedMesh(p.geo, p.mat, items.length), mm = new T.Matrix4();
     items.forEach(([m, tint], i) => { im.setMatrixAt(i, mm.multiplyMatrices(m, p.local)); if (tint) im.setColorAt(i, tint); });
-    im.castShadow = !(p.mat.transparent); im.receiveShadow = true; scene.add(im);
+    im.castShadow = !(p.mat.transparent); im.receiveShadow = true; scene.add(im); far.push(im);
     omStats.pieces += items.length; omStats.tris += items.length * (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3;
   }
 }
@@ -121,7 +129,7 @@ function buildOldMission() {
   // grime along the foot of every clad wall
   if (grime.length) {
     const im = new T.InstancedMesh(new T.PlaneGeometry(1, 1.2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: grimeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), grime.length);
-    grime.forEach(([x, z, ry, len], i) => im.setMatrixAt(i, mat4(x, .186, z, ry + Math.PI, len, 1, 1))); scene.add(im);
+    grime.forEach(([x, z, ry, len], i) => im.setMatrixAt(i, mat4(x, .186, z, ry + Math.PI, len, 1, 1))); scene.add(im); far.push(im);
   }
   // planted shrubs along the walls, rusty bins at the kerb, buoys off the beach
   const shrubs = ['shrub_02_a', 'shrub_02_b', 'shrub_02_d'].map(nm => parts.shrubs && piece(parts.shrubs, nm));
@@ -136,7 +144,7 @@ function buildOldMission() {
     const g = new T.Group(); car.position.set(-c.x, -bb.min.y, -c.z); g.add(car);
     const x = cx + 9.5, z = cz + HB + 1.05; g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
     car.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-    scene.add(g); omStats.tris += 107398; omStats.car = { x, z };
+    scene.add(g); omStats.tris += 107398; omStats.car = { x, z }; showcase = g;
     addBox({ x0: x - 2.5, x1: x + 2.5, z0: z - 1.05, z1: z + 1.05, top: 1.45 });
   }
   return omStats;

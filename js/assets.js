@@ -6,7 +6,7 @@ export const ASSETS = {
   // wall facades: ambientCG painted plaster (CC0) with the city's window layout, built by tools/facade/build_facade.py
   facadeWall: 'facade-wall.jpg', facadeWall2: 'facade-wall-2.jpg', facadeWallN: 'facade-wall-normal.jpg', facadeWall2N: 'facade-wall-2-normal.jpg',
   facadeGlass: 'facade-glass.png',
-  road: 'asphalt.png', sidewalk: 'sidewalk.jpg', sand: 'sand.jpg', sandDamp: 'sand-damp.jpg', grass: 'dry-grass.png', park: 'lawn.png',
+  road: 'asphalt.jpg', sidewalk: 'sidewalk.jpg', sand: 'sand.jpg', sandDamp: 'sand-damp.jpg', grass: 'dry-grass.jpg', park: 'lawn.jpg',   // road, grass, lawn: tools/textures/make_ground.py
   ad1: 'billboard-1.png', ad2: 'billboard-2.png', ad3: 'billboard-3.png', ad4: 'billboard-4.png',
   rico: 'portrait-rico.png', dee: 'portrait-dee.png',
 };

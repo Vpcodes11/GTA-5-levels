@@ -32,7 +32,7 @@ export function hillH(x, z) {
 let winMat = null, beacons = null;
 export function hillsTime(nf, t) {
   if (!winMat) return;
-  winMat.color.setRGB(.16 + nf * 1.7, .17 + nf * 1.45, .19 + nf * 1.0);
+  winMat.color.setRGB(.16 + nf * 1.05, .17 + nf * .9, .19 + nf * .62);
   if (beacons) beacons.material.color.setScalar(nf > .05 && Math.sin(t * 2.6) > .2 ? 2.4 : .25);
 }
 
@@ -85,7 +85,10 @@ export function buildHills() {
     homes.push([x, y - .6, z, Math.atan2(40 - x, -20 - z)]);
   }
   const houseGeo = new T.BoxGeometry(1, 1, 1).translate(0, .5, 0), winGeo = new T.PlaneGeometry(1, 1);
-  const hm = new T.InstancedMesh(houseGeo, std(0xffffff, { roughness: .8 }), homes.length * 2), wm = new T.InstancedMesh(winGeo, winMat = new T.MeshBasicMaterial({ color: 0x2a2c30 }), homes.length * 2);
+  // a row of four windows with frames between them; the lit/unlit colour comes per house
+  const wc = document.createElement('canvas'); wc.width = 128; wc.height = 32; const wg = wc.getContext('2d'); for (let k = 0; k < 4; k++) { wg.fillStyle = '#fff'; wg.fillRect(6 + k * 31, 5, 22, 22); wg.fillStyle = 'rgba(0,0,0,.35)'; wg.fillRect(16 + k * 31, 5, 2, 22); }
+  const wtex = srgb(new T.CanvasTexture(wc));
+  const hm = new T.InstancedMesh(houseGeo, std(0xffffff, { roughness: .8 }), homes.length * 2), wm = new T.InstancedMesh(winGeo, winMat = new T.MeshBasicMaterial({ color: 0x2a2c30, map: wtex, alphaTest: .5 }), homes.length * 2);
   let n = 0, wn = 0;
   for (const [x, y, z, ry] of homes) {
     const w = FR(12, 22), d = FR(9, 15), h = FR(4.5, 7.5), tint = [[.95, .93, .88], [.92, .86, .76], [.86, .62, .5], [.8, .82, .8]][Math.floor(fr() * 4)];
@@ -93,7 +96,7 @@ export function buildHills() {
     for (const [ox, oy, oz, pw, ph, pd] of parts) {
       o.position.set(x + Math.cos(ry) * ox + Math.sin(ry) * oz, y - .5 + oy, z - Math.sin(ry) * ox + Math.cos(ry) * oz); o.rotation.set(0, ry, 0); o.scale.set(pw, ph, pd); o.updateMatrix(); hm.setMatrixAt(n, o.matrix); ic.setRGB(...tint, T.SRGBColorSpace); hm.setColorAt(n++, ic);
       const fx = Math.sin(ry), fz = Math.cos(ry);
-      o.position.set(o.position.x + fx * (pd / 2 + .05), y - .5 + oy + ph * .55, o.position.z + fz * (pd / 2 + .05)); o.scale.set(pw * .8, ph * .4, 1); o.updateMatrix(); wm.setMatrixAt(wn, o.matrix);
+      o.position.set(o.position.x + fx * (pd / 2 + .05), y - .5 + oy + ph * .55, o.position.z + fz * (pd / 2 + .05)); o.scale.set(pw * .8, ph * .32, 1); o.updateMatrix(); wm.setMatrixAt(wn, o.matrix);
       const lit = fr() < .65; ic.setRGB(lit ? 1 : .03, lit ? .72 : .035, lit ? .4 : .04); wm.setColorAt(wn++, ic);
     }
   }

@@ -3,7 +3,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
 import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid, randNode } from './world.js';
 import { S, plPos } from './state.js';
-import { peds, pl, knock } from './people.js';
+import { peds, pl, knock, crossers } from './people.js';
 import { crime } from './police.js';
 import { agents, damagePlayer } from './combat.js';
 import { sfx, stationName } from './audio.js';
@@ -218,6 +218,7 @@ export function carStatic(c) {
 }
 
 // ---------- AI ----------
+const WAITING = { held: true }; // obstacles worth waiting for patiently (people on a crossing)
 const STOP = 11.2; // stop line: metres before the junction centre, just behind the zebra crossing
 function chooseNext(from, to, chase) {
   const nb = nbrs(to).filter(n => !same(n, from)), T0 = plPos();
@@ -270,6 +271,7 @@ export function aiCar(c, dt) {
     const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < 2.3) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued)) c.queued = true; } } };
     for (const o of cars) if (o !== c) chk(o.x, o.z, 6, o);
     if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4, null);
+    for (const p of crossers) chk(p.x, p.z, 4, WAITING);
     if (desired < 1 && free > 1 && !c.queued) { c.wait += dt; if (c.wait > (c.race ? 1.2 : 4)) { c.wait = 0; c.push = 2.5; } } else c.wait = 0;
   }
   const diff = wrap(Math.atan2(tx - c.x, tz - c.z) - c.h); let st = clamp(diff * 2.2, -1, 1), thr = c.v < desired - .5 ? 1 : c.v > desired + 1 ? -.6 : 0;

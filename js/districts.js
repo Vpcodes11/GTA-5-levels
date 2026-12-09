@@ -4,6 +4,8 @@
 import { T, R, pick, std, rnd, srgb } from './util.js';
 
 const ub = new T.BoxGeometry(1, 1, 1);
+// Bench seats and bus stops, filled in by the street furniture: { kind: 'sit' | 'stop', x, z, f (facing), cx, cz (block) }
+export const spots = [];
 const cyl = new T.CylinderGeometry(.5, .5, 1, 14), cyl8 = new T.CylinderGeometry(.5, .5, 1, 8);
 const roofGeo = (() => { const s = new T.Shape([new T.Vector2(-.5, 0), new T.Vector2(.5, 0), new T.Vector2(0, 1)]); return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5); })();
 const C = h => new T.Color(h);
@@ -213,6 +215,9 @@ export function makeDistricts(ctx) {
       const items = kind === 'port' || kind === 'works' ? ['hydrant'] : kind === 'houses' || kind === 'villas' ? ['hydrant', 'tree'] : ['bench', 'bin', 'hydrant', rnd() < .25 ? 'bus' : 'bin'];
       items.forEach((it, n) => {
         const u = -9 + n * 6 + R(-1, 1), [x, z, ry] = side(s, u), dx = Math.sin(ry), dz = Math.cos(ry);
+        // benches and bus stops are places for pedestrians to sit and wait (people.js); f faces the road
+        if (it === 'bench') spots.push({ kind: 'sit', x, z, f: ry + Math.PI, cx, cz, side: s });
+        else if (it === 'bus') for (const k of [-1, 1]) spots.push({ kind: 'stop', x: x + Math.cos(ry) * k * 2.4 - dx * .1, z: z - Math.sin(ry) * k * 2.4 - dz * .1, f: ry + Math.PI, cx, cz, side: s });
         // detailed models from streetProps.js when they loaded; the same spots and random draws either way
         if (ctx.detail && it !== 'tree') {
           if (it === 'hydrant') { ctx.detail('hydrant', x, z, ry); solidBox(x, z, .35, .35, .9, false); }

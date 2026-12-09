@@ -1,6 +1,7 @@
 // People: the blocky character model, its animation, and the pedestrians walking the sidewalks.
-import { T, R, pick, mc_ } from './util.js';
-import { scene, blocks, ground } from './world.js';
+import { T, R, pick, mc_, clamp, wrap } from './util.js';
+import { scene, blocks, ground, P } from './world.js';
+import { lightState, phaseTime, spots } from './districts.js';
 import { S, plPos } from './state.js';
 import { makeRig, rigUpdate, rigDown } from './characters.js';
 import { makeHandheld } from './handheldModels.js';
@@ -58,20 +59,51 @@ export function equipPlayerModel(weapon) {
   playerSmg.visible = weapon === 2;
 }
 export const peds = [];
-const PH = 14.4, PER = PH * 8;
+// Pedestrians walk a loop around their block (path parameter s, PH from the block centre). At a corner they may
+// cross to the next block on the zebra crossing: they wait at the kerb until their walk phase (the traffic
+// running alongside them has a fresh green), then cross briskly. Some stop to look at their phone, sit on a
+// bench or wait at a bus stop for a while.
+const PH = 14.4, PER = PH * 8, CORNER = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 const pedPos = s => { s = ((s % PER) + PER) % PER; const k = Math.floor(s / (2 * PH)), u = s - k * 2 * PH - PH; return k === 0 ? [u, -PH, 1, 0] : k === 1 ? [PH, u, 0, 1] : k === 2 ? [-u, PH, -1, 0] : [-PH, -u, 0, -1]; };
+// path parameter of the point on a block's loop nearest to (lx, lz), relative to the block centre
+function pathS(lx, lz) {
+  const ax = Math.abs(lx), az = Math.abs(lz);
+  if (az >= ax) return lz < 0 ? clamp(lx, -PH, PH) + PH : 5 * PH - clamp(lx, -PH, PH);
+  return lx > 0 ? 3 * PH + clamp(lz, -PH, PH) : (7 * PH - clamp(lz, -PH, PH)) % PER;
+}
+const blockAt = new Map(), spotsAt = new Map(), key = (x, z) => Math.round(x) + ',' + Math.round(z);
+// people on the zebra crossings: AI cars treat them like the player and stop for them
+export const crossers = [];
 export function spawnPed(p, far) {
   let b; do b = pick(blocks); while (far && Math.hypot(b.cx - S.pos.x, b.cz - S.pos.z) < 70);
-  Object.assign(p, { b, s: R(0, PER), dir: Math.random() < .5 ? 1 : -1, state: 'walk', y: .18, hp: 30 });
-  p.g.rotation.set(0, 0, 0); p.g.visible = true;
+  if (p.idle?.spot) p.idle.spot.who = null;
+  Object.assign(p, { b, s: R(0, PER), dir: Math.random() < .5 ? 1 : -1, state: 'walk', y: .18, hp: 30, ox: 0, oz: 0, idle: null, cross: null, pose: 0, phoneIn: R(8, 40) });
+  p.g.rotation.set(0, 0, 0); p.g.visible = true; dropCross(p);
 }
-export function initPeds() { for (let n = 0; n < 44; n++) { const p = person(pick(SHIRTS), pick(PANTS), pick(SKIN), pick(HAIR), false); peds.push(p); spawnPed(p, false); } }
+export function initPeds() {
+  for (const b of blocks) blockAt.set(key(b.cx, b.cz), b);
+  for (const sp of spots) { const k = key(sp.cx, sp.cz); if (!spotsAt.has(k)) spotsAt.set(k, []); spotsAt.get(k).push(sp); sp.who = null; }
+  for (let n = 0; n < 44; n++) {
+    const p = person(pick(SHIRTS), pick(PANTS), pick(SKIN), pick(HAIR), false); peds.push(p); spawnPed(p, false);
+    // a few start out already sitting or waiting, so the streets look lived-in from the first frame
+    if (n % 4 === 0) { const sp = pick(spots); if (sp && !sp.who) { p.b = blockAt.get(key(sp.cx, sp.cz)) || p.b; startIdle(p, sp, R(10, 40)); p.ox = sp.x - p.b.cx - pedPos(p.s)[0]; p.oz = sp.z - p.b.cz - pedPos(p.s)[1]; p.pose = 1; } }
+  }
+}
+function dropCross(p) { const i = crossers.indexOf(p); if (i >= 0) crossers.splice(i, 1); p.cross = null; }
+function endIdle(p) { if (p.idle?.spot) p.idle.spot.who = null; p.idle = null; if (p.state === 'idle') p.state = 'walk'; }
+// sp: a bench or bus stop spot, or null to stop where they are (phone)
+function startIdle(p, sp, time) {
+  p.state = 'idle';
+  if (sp) { sp.who = p; p.s = pathS(sp.x - p.b.cx, sp.z - p.b.cz); }
+  p.idle = { kind: sp ? sp.kind : 'phone', spot: sp, t: time, f: sp ? sp.f : null }; p.phoneStop = !!sp && sp.kind === 'stop' && Math.random() < .4;
+}
 // knock someone over: they fly with velocity v and lie down
-export function knock(p, vx, vy, vz, time = 9) { p.state = 'down'; p.vx = vx; p.vy = vy; p.vz = vz; p.t = time; p.y = p.y || .18; }
+export function knock(p, vx, vy, vz, time = 9) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'down'; p.vx = vx; p.vy = vy; p.vz = vz; p.t = time; p.y = p.y || .18; }
 export function panic(x, z, r) {
-  for (const p of peds) if (p.state === 'walk' && Math.hypot(p.x - x, p.z - z) < r) startFlee(p, x, z);
+  for (const p of peds) if ((p.state === 'walk' || p.state === 'idle' || p.state === 'wait') && Math.hypot(p.x - x, p.z - z) < r) startFlee(p, x, z);
 }
 function startFlee(p, x, z) {
+  if (p.idle) endIdle(p); if (p.cross) dropCross(p);
   p.state = 'flee'; const a = pedPos(p.s + 1), b = pedPos(p.s - 1);
   p.dir = Math.hypot(p.b.cx + a[0] - x, p.b.cz + a[1] - z) > Math.hypot(p.b.cx + b[0] - x, p.b.cz + b[1] - z) ? 1 : -1; p.calm = 6;
 }
@@ -83,16 +115,121 @@ export function fallTick(p, dt) {
   if (!clip) p.g.rotation.x += (-Math.PI / 2 - p.g.rotation.x) * Math.min(1, dt * (p.rig ? 5 : 7));
   p.g.position.set(p.x, p.y + (clip ? 0 : p.rig ? .14 : .2), p.z); p.gun.visible = false; p.t -= dt;
 }
+// At a corner: maybe cross to the neighbouring block. ci: corner index (see CORNER).
+function atCorner(p, ci) {
+  if (p.state !== 'walk' || Math.random() > .45) return;
+  const [sx, sz] = CORNER[ci], opts = [];
+  if (blockAt.has(key(p.b.cx + sx * P, p.b.cz))) opts.push('x');
+  if (blockAt.has(key(p.b.cx, p.b.cz + sz * P))) opts.push('z');
+  if (!opts.length) return;
+  const ax = pick(opts), x0 = p.b.cx + sx * PH, z0 = p.b.cz + sz * PH;
+  p.state = 'wait'; p.ox = p.oz = 0;
+  p.cross = { ax, x0, z0, x1: ax === 'x' ? p.b.cx + sx * (P - PH) : x0, z1: ax === 'z' ? p.b.cz + sz * (P - PH) : z0, sx, sz, u: 0, nb: blockAt.get(key(p.b.cx + (ax === 'x' ? sx * P : 0), p.b.cz + (ax === 'z' ? sz * P : 0))) };
+}
+const WALK_START = 1.6, CROSS_V = 2.6;
+function crossTick(p, dt) {
+  const c = p.cross, L = Math.hypot(c.x1 - c.x0, c.z1 - c.z0), ux = (c.x1 - c.x0) / L, uz = (c.z1 - c.z0) / L;
+  let spd = 0;
+  if (p.state === 'wait') {
+    // walk when the traffic running alongside has just turned green; everyone else waits at the kerb
+    if (lightState(c.ax) === 'green' && phaseTime(c.ax) < WALK_START) { p.state = 'cross'; crossers.push(p); }
+    else { const k = 1 - Math.exp(-3 * dt); p.ox += (ux * .9 - p.ox) * k; p.oz += (uz * .9 - p.oz) * k; }
+  }
+  if (p.state === 'cross') {
+    spd = CROSS_V; c.u += spd * dt;
+    if (c.u >= L) {
+      dropCross(p); p.state = 'walk'; p.b = c.nb;
+      p.s = pathS(c.x1 - p.b.cx, c.z1 - p.b.cz); p.ox = p.oz = 0; p.dir = Math.random() < .5 ? 1 : -1;
+      return pathTick(p, dt, 1.3);
+    }
+  }
+  const px = c.x0 + ux * c.u + (p.state === 'wait' ? p.ox : 0), pz = c.z0 + uz * c.u + (p.state === 'wait' ? p.oz : 0);
+  p.x = px; p.z = pz; p.y = ground(px, pz, .5);
+  p.g.position.set(px, p.y, pz); p.g.rotation.y = Math.atan2(ux, uz); animate(p, spd, false, dt); posePed(p, dt, 0, false);
+}
+// walking (or fleeing) around the block; the offset (ox, oz) eases back to zero after stepping off the path
+function pathTick(p, dt, spd) {
+  const s0 = p.s; p.s += p.dir * spd * dt;
+  const k0 = Math.floor(s0 / (2 * PH)), k1 = Math.floor(p.s / (2 * PH));
+  if (k0 !== k1) atCorner(p, ((p.dir > 0 ? k1 : k0) % 4 + 4) % 4);
+  if (p.state === 'wait') return crossTick(p, dt);
+  const d = Math.hypot(p.ox, p.oz); if (d > 0) { const m = Math.max(0, d - 1.4 * dt) / d; p.ox *= m; p.oz *= m; }
+  const [lx, lz, dx, dz] = pedPos(p.s); p.x = p.b.cx + lx + p.ox; p.z = p.b.cz + lz + p.oz; p.y = .18;
+  p.g.position.set(p.x, .18, p.z); p.g.rotation.y = Math.atan2(dx * p.dir, dz * p.dir); animate(p, spd, false, dt); posePed(p, dt, 0, false);
+  // nearby: sometimes take a seat or wait at the bus stop on this block, or stop to check the phone
+  if (p.state === 'walk') {
+    if ((p.phoneIn -= dt) < 0) { p.phoneIn = R(40, 90); startIdle(p, null, R(4, 9)); return; }
+    const list = spotsAt.get(key(p.b.cx, p.b.cz));
+    if (list) for (const sp of list) if (!sp.who && Math.abs(sp.x - p.x) + Math.abs(sp.z - p.z) < 1.6 && Math.random() < dt * .7) { startIdle(p, sp, sp.kind === 'sit' ? R(12, 35) : R(8, 25)); return; }
+  }
+}
+function idleTick(p, dt) {
+  const I = p.idle, [lx, lz, dx, dz] = pedPos(p.s);
+  I.t -= dt;
+  let tx = 0, tz = 0, face = Math.atan2(dx * p.dir, dz * p.dir);
+  if (I.spot) {
+    // the seat is a little behind the bench's front edge; the bus queue stands near the kerb
+    const back = I.kind === 'sit' ? -.12 : 0;
+    tx = I.spot.x + Math.sin(I.f) * back - p.b.cx - lx; tz = I.spot.z + Math.cos(I.f) * back - p.b.cz - lz; face = I.f;
+  }
+  const ex = tx - p.ox, ez = tz - p.oz, d = Math.hypot(ex, ez), step = Math.min(d, 1.3 * dt);
+  const moving = d > .05 && I.t > 0;
+  if (moving) { p.ox += ex / d * step; p.oz += ez / d * step; face = Math.atan2(ex, ez); }
+  p.x = p.b.cx + lx + p.ox; p.z = p.b.cz + lz + p.oz; p.y = .18;
+  const cur = p.g.rotation.y; p.g.rotation.y = cur + wrap(face - cur) * Math.min(1, dt * 6);
+  const want = moving ? 0 : 1; p.pose += (want - p.pose) * Math.min(1, dt * 3);
+  p.g.position.set(p.x, .18, p.z);
+  animate(p, moving ? 1.3 : 0, false, dt); posePed(p, dt, p.pose, true);
+  if (I.t <= 0) { p.pose = 0; endIdle(p); }
+}
+
+// ---------- idle poses ----------
+// Real characters get bone turns layered on the clip; the box body bends its limbs. Bone turns are undone at the
+// start of the next frame (before the clip plays), so they never pile up on a held pose.
+const qa = new T.Quaternion(), qb = new T.Quaternion(), qw = new T.Quaternion(), AXX = new T.Vector3(), AXY = new T.Vector3();
+function turnW(p, b, ax, ang) {
+  if (!b || !b.parent || !ang) return;
+  if (!p.turned.has(b)) p.turned.set(b, b.quaternion.clone());
+  b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(qa);
+  qb.setFromAxisAngle(ax, ang); qw.copy(qa).invert().multiply(qb).multiply(qa); b.quaternion.premultiply(qw);
+}
+export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
+function posePed(p, dt, w, idle) {
+  const kind = idle && p.idle ? p.idle.kind : null, sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
+  p.sitW = sit;
+  if (p.rig) {
+    p.rig.obj.position.y = -.38 * sit;
+    if (!sit && !phone) return;
+    p.turned = p.turned || new Map();
+    const B = p.rig.bones; p.rig.obj.updateWorldMatrix(true, false); p.rig.obj.getWorldQuaternion(qa);
+    AXX.set(1, 0, 0).applyQuaternion(qa); AXY.set(0, 1, 0).applyQuaternion(qa);
+    if (sit) {
+      for (const [up, lo] of [[B.lUp, B.lLeg], [B.rUp, B.rLeg]]) { turnW(p, up, AXX, -1.45 * sit); turnW(p, lo, AXX, 1.5 * sit); }
+      turnW(p, B.spine, AXX, -.06 * sit);
+      turnW(p, B.arm, AXX, -.35 * sit); turnW(p, B.lArm, AXX, -.35 * sit); turnW(p, B.fore, AXX, -.5 * sit); turnW(p, B.lFore, AXX, -.5 * sit);
+    }
+    if (phone) { turnW(p, B.arm, AXX, -.45 * phone); turnW(p, B.fore, AXX, -1.7 * phone); turnW(p, B.neck, AXX, .25 * phone); turnW(p, B.head, AXX, .3 * phone); }
+    return;
+  }
+  p.body.position.y -= .42 * sit;
+  if (sit) { p.legs[0].rotation.x = p.legs[1].rotation.x = -1.45 * sit; p.arms[0].rotation.x = p.arms[1].rotation.x = -.5 * sit; }
+  if (phone) { p.arms[1].rotation.x = -1.3 * phone; p.arms[1].rotation.z = .35 * phone; }
+}
+
 export function pedTick(p, dt) {
+  unposePed(p);
   const T0 = plPos(), dP = Math.hypot(p.x - T0.x, p.z - T0.z);
+  if (p.rig) p.rig.obj.position.y = 0;
   if (p.state === 'down') { fallTick(p, dt); if (p.t < 0 && dP > 40) spawnPed(p, true); return; }
   if (p.state === 'free') {
+    if (p.cross) dropCross(p); if (p.idle) endIdle(p);
     p.x += Math.sin(p.fh) * 4.2 * dt; p.z += Math.cos(p.fh) * 4.2 * dt; p.g.position.set(p.x, ground(p.x, p.z, .2), p.z); p.g.rotation.y = p.fh;
     animate(p, 4.2, false, dt); p.t -= dt; if (p.t < 0) spawnPed(p, true); return;
   }
-  if (p.state === 'walk' && ((S.wanted > 0 && dP < 25) || (S.myCar && Math.abs(S.myCar.v) > 14 && dP < 12))) startFlee(p, T0.x, T0.z);
+  const scare = (S.wanted > 0 && dP < 25) || (S.myCar && Math.abs(S.myCar.v) > 14 && dP < 12);
+  if (scare && (p.state === 'walk' || p.state === 'idle' || p.state === 'wait')) startFlee(p, T0.x, T0.z);
   if (p.state === 'flee') { p.calm -= dt; if (p.calm < 0 && dP > 30) p.state = 'walk'; }
-  const spd = p.state === 'flee' ? 4.2 : 1.3; p.s += p.dir * spd * dt;
-  const [lx, lz, dx, dz] = pedPos(p.s); p.x = p.b.cx + lx; p.z = p.b.cz + lz; p.y = .18;
-  p.g.position.set(p.x, .18, p.z); p.g.rotation.y = Math.atan2(dx * p.dir, dz * p.dir); animate(p, spd, false, dt);
+  if (p.state === 'wait' || p.state === 'cross') return crossTick(p, dt);
+  if (p.state === 'idle') return idleTick(p, dt);
+  pathTick(p, dt, p.state === 'flee' ? 4.2 : 1.3);
 }

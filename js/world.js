@@ -3,6 +3,7 @@ import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
 import { makeDistricts, districtsTick, districtMats } from './districts.js';
+import { props, hasProps, PROP } from './streetProps.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
@@ -203,6 +204,122 @@ function facade(glass) {
 }
 
 export let mapBase;
+// Street elevation for the bank on the west side of the downtown block.
+function bankFront() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  function panel(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+  panel(0, 0, 1024, 256, '#dfd1ae');
+  panel(0, 8, 1024, 68, '#124a4a');
+  panel(0, 76, 1024, 5, '#d6ad60');
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 48px Georgia';
+  ctx.fillStyle = '#fff0cd';
+  ctx.fillText('FIRST COASTAL BANK', 512, 59);
+  for (const x of [28, 208, 650, 830]) {
+    panel(x, 104, 166, 119, '#294f58');
+    panel(x + 5, 110, 156, 26, '#57818a');
+    panel(x + 80, 104, 6, 119, '#b29a70');
+  }
+  panel(410, 94, 204, 162, '#21454a');
+  panel(508, 94, 8, 162, '#b29a70');
+  for (const x of [486, 532]) panel(x, 179, 6, 27, '#e9c885');
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const face = new T.Mesh(new T.PlaneGeometry(18, 4.5), std(0xffffff, {
+    map: texture, emissiveMap: texture, emissive: 0xffffff, emissiveIntensity: .32
+  }));
+  face.rotation.y = -Math.PI / 2;
+  face.position.set(-12.015, 2.43, 0);
+  scene.add(face);
+  const canopy = new T.Mesh(new T.BoxGeometry(1.3, .22, 5), std(0xb09562));
+  canopy.position.set(-12.6, 3.15, 0);
+  canopy.castShadow = true;
+  scene.add(canopy);
+}
+
+// ---------- building detail: shopfronts, ledges, cornices and rooftop units (awnings and water tanks: districts.js) ----------
+// Runs after the seeded layout, with its own random stream (fr), so the city plan does not change.
+const SHOPS = [['SUNREACH PHARMACY', '#1f7a5c', '#ffffff'], ['TONY’S PIZZA', '#b5281f', '#ffe7b0'], ['CORAL LAUNDRY', '#2b6cb0', '#ffffff'],
+  ['BAYSIDE DELI', '#3d3a36', '#f2c14e'], ['FIX-IT PHONES', '#202938', '#7fd3ff'], ['HARBOR LIQUOR', '#5b2a6e', '#ffd36e'],
+  ['MAREA CAFÉ', '#6b4a33', '#fff1dc'], ['PALM NAILS', '#d0507a', '#ffffff'], ['24 HR MART', '#c4561c', '#ffffff'], ['OCEAN DRY CLEAN', '#1e5f74', '#e9f6ff']];
+let shopMats = null;
+function shopMaterials() {
+  if (shopMats) return shopMats;
+  shopMats = SHOPS.map(([name, bg, fg]) => {
+    const W = 512, H = 192, c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = e.width = W; c.height = e.height = H;
+    const g = c.getContext('2d'), q = e.getContext('2d'); q.fillStyle = '#000'; q.fillRect(0, 0, W, H);
+    g.fillStyle = '#d9d2c4'; g.fillRect(0, 0, W, H);                                        // stone surround
+    g.fillStyle = bg; g.fillRect(8, 6, W - 16, 44);                                       // sign band
+    g.fillStyle = fg; g.font = 'bold 30px Archivo, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, W / 2, 29);
+    q.fillStyle = fg; q.font = g.font; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(name, W / 2, 29);
+    for (const [x0, x1, door] of [[12, 196, false], [206, 306, true], [316, 500, false]]) {   // two display windows and a door
+      const gr = g.createLinearGradient(0, 58, 0, H); gr.addColorStop(0, '#42596b'); gr.addColorStop(1, '#1d2a35');
+      g.fillStyle = '#2a2a2c'; g.fillRect(x0 - 3, 56, x1 - x0 + 6, H - 56);
+      g.fillStyle = gr; g.fillRect(x0, 60, x1 - x0, H - (door ? 60 : 78));
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(x0, 60); g.lineTo(x0 + 40, 60); g.lineTo(x0 + 8, H - 20); g.lineTo(x0, H - 20); g.fill();
+      if (!door) { g.fillStyle = '#8e8a82'; g.fillRect(x0 - 3, H - 18, x1 - x0 + 6, 18); for (let k = 0; k < 4; k++) { g.fillStyle = `hsl(${(k * 70 + x0) % 360},35%,55%)`; g.fillRect(x0 + 14 + k * 42, H - 52, 26, 34); } }
+      else { g.fillStyle = '#c9c4ba'; g.fillRect(x0 + (x1 - x0) / 2 - 2, 60, 4, H - 60); g.fillStyle = '#d8b25a'; g.fillRect(x0 + (x1 - x0) / 2 - 14, 118, 6, 22); g.fillRect(x0 + (x1 - x0) / 2 + 8, 118, 6, 22); }
+      q.fillStyle = '#ffd9a0'; q.globalAlpha = .55; q.fillRect(x0, 60, x1 - x0, H - (door ? 60 : 78)); q.globalAlpha = 1;
+    }
+    const t = srgb(new T.CanvasTexture(c)), te = srgb(new T.CanvasTexture(e)); t.wrapS = te.wrapS = T.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const m = std(0xffffff, { map: t, emissiveMap: te, emissive: 0xffffff, emissiveIntensity: 0, roughness: .55 });
+    mats.ads.push(m);                                                                         // glows at night with the billboards
+    return m;
+  });
+  return shopMats;
+}
+function stripes(a, b) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 8; const g = c.getContext('2d');
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * 16, 0, 16, 8); }
+  const t = srgb(new T.CanvasTexture(c)); t.wrapS = T.RepeatWrapping; return std(0xffffff, { map: t, roughness: .8, side: T.DoubleSide });
+}
+function detailBuildings(roofMat, fr) {
+  const shops = shopMaterials(), awnMats = [['#1f6e4a', '#f4efe2'], ['#a3262a', '#f6efe4'], ['#1d4e7a', '#f2f0ea'], ['#2b2b2b', '#e9e2cf'], ['#c96b1c', '#fff4e0']].map(([a, b]) => stripes(a, b));
+  const ledgeMat = std(0xd8d0c2, { roughness: .8 }), corniceMat = std(0xcfc6b6, { roughness: .75 });
+  const unitMat = std(0xb9bcbf, { metalness: .5, roughness: .45 }), grillMat = std(0x3a3d40, { roughness: .6 }), tankMat = std(0x8a6a4e, { roughness: .85 }), legMat = std(0x4a4c50, { metalness: .4 });
+  const unitGeo = new T.BoxGeometry(1.4, .9, 1), grillGeo = new T.CylinderGeometry(.34, .34, .04, 16), ventGeo = new T.CylinderGeometry(.18, .22, .7, 10), tankGeo = new T.CylinderGeometry(1.2, 1.2, 2.4, 18), legGeo = new T.BoxGeometry(.12, 1.6, .12), capGeo = new T.ConeGeometry(1.3, .6, 18);
+  const roof = { unit: [], grill: [], vent: [], tank: [], cap: [], leg: [] }, o = new T.Object3D();
+  const add = (k, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.updateMatrix(); roof[k].push(o.matrix.clone()); };
+  for (const b of bldgs) {
+    const cx = Math.round(b.x / P) * P, cz = Math.round(b.z / P) * P, h = b.top - .18, low = b.base === undefined || b.base <= .2;
+    if (cx === 0 && cz === 0) continue;                                                   // the bank keeps its own front
+    // street-facing walls: a wall whose plane lies within 4.5 m of the block edge
+    const faces = [[1, 0, b.w / 2, b.d], [-1, 0, b.w / 2, b.d], [0, 1, b.d / 2, b.w], [0, -1, b.d / 2, b.w]];
+    for (const [nx, nz, off, len] of faces) {
+      const px = b.x + nx * off, pz = b.z + nz * off, edge = nx ? cx + nx * HB : cz + nz * HB, dist = Math.abs((nx ? px : pz) - edge);
+      if (dist > 4.5 || !low) continue;
+      const ry = Math.atan2(nx, nz);
+      if (!b.glass && h > 4.5) {
+        const m = pick(shops), sf = new T.Mesh(new T.PlaneGeometry(len - .3, 3.6), m); m.map.repeat.x = m.emissiveMap.repeat.x = 1;
+        const uv = sf.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * Math.max(1, Math.round((len - .3) / 8)));
+        sf.position.set(px + nx * .03, .18 + 1.8, pz + nz * .03); sf.rotation.y = ry; sf.receiveShadow = true; scene.add(sf);
+        const ledge = new T.Mesh(new T.BoxGeometry(len + .1, .22, .3), ledgeMat); ledge.position.set(px + nx * .12, .18 + 3.75, pz + nz * .12); ledge.rotation.y = ry; ledge.castShadow = ledge.receiveShadow = true; scene.add(ledge);
+      }
+    }
+    // cornice along the roofline of masonry buildings
+    if (!b.glass && h > 6) {
+      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const len = nx ? b.d + .5 : b.w + .5, c = new T.Mesh(new T.BoxGeometry(len, .45, .35), corniceMat);
+        c.position.set(b.x + nx * (b.w / 2 + .1), b.top - .2, b.z + nz * (b.d / 2 + .1)); c.rotation.y = Math.atan2(nx, nz); c.castShadow = true; scene.add(c);
+      }
+    }
+    // rooftop equipment
+    const n = Math.floor(b.w * b.d / 60);
+    for (let k = 0; k < Math.min(6, n); k++) {
+      const x = b.x + (fr() - .5) * (b.w - 3), z = b.z + (fr() - .5) * (b.d - 3), r = Math.floor(fr() * 4) * Math.PI / 2;
+      if (fr() < .6) { add('unit', x, b.top + .45, z, r); add('grill', x, b.top + .92, z, r); } else add('vent', x, b.top + .35, z, r);
+    }
+  }
+  const spec = { unit: [unitGeo, unitMat], grill: [grillGeo, grillMat], vent: [ventGeo, legMat], tank: [tankGeo, tankMat], cap: [capGeo, tankMat], leg: [legGeo, legMat] };
+  for (const k in roof) { if (!roof[k].length) continue; const im = new T.InstancedMesh(spec[k][0], spec[k][1], roof[k].length); roof[k].forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = im.receiveShadow = true; scene.add(im); }
+}
+
 export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
   plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
@@ -233,26 +350,48 @@ export function buildWorld() {
     m.position.set(x, base + h / 2, z); m.castShadow = m.receiveShadow = true; scene.add(m);
     addBox({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, top: base + h, big: true }); mapB.push([x, z, w, d, glass ? '#8a98a8' : '#9d968c']);
     if (h > 10 && rnd() < .6) { const a = new T.Mesh(new T.BoxGeometry(R(2, 4), 1.4, R(2, 4)), roofMat); a.position.set(x + R(-w / 4, w / 4), base + h + .7, z + R(-d / 4, d / 4)); a.castShadow = true; scene.add(a); }
-    bldgs.push({ x, z, w, d, h, top: base + h, glass });
+    bldgs.push({ x, z, w, d, h, top: base + h, glass, base });
     return base + h;
   }
   const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 6), trunkMat = std(0x8a6a48), leafGeo = new T.BoxGeometry(0.9, 0.06, 3.4), leafMat = std(0x4d8a3c);
   const canopyGeo = new T.IcosahedronGeometry(1, 0), canopyMat = std(0x5c8f40, { flatShading: true });
+  // detailed props from streetProps.js; they draw the same random numbers as the built-in shapes, so the city
+  // layout (which follows one seeded sequence) stays exactly the same
+  const part = (g, kind, x = 0, y = 0, z = 0) => { for (const k of PROP[kind]) g.add(M('sp_' + k, props[k].geo, props[k].mat, x, y, z)); };
   function palm(x, z, base = 0.18) {
+    if (hasProps()) {
+      const h = R(7, 11), g = new T.Group(); g.position.set(x, base, z); g.rotation.set(R(-.04, .04), R(0, 6.3), R(-.04, .04));
+      for (let i = 0; i < 8; i++) { R(-.2, .2); R(.25, .55); }
+      g.scale.setScalar(h / 9); part(g, 'palm'); stamp(g); addBox({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, top: base + h }); return;
+    }
     const h = R(7, 11), g = new T.Group(); g.position.set(x, base, z); g.rotation.set(R(-.1, .1), R(0, 6.3), R(-.12, .12));
     const t = M('trunk', trunkGeo, trunkMat, 0, h / 2, 0); t.scale.y = h; g.add(t);
     for (let i = 0; i < 8; i++) { const p = new T.Group(), q = new T.Group(); p.position.y = h; p.rotation.y = i / 8 * Math.PI * 2 + R(-.2, .2); q.rotation.x = R(.25, .55); q.add(M('leaf', leafGeo, leafMat, 0, 0, 1.5)); p.add(q); g.add(p); }
     stamp(g); addBox({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, top: base + h });
   }
   function tree(x, z, base = 0.18) {
+    if (hasProps()) {
+      const g = new T.Group(), sc = R(1.8, 2.6) / 2.2; g.position.set(x, base, z); g.rotation.y = R(0, 3); g.scale.setScalar(sc);
+      part(g, 'tree'); stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 6 * sc }); return;
+    }
     const g = new T.Group(); g.position.set(x, base, z); const t = M('trunk', trunkGeo, trunkMat, 0, 1.2, 0); t.scale.y = 2.4; g.add(t);
     const s = R(1.8, 2.6), c = M('canopy', canopyGeo, canopyMat, 0, 2.4 + s * .7, 0); c.scale.setScalar(s); c.rotation.y = R(0, 3); g.add(c);
     stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 5 });
   }
   const poleGeo = new T.CylinderGeometry(0.07, 0.1, 6.5, 6), armGeo = new T.BoxGeometry(0.08, 0.08, 1.8), lampGeo = new T.BoxGeometry(0.3, 0.12, 0.6), poleMat = std(0x55585e);
-  function lamp(x, z, ry) { lampHeads.push({ x: x + Math.sin(ry) * 1.6, z: z + Math.cos(ry) * 1.6 }); const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; g.add(M('pole', poleGeo, poleMat, 0, 3.25, 0), M('arm', armGeo, poleMat, 0, 6.4, 0.85), M('lampb', lampGeo, lampMat, 0, 6.32, 1.6)); stamp(g); addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 6.6 }); }
+  function lamp(x, z, ry) {
+    if (hasProps()) {
+      lampHeads.push({ x: x + Math.sin(ry) * 2.45, z: z + Math.cos(ry) * 2.45 }); const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry;
+      g.add(M('sp_lamp_pole', props.lamp_pole.geo, props.lamp_pole.mat), M('sp_lamp_lens', props.lamp_lens.geo, lampMat)); stamp(g);
+      addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 8.3 }); return;
+    }
+    lampHeads.push({ x: x + Math.sin(ry) * 1.6, z: z + Math.cos(ry) * 1.6 }); const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; g.add(M('pole', poleGeo, poleMat, 0, 3.25, 0), M('arm', armGeo, poleMat, 0, 6.4, 0.85), M('lampb', lampGeo, lampMat, 0, 6.32, 1.6)); stamp(g); addBox({ x0: x - .15, x1: x + .15, z0: z - .15, z1: z + .15, top: 6.6 }); }
 
-  const D = makeDistricts({ M, stamp, addBox, mapB, palm, tree, building, scene, lampMat, piers });
+  // a detailed street prop (streetProps.js) at a spot districts.js has chosen; null when the glTF did not load
+  const detail = hasProps() ? (kind, x, z, ry) => { const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; part(g, kind); stamp(g); } : null;
+  // own random stream for the building detail pass, so the seeded city plan is untouched
+  const fr = (seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(9071);
+  const D = makeDistricts({ M, stamp, addBox, mapB, palm, tree, building, scene, lampMat, piers, detail });
   for (const i of IS) for (const j of JS) {
     const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
     if (i === 0 && j === -1) { blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB }); const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI); D.tower(cx, cz); D.furniture(cx, cz, 'core'); continue; }
@@ -260,6 +399,11 @@ export function buildWorld() {
     blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB });
     const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI);
+    if (i === 0 && j === 0) {
+      building(cx, cz, 24, 22, 32, true);
+      bankFront();
+      continue;
+    }
     if (isPark) {
       const gr = new T.Mesh(new T.BoxGeometry(HB * 2 - 6, 0.06, HB * 2 - 6), grassMat); gr.position.set(cx, 0.2, cz); gr.receiveShadow = true; scene.add(gr); parks.push([cx, cz]);
       for (let n = 0; n < 9; n++) (rnd() < .5 ? tree : palm)(cx + R(-11, 11), cz + R(-11, 11), 0.23); continue;
@@ -312,6 +456,8 @@ export function buildWorld() {
     const pan = new T.Mesh(panelGeo, mats.ads[n % mats.ads.length]); pan.position.set(0, 5.6, 0); g.add(pan);
     scene.add(g); n++;
   }
+
+  detailBuildings(roofMat, fr);
 
   // minimap base image
   const MS = 2, MW = MAPW; mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MW * MS;

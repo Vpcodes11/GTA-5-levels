@@ -1,0 +1,26 @@
+# Character credits
+
+cop.glb, gang.glb and ped-1.glb to ped-6.glb are avatars from the **Microsoft Rocketbox Avatar Library**
+(https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, released under the **MIT License**.
+
+| Slot | Rocketbox avatar |
+| --- | --- |
+| cop | Professions/Police_Male_03 |
+| gang | Adults/Male_Adult_17 |
+| ped-1 | Professions/Business_Male_01 |
+| ped-2 | Adults/Female_Adult_01 |
+| ped-3 | Adults/Male_Adult_08 |
+| ped-4 | Adults/Female_Adult_03 |
+| ped-5 | Adults/Male_Adult_10 |
+| ped-6 | Professions/Business_Female_02 |
+
+Animations: Rocketbox motion capture (same library and licence): `m_/f_idle_neutral_01`, `m_/f_walk_neutral_01`,
+`m_/f_run_neutral_01`, retargeted onto each avatar by world-space bone rotation and baked in Blender.
+
+Changes for Sunreach Bay: converted from FBX to glTF, main Biped bones renamed to Mixamo names (Hips, LeftArm,
+RightHand, ...) so the game's aiming and gun-holding code finds them, specular maps dropped, textures resized to
+1024 px and stored as WebP. Converter: tools/characters/convert_rocketbox.py.
+
+player.glb is unchanged (Mixamo).
+
+MIT License text: https://github.com/microsoft/Microsoft-Rocketbox/blob/master/LICENSE.md

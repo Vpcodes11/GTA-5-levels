@@ -213,6 +213,14 @@ export function makeDistricts(ctx) {
       const items = kind === 'port' || kind === 'works' ? ['hydrant'] : kind === 'houses' || kind === 'villas' ? ['hydrant', 'tree'] : ['bench', 'bin', 'hydrant', rnd() < .25 ? 'bus' : 'bin'];
       items.forEach((it, n) => {
         const u = -9 + n * 6 + R(-1, 1), [x, z, ry] = side(s, u), dx = Math.sin(ry), dz = Math.cos(ry);
+        // detailed models from streetProps.js when they loaded; the same spots and random draws either way
+        if (ctx.detail && it !== 'tree') {
+          if (it === 'hydrant') { ctx.detail('hydrant', x, z, ry); solidBox(x, z, .35, .35, .9, false); }
+          else if (it === 'bin') { ctx.detail('bin', x, z, ry); solidBox(x, z, .6, .6, 1.1, false); }
+          else if (it === 'bench') { ctx.detail('bench', x, z, ry + Math.PI); solidBox(x, z, Math.abs(dz) > .5 ? 1.8 : .6, Math.abs(dz) > .5 ? .6 : 1.8, .9, false); }
+          else if (it === 'bus') { const bx = x - dx * .5, bz = z - dz * .5; ctx.detail('shelter', bx, bz, ry + Math.PI); solidBox(bx + dx * .62, bz + dz * .62, Math.abs(dz) > .5 ? 3.4 : .2, Math.abs(dz) > .5 ? .2 : 3.4, 2.4, false); }
+          return;
+        }
         if (it === 'hydrant') { put(g, 'hydrant', M_.hydrant, x, .5, z, .32, .65, .32, null, 0, cyl8); put(g, 'hydrantCap', M_.hydrant, x, .86, z, .22, .14, .22, null, 0, cyl8); solidBox(x, z, .35, .35, .9, false); }
         else if (it === 'bin') { put(g, 'bin', M_.green, x, .65, z, .6, .95, .6, null, 0, cyl8); solidBox(x, z, .6, .6, 1.1, false); }
         else if (it === 'bench') { put(g, 'benchSeat', M_.wood, x, .62, z, 1.8, .1, .5, null, ry); put(g, 'benchBack', M_.wood, x - dx * .22, .95, z - dz * .22, 1.8, .45, .08, null, ry); put(g, 'benchLeg', M_.pole, x, .4, z, 1.6, .4, .4, null, ry); solidBox(x, z, Math.abs(dz) > .5 ? 1.8 : .6, Math.abs(dz) > .5 ? .6 : 1.8, .7, false); }

@@ -1,5 +1,6 @@
 // Original, nonfunctional exterior meshes for the two equipped-item silhouettes.
 import { T, std } from './util.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const steel = std(0x363b41, { metalness: .65, roughness: .34 });
 const polymer = std(0x191c20, { roughness: .72 });
@@ -55,6 +56,19 @@ for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
 block(smg,.03,.015,.026,0,.109,.205,polymer);
 block(smg,.031,.012,.027,0,.107,-.058,polymer);
 
+// Detailed real-size models (assets/weapons, original to Sunreach Bay). The meshes above are the fallback.
+const detailed = {};
+await Promise.all([['pistol', 'sunreach-pistol'], ['smg', 'sunreach-smg']].map(async ([key, file]) => {
+  try {
+    const { scene } = await new GLTFLoader().loadAsync(new URL('../assets/weapons/' + file + '.glb', import.meta.url).href);
+    scene.name = file;
+    scene.traverse(part => { if (part.isMesh) part.castShadow = true; });
+    detailed[key] = scene;
+  } catch (error) {
+    console.warn('Using the built-in ' + key + ' mesh', error);
+  }
+}));
+
 export function makeHandheld(compact = false) {
-  return (compact ? smg : pistol).clone();
+  return (detailed[compact ? 'smg' : 'pistol'] || (compact ? smg : pistol)).clone();
 }

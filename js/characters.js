@@ -6,9 +6,10 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { S } from './state.js';
 
 const CHAR_SLOTS = ['player', 'cop', 'cop-2', 'swat', 'gang', 'gang-2', 'ped-1', 'ped-2', 'ped-3', 'ped-4', 'ped-5', 'ped-6',
-  'ped-7', 'ped-8', 'ped-9', 'ped-10', 'ped-11', 'ped-12', 'ped-13', 'ped-14', 'ped-15', 'ped-16', 'ped-17', 'ped-18'];
+  'ped-7', 'ped-8', 'ped-9', 'ped-10', 'ped-11', 'ped-12', 'ped-13', 'ped-14', 'ped-15', 'ped-16', 'ped-17', 'ped-18',
+  'ped-19', 'ped-20', 'ped-21', 'ped-22', 'ped-23', 'ped-24', 'ped-25', 'ped-26', 'cop-3'];
 // look variants: a cop or gang member wears one of these at random; at 4+ stars cops arrive as SWAT
-const VARIANTS = { cop: ['cop', 'cop', 'cop-2'], gang: ['gang', 'gang-2'] };
+const VARIANTS = { cop: ['cop', 'cop', 'cop-2', 'cop-3'], gang: ['gang', 'gang-2'] };
 function variant(slot) {
   if (slot?.[0] === '=') return slot.slice(1); // '=cop': exactly this model (story characters keep one look)
   if (slot === 'cop' && S.wanted >= 4 && models.swat) return 'swat';

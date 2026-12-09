@@ -1,6 +1,6 @@
 # Character credits
 
-cop.glb, cop-2.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-18.glb are avatars from the **Microsoft Rocketbox Avatar Library**
+cop.glb, cop-2.glb, cop-3.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-26.glb are avatars from the **Microsoft Rocketbox Avatar Library**
 (https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, released under the **MIT License**.
 
 | Slot | Rocketbox avatar |
@@ -28,6 +28,15 @@ cop.glb, cop-2.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-18.glb a
 | ped-16 | Adults/Male_Adult_19 |
 | ped-17 | Professions/Business_Female_04 |
 | ped-18 | Professions/Construction_Female_01 |
+| ped-19 | Adults/Female_Adult_04 |
+| ped-20 | Adults/Female_Adult_15 |
+| ped-21 | Adults/Male_Adult_04 |
+| ped-22 | Adults/Male_Adult_20 |
+| ped-23 | Professions/Sports_Female_01 (jogger) |
+| ped-24 | Professions/Sports_Male_02 (jogger) |
+| ped-25 | Professions/Business_Male_04 |
+| ped-26 | Professions/Medical_Female_01 (scrubs) |
+| cop-3 (second female officer) | Professions/Police_Female_01 |
 
 ped-13 to ped-18 came converted already (FBX to GLB, Mixamo-style bone names, 1K textures, Rocketbox idle, walk
 and run clips baked on); for the game their vertex-colour attributes were dropped (they would tint the skin) and

@@ -27,11 +27,11 @@ const H = require(process.env.HARNESS || './harness.js');
   await ev(() => { const S = __game.S; S.weapon = 1; run(10); }); await p.waitForTimeout(300); await p.screenshot({ path: out + '/weapon_pistol.png' });
   await ev(() => { __game.S.aiming = false; run(3); });
   // Harbor Run: start the race, then jump the player's car through the checkpoints
-  L('Harbor Run', await ev(() => { const g = __game, S = g.S; const cine = start(66, 119.5); run(130); const R = []; let k = 0;
+  L('Harbor Run', await ev(() => { const g = __game, S = g.S; const w0 = S.wanted, inCar = !!S.myCar; const cine = start(66, 119.5); const diag = { w0, inCar, pos: [S.pos.x, S.pos.z].map(Math.round), wanted: S.wanted, obj: document.getElementById("obj").textContent }; run(130); const R = []; let k = 0;
     while (S.missionIdx === 3 && k++ < 30) { const o = document.getElementById('obj').textContent; const m = /checkpoint (\d+)\/(\d+)/.exec(o); if (!m) { run(5); continue; }
       const mk = __game; const t = window.__cp || null; run(1); const c = S.myCar; const cps = [[1, 6], [1, 2], [4, 2], [4, 0], [7, 0], [7, 4], [6, 4], [6, 6]].map(n => [(n[0] - 3.5) * 44, (n[1] - 3.5) * 44]).concat([[70, 110]]);
       const i = +m[1] - 1; c.x = cps[i][0]; c.z = cps[i][1]; c.v = 0; run(2); }
-    return { cine, idx: S.missionIdx, sport: S.myCar && S.myCar.style, model: !!(S.myCar && S.myCar.model) }; }));
+    return { cine, diag, idx: S.missionIdx, sport: S.myCar && S.myCar.style, model: !!(S.myCar && S.myCar.model) }; }));
   // Respray a modelled car
   L('Respray', await ev(() => { const S = __game.S; const c = S.myCar || car(66, 10); c.hp = 50; const col = c.model ? null : 0; S.money = 1000; c.x = 66; c.z = 0; c.v = 0; run(10); return { hp: c.hp, money: S.money }; }));
   console.log('errors', errs.filter(e => !/404|ERR_FAILED/.test(e)));

@@ -1,4 +1,5 @@
 // The city: renderer, sky, light, time of day, buildings, props, collision grid and road grid.
+import { addInteriors, interiorU } from './interiors.js';
 import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
@@ -155,6 +156,7 @@ export function applyTime() {
   nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
   skyU.night.value = nf;
   for (const m of facadeMats) m.emissiveIntensity = nf * .5;
+  interiorU.uNight.value = nf;
   districtMats.house.emissiveIntensity = nf * .9;
   updateEnv(); scene.environmentIntensity = .75 - nf * .3;
   renderer.toneMappingExposure = .9 + nf * .2;
@@ -389,6 +391,7 @@ export function buildWorld() {
   const wallMats = [0xf1e3c8, 0xe9b48f, 0xf2c6c2, 0xcfe3d4, 0xfaf6ee, 0xd9d4cc, 0xe8d08f].map(c => std(c, { map: texW, emissiveMap: emW, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmW) }));
   const glassMats = [0xbcd4ea, 0x9fd0cf, 0xe6d3a8, 0xb8bfd6].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmG) }));
   facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
+  for (const m of wallMats) addInteriors(m); for (const m of glassMats) addInteriors(m, true);   // rooms behind the windows
   const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
   function building(x, z, w, d, h, glass, base = 0.18) {
     const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, su = [d, d, 0, 0, w, w];

@@ -2,6 +2,38 @@
 
 An open-world crime game for the browser: a coastal city with traffic, pedestrians, police chases, missions, weapons, radio stations, a day/night cycle and save games. Built with Three.js (0.186, loaded through an import map) and plain JavaScript modules, with no build step.
 
+## The idea: five levels of an open-world game
+
+Sunreach Bay began with a question: big AI models can write code, so why can't they build a game like GTA V or GTA VI? To answer it, we split "an open-world crime game" into five levels, from the simplest thing that counts as a 3D game up to a top studio release. The scale gives the project a direction and keeps it honest about what is and isn't within reach.
+
+| Level | What it is | Who can build it |
+| --- | --- | --- |
+| **1. A simple 3D world** | Ground, a few buildings, one character who walks, runs and jumps, and a camera that follows. | AI alone, in about an hour. |
+| **2. A small sandbox** | A few city blocks, cars you can drive, people on the sidewalks, basic shooting, a simple wanted meter, one or two missions, simple art. | AI with one person steering it, over days. |
+| **3. An indie open world** | A small city with traffic AI, a full police system, 10 to 20 missions, saving, menus, radio and sound. Roughly the scope of early-2000s open-world games, without their polish. | AI writes most of the code; people are still needed for art, testing and judging whether it is fun. This is where AI hits its limit today. |
+| **4. An AA open world** | A big city, a full story with cutscenes, voice acting, motion-captured animation, many interiors, online play. | A studio of dozens to hundreds of people. AI speeds them up but cannot replace them. |
+| **5. GTA V / GTA VI** | A huge, dense, near-photorealistic world, thousands of unique animations, hundreds of voice actors, handmade detail everywhere, tuned to run on consoles. | Public estimates run to thousands of developers, many years and well over a billion dollars for the latest entries. |
+
+### Why the wall is around Level 3
+
+Code turns out to be the smaller part of a big game, perhaps a fifth to a third of the work. The rest is where the effort goes:
+
+1. **Content.** Every person, car, building, texture and animation has to be made, and at the top level each is crafted by hand, with motion capture and recorded actors. AI tools for 3D art, animation and voice exist, but they are not yet at that quality or consistency.
+2. **Scale and consistency.** A studio game has millions of lines of code and assets that depend on one another, changed over years. AI is very good at individual pieces and much weaker at keeping a project that size coherent.
+3. **Feel.** Whether driving feels right or a mission drags can only be found out by people playing it, again and again. An AI can run tests and read screenshots; it cannot feel the game.
+4. **Performance.** Making a giant, detailed world run smoothly takes specialist engine work that large studios have refined for decades.
+5. **Ownership.** No tool may copy someone else's game. A game in the same genre is fair; its names, characters, map and look are not. That is why Sunreach Bay is entirely original: its own city, story, characters and music.
+
+### Where Sunreach Bay stands
+
+On this scale the game is **a solid Level 3 with some Level 4 touches**:
+
+- **Level 3:** a small city with traffic that stops at lights and pedestrians who use the crossings; a full wanted system with chases and roadblocks; twelve story missions plus races and taxi jobs; saving; radio and 3D sound; a pause map with GPS, a weapon wheel and a phone.
+- **Level 4 touches:** a three-act story told in cutscenes, real character models with animation, and character voices (the browser's speech voices, not actors).
+- **Still missing for Level 4:** a large map (the city is about 0.2 km², GTA V's is about 80 km²), motion-captured acting and recorded voices, interiors to walk into, boats and planes, and online play.
+
+Level 5 is not the goal. The approach is to take one area at a time, starting with Downtown, and make it as good as a browser game can be: dense streets, living traffic, convincing sound and cinematic cutscenes. Then the same care spreads to the rest of the map. Several AI sessions share the work (story and systems, driving and streets, 3D models), and a person plays, tests and decides what feels right. That last part is the one no AI can do.
+
 ## Run it
 
 Any static file server works. From this folder:

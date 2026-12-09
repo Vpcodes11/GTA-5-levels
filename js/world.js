@@ -280,6 +280,34 @@ function stripes(a, b) {
   for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? b : a; g.fillRect(i * 16, 0, 16, 8); }
   const t = srgb(new T.CanvasTexture(c)); t.wrapS = T.RepeatWrapping; return std(0xffffff, { map: t, roughness: .8, side: T.DoubleSide });
 }
+// Downtown (the blocks around the bank and Sunreach Tower): sash window frames (Poly Haven, CC0; assets/props/README.md)
+// over the painted windows of the first three floors above the shops, on street-facing masonry walls. They follow
+// the facade texture's bays exactly (4 x 4 bays per tile, two windows a bay), so the glass and its night lights
+// show through. One instanced mesh, no randomness, no collision: buildings keep their size, place and boxes.
+export const frameStats = { n: 0, tris: 0 };
+function windowFrames() {
+  const F = props.window_frame; if (!F) return;
+  const list = [], o = new T.Object3D();
+  for (const b of bldgs) {
+    const cx = Math.round(b.x / P) * P, cz = Math.round(b.z / P) * P, base = b.base ?? .18;
+    if (b.glass || base > .2 || b.h <= 8 || Math.abs(cx) > P || cz < -2 * P || cz > P || (cx === 0 && cz === 0)) continue;
+    const rows = Math.max(1, Math.round(b.h / 4)), bh = b.h / rows;
+    for (const [nx, nz, off, len] of [[1, 0, b.w / 2, b.d], [-1, 0, b.w / 2, b.d], [0, 1, b.d / 2, b.w], [0, -1, b.d / 2, b.w]]) {
+      const px = b.x + nx * off, pz = b.z + nz * off, edge = nx ? cx + nx * HB : cz + nz * HB;
+      if (Math.abs((nx ? px : pz) - edge) > 4.5) continue;                                  // street-facing walls only
+      const cols = Math.max(1, Math.round(len / 4)), bw = len / cols, rx = nz, rz = -nx;  // (rx, rz): left to right seen from the street
+      for (let r = 1; r <= Math.min(3, rows - 1); r++) for (let c = 0; c < cols; c++) for (const f of [17 / 64, 47 / 64]) {
+        const u = (c + f) * bw - len / 2;
+        o.position.set(px + nx * .02 + rx * u, base + (r + .5) * bh, pz + nz * .02 + rz * u); o.rotation.set(0, Math.atan2(nx, nz), 0);
+        o.scale.set(bw / 4, bh / 4, 1); o.updateMatrix(); list.push(o.matrix.clone());
+      }
+    }
+  }
+  if (!list.length) return;
+  const im = new T.InstancedMesh(F.geo, F.mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m));
+  im.castShadow = false; im.receiveShadow = true; scene.add(im);
+  frameStats.n = list.length; frameStats.tris = list.length * F.geo.index.count / 3;
+}
 function detailBuildings(roofMat, fr) {
   const shops = shopMaterials(), awnMats = [['#1f6e4a', '#f4efe2'], ['#a3262a', '#f6efe4'], ['#1d4e7a', '#f2f0ea'], ['#2b2b2b', '#e9e2cf'], ['#c96b1c', '#fff4e0']].map(([a, b]) => stripes(a, b));
   const ledgeMat = std(0xd8d0c2, { roughness: .8 }), corniceMat = std(0xcfc6b6, { roughness: .75 });
@@ -317,6 +345,7 @@ function detailBuildings(roofMat, fr) {
       if (fr() < .6) { add('unit', x, b.top + .45, z, r); add('grill', x, b.top + .92, z, r); } else add('vent', x, b.top + .35, z, r);
     }
   }
+  windowFrames();
   const spec = { unit: [unitGeo, unitMat], grill: [grillGeo, grillMat], vent: [ventGeo, legMat], tank: [tankGeo, tankMat], cap: [capGeo, tankMat], leg: [legGeo, legMat] };
   for (const k in roof) { if (!roof[k].length) continue; const im = new T.InstancedMesh(spec[k][0], spec[k][1], roof[k].length); roof[k].forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = im.receiveShadow = true; scene.add(im); }
 }

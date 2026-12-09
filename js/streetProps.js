@@ -21,7 +21,7 @@ try {
   console.warn('Using built-in street props', error);
 }
 // separate CC0 props (sources in assets/props/README.md): one mesh each, used only when its file loads
-for (const [file, name] of [['utility-box.glb', 'utility_box']]) {
+for (const [file, name] of [['utility-box.glb', 'utility_box'], ['window-frame.glb', 'window_frame']]) {
   try {
     const { scene } = await new GLTFLoader().loadAsync(new URL('../assets/props/' + file, import.meta.url).href);
     scene.updateMatrixWorld(true); let mesh = null; scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; });

@@ -2,3 +2,4 @@ node_modules/
 *.fbx
 *.heapsnapshot
 .DS_Store
+tests/three186/

@@ -1,12 +1,12 @@
 // A matched drive round Downtown for before/after comparisons of imported art. Same seed, same route, same
-// camera poses and times of day; only the art differs. BEFORE=1 blocks the imported wall textures and façade
-// pieces so the built-in look is used. Writes one screenshot per stop plus stats.json (draw calls, triangles,
+// camera poses and times of day; only the art differs. BEFORE=1 blocks the imported art (the ambientCG plaster
+// walls, the Poly Haven window frames and utility cabinets) so the built-in look is used. Writes one screenshot per stop plus stats.json (draw calls, triangles,
 // time to draw a frame). Run: node tests/downtown-drive.js <outdir>   and   BEFORE=1 node tests/downtown-drive.js <outdir>
 // Then: node tests/compare-shots.js <beforeDir> <afterDir> <outdir>
 const H = require(process.env.HARNESS || './harness.js'), fs = require('fs');
 const BEFORE = !!process.env.BEFORE;
 (async () => {
-  const block = BEFORE ? [/assets\/facade-wall/, /assets\/props\/facade-pieces/] : [];
+  const block = BEFORE ? [/assets\/facade-wall/, /assets\/props\/window-frame\.glb/, /assets\/props\/utility-box\.glb/] : [];
   const { b, p, errs } = await H.open({ seed: 4242, block, wait: 9000 }); const out = process.argv[2] || '.';
   fs.mkdirSync(out, { recursive: true });
   await p.waitForFunction(() => window.__assets !== undefined, null, { timeout: 120000 }).catch(() => {});
@@ -29,7 +29,7 @@ const BEFORE = !!process.env.BEFORE;
     const t = Date.now(); await p.screenshot({ path: `${out}/${hour < 15 ? 'noon' : 'dusk'}_${name}.png`, timeout: 180000 });
     stats.shots.push({ shot: `${hour < 15 ? 'noon' : 'dusk'}_${name}`, ...r, captureMs: Date.now() - t });
   }
-  stats.loaded = await p.evaluate(() => window.__assets);
+  stats.loaded = await p.evaluate(async () => { const SP = await import('/js/streetProps.js'), W = await import('/js/world.js'); return { textures: window.__assets, windowFrame: !!SP.props.window_frame, utilityBox: !!SP.props.utility_box, frames: W.frameStats }; });
   fs.writeFileSync(out + '/stats.json', JSON.stringify(stats, null, 1));
   for (const s of stats.shots) console.log(s.shot.padEnd(18), 'calls', s.calls, 'tris', s.tris + 'M', 'capture', s.captureMs + 'ms');
   console.log('assets loaded', JSON.stringify(stats.loaded)); console.log('errors', errs);

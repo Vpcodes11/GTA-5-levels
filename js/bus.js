@@ -86,9 +86,10 @@ function busStops() {
 export function busTick(c, dt) {
   const B = c.bus; if (!B || !c.driver || c === S.myCar || c.dead) return false;
   if (B.dwell > 0) {
-    B.dwell -= dt; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 12 * dt); c.cap = 0;
+    const was = B.dwell; B.dwell -= dt; c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 12 * dt); c.cap = 0;
+    if (was > 1.6 && B.dwell <= 1.6) sfx('busWarn', c.x, c.z, 2);   // the door buzzer, just before the doors shut
     if (!B.boarded && B.dwell < DWELL - 1) { B.boarded = true; const dx = Math.sin(c.h) * (HL - 1.2) + Math.cos(c.h) * 1.4, dz = Math.cos(c.h) * (HL - 1.2) - Math.sin(c.h) * 1.4; boardBus(B.at.spots, c.x + dx, c.z + dz); alightBus(B.at.spots, c.x + dx, c.z + dz); }
-    if (B.dwell <= 0) { c.cap = undefined; sfx('door', c.x, c.z); }
+    if (B.dwell <= 0) { c.cap = undefined; sfx('busDoor', c.x, c.z, 1.5); }
     return B.dwell > 0;
   }
   c.cap = undefined;
@@ -98,7 +99,7 @@ export function busTick(c, dt) {
     const dx = st.x - c.x, dz = st.z - c.z, a = dx * fx + dz * fz, lat = Math.abs(dx * fz - dz * fx);
     if (a < -1 || a > 32 || lat > 2.6) continue;
     c.cap = Math.max(0, a * .9);
-    if (a < 1.2) { B.dwell = DWELL; B.at = st; B.boarded = false; B.served.set(st, S.t); sfx('door', c.x, c.z); }
+    if (a < 1.2) { B.dwell = DWELL; B.at = st; B.boarded = false; B.served.set(st, S.t); sfx('busStop', c.x, c.z, .6); }
     break;
   }
   return false;

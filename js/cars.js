@@ -202,7 +202,7 @@ export function drive(c, thr, st, hand, dt, maxV) {
   c.slip += (ts - c.slip) * Math.min(1, dt * 10);
 }
 export function damageCar(c, amt, byPlayer) {
-  if (c.dead) return; c.hp -= amt; c.model?.damage?.(c.hp, amt);
+  if (c.dead) return; c.hp -= amt; if (c.model?.damage?.(c.hp, amt) === 'glass') sfx('glass', c.x, c.z, 1.2);   // a window cracked just now
   if (c.hp <= 0) explode(c, byPlayer);
 }
 export function explode(c, byPlayer) {
@@ -230,7 +230,7 @@ export function carStatic(c) {
       c.x += dx * (1 - d); c.z += dz * (1 - d);
       const imp = -(fx * c.v * dx + fz * c.v * dz);
       if (imp > 0) {
-        if (imp > 7) { c.v *= -.25; damageCar(c, imp * 1.6, c === S.myCar); sparks(px, .8, pz); sfx('crash', px, pz); crowd(px, pz); if (c === S.myCar) S.shake = .6; spinFrom(c, px, pz, dx, dz, imp * .5); c.daze = 1.2; }
+        if (imp > 7) { c.v *= -.25; damageCar(c, imp * 1.6, c === S.myCar); sparks(px, .8, pz); sfx('crash', px, pz, 1, imp); crowd(px, pz); if (c === S.myCar) S.shake = .6; spinFrom(c, px, pz, dx, dz, imp * .5); c.daze = 1.2; }
         else c.v *= 1 - .5 * imp / 7;
       }
     }
@@ -425,7 +425,7 @@ export function carPairs() {
           if (rel > 3) { spinFrom(a, ax, az, -ex, -ez, rel); spinFrom(b, bx, bz, ex, ez, rel); a.daze = b.daze = Math.min(2.5, rel * .15); }
           if (rel > 5) {
             const mine = a === S.myCar || b === S.myCar, o = a === S.myCar ? b : a;
-            damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2); crowd((a.x + b.x) / 2, (a.z + b.z) / 2);
+            damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2, 1, rel); crowd((a.x + b.x) / 2, (a.z + b.z) / 2);
             if (mine) { S.shake = .5; if (o.police) crime(1); }
           }
         }

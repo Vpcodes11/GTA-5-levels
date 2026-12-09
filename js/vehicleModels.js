@@ -31,7 +31,7 @@ export async function loadVehicleModels() {
     for (const url of urls) {
       try {
         const { scene } = await loader.loadAsync(url);
-        templates[key] = prepare(scene, spec); return;
+        templates[key] = prepare(scene, spec); if (key === 'sedan') duskFinish(templates[key].root); return;
       } catch (error) {
         if (url === urls.at(-1)) console.warn('Using the procedural fallback for ' + spec.name, error);
       }
@@ -123,6 +123,17 @@ function taxiSign() {
   return signParts = { shape, faceMats: [base, base, base, base, face, face], foot: new T.BoxGeometry(.5, .04, .22), base };
 }
 
+// Sedan and taxi finish for the dusk light: matte tyres, crisp glass highlights. Shared template materials, so
+// every sedan gets them once. The paint coat is set per car below; the damage look still clones and changes glass.
+function duskFinish(root) {
+  const done = new Set();
+  root.traverse(node => {
+    const m = node.material; if (!node.isMesh || !m || done.has(m)) return; done.add(m);
+    if (/^rubber/.test(m.name)) { m.clearcoat = 0; m.roughness = .92; m.metalness = 0; m.color.multiplyScalar(.85); }
+    else if (/^glass/.test(m.name)) { m.roughness = .02; m.clearcoat = 1; m.clearcoatRoughness = 0; m.envMapIntensity = 1.6; m.specularIntensity = 1; }
+    else if (/^chrome/.test(m.name)) { m.roughness = .1; m.envMapIntensity = 1.3; }
+  });
+}
 export function makeVehicleModel(style, color) {
   if (typeof style === 'boolean') style = style ? 'sport' : 'sedan';
   const taxi = style === 'taxi', template = templates[taxi ? 'sedan' : style];
@@ -139,6 +150,11 @@ export function makeVehicleModel(style, color) {
     node.material.map = null;
     node.material.metalness = .34;
     node.material.roughness = .28;
+    if (template === templates.sedan) {
+      // glossy: a smooth clear coat over a slightly softer, flaked base that catches the low sun
+      Object.assign(node.material, { metalness: .42, roughness: .36, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.25 });
+    }
+    node.material.userData.base = { metalness: node.material.metalness, roughness: node.material.roughness, coat: node.material.clearcoat ?? 0 };
     paint.push(node.material);
   });
   function repaint(value) { for (const finish of paint) finish.color.setHex(value); }
@@ -217,14 +233,16 @@ function damageLook(root, paint) {
     update(hp, amount = 0) {
       if (amount >= 6 && dents < 8 && len > 2) dent();
       const wear = 1 - Math.max(0, hp) / 100;
-      for (const f of paint) { f.roughness = .28 + wear * .4; f.metalness = .34 * (1 - wear * .6); }
-      if (hp < 70 && last >= 70 || hp < 35 && last >= 35) {
+      for (const f of paint) { const b = f.userData.base || { metalness: .34, roughness: .28, coat: 0 }; f.roughness = b.roughness + wear * .4; f.metalness = b.metalness * (1 - wear * .6); if (b.coat) f.clearcoat = b.coat * (1 - wear * .7); }
+      const cracked = hp < 70 && last >= 70 || hp < 35 && last >= 35;
+      if (cracked) {
         if (!glassOwn) { glassOwn = glass.map(m => { m.material = m.material.clone(); return m.material; }); }
         // the crack lines are white on black, so the glass turns light where it is cracked and stays dark between
         for (const g of glassOwn) { g.map = cracks(); g.map.repeat.set(hp < 35 ? 2.4 : 1.2, hp < 35 ? 2.4 : 1.2); g.color.set(0xdfe4e8); g.transmission = 0; g.opacity = hp < 35 ? .88 : .74; g.transparent = true; g.needsUpdate = true; }
       }
       if (hp <= 0) for (const m of glass) m.visible = false;   // blown out when the car burns
       last = hp;
+      return cracked && glass.length && hp > 0 ? 'glass' : undefined;   // cars.js plays the shatter only then
     },
     dispose() { if (own) for (const m of body) m.geometry.dispose(); if (glassOwn) for (const g of glassOwn) g.dispose(); },
   };

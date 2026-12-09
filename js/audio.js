@@ -6,6 +6,9 @@
 //   - ambience by district and time of day: traffic hum, crowds, surf, wind, birds, gulls, crickets, dogs,
 //     ship horns, distant sirens and the clank of Ironworks
 //   - a soft score under cutscenes, and three original radio stations
+// Recorded layers (assets/audio, CC0; assets/radio for two stations; credits in their READMEs) sit on top of the
+// synthesis: bus idle, air brake and door buzzer, car doors, tyre skid, crash and glass, street traffic and surf.
+// Each loads the first time it is needed; until then, or if a file is missing, the synthesized sound plays alone.
 // Voice lines: a recorded file when assets/voice/lines.json lists one, else the browser's speech voices
 // (one per character), else subtitles only. V turns voices on and off.
 import { S, plPos } from './state.js';
@@ -15,8 +18,8 @@ import { parks, district } from './world.js';
 let ctx = null, master, comp, lim, out, sfxBus, ambBus, engBus, radioBus, radioTone, musicBus, verb, verbSend, noiseBuf, brownBuf;
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const STATIONS = [
-  { name: 'Sunreach FM', bpm: 104, style: 'pop', prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] },
-  { name: 'Low Tide Radio', bpm: 78, style: 'lofi', prog: [[50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59], [57, 60, 64, 67]] },
+  { name: 'Sunreach FM', bpm: 104, style: 'pop', tracks: ['Pink Bloom', 'Lightyear City', 'Diamonds on The Ceiling'].map(t => 'assets/radio/sunreach-fm/' + t.toLowerCase().replace(/ /g, '-') + '.mp3'), prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]] },
+  { name: 'Low Tide Radio', bpm: 78, style: 'lofi', tracks: ['assets/radio/low-tide/chill-lofi-inspired.mp3'], prog: [[50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59], [57, 60, 64, 67]] },
   { name: 'Ironworks 104', bpm: 126, style: 'techno', prog: [[45, 48, 52], [45, 48, 52], [41, 45, 48], [43, 47, 50]] },
 ];
 export const stationName = () => S.station < 0 ? 'Radio off' : STATIONS[S.station].name;
@@ -54,6 +57,7 @@ export function initAudio() {
   brownBuf = buffer(4, d => { let l = 0; for (let i = 0; i < d.length; i++) { l = (l + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3.5; } });
   an = ctx.createAnalyser(); an.fftSize = 2048; out.connect(an);
   initEngine(); initTraffic(); initAmbience(); initScore();
+  for (const k of ['door', 'crash', 'skid', 'brake', 'warn']) smp(k);   // small one-shots: fetch now, after the player's first click
   setInterval(schedule, 25);
   loadLines();
 }
@@ -91,9 +95,31 @@ function tone(out, freq, dur, type, vol, when = 0, to, attack = .004) {
 // metal: a handful of out-of-tune partials that ring and fade
 function metal(out, base, dur, vol, when = 0) { for (const r of [1, 1.47, 2.09, 2.76, 3.93]) tone(out, base * r * rnd(.98, 1.02), dur / r ** .4, 'sine', vol / r, when); }
 
+// ---------- recorded layers ----------
+const SMP = { idle: 'bus-idle', brake: 'air-brake', warn: 'door-warning', door: 'car-door', skid: 'tyre-skid', crash: 'crash-glass', traffic: 'traffic', surf: 'surf' };
+const bufs = {};
+// the decoded recording, or null while it loads (the first call starts loading) or if it is missing
+function smp(k) {
+  if (k in bufs) return bufs[k] || null;
+  bufs[k] = null;
+  fetch('assets/audio/' + SMP[k] + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(a => ctx.decodeAudioData(a))
+    .then(b => { bufs[k] = b; }, () => { bufs[k] = false; });
+  return null;
+}
+// play a recording into a node: rate, volume, a slice (from, dur), and an optional filter in between
+function play(k, o, { vol = 1, rate = 1, from = 0, dur, when = 0, lp, hp, loop = false } = {}) {
+  const b = smp(k); if (!b) return null;
+  const s = ctx.createBufferSource(), g = ctx.createGain(), t = now() + when; s.buffer = b; s.playbackRate.value = rate; s.loop = loop; g.gain.value = vol;
+  let head = s; for (const [type, f] of [['lowpass', lp], ['highpass', hp]]) if (f) { const q = ctx.createBiquadFilter(); q.type = type; q.frequency.value = f; head.connect(q); head = q; }
+  head.connect(g); g.connect(o);
+  if (dur) { g.gain.setValueAtTime(vol, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur); s.start(t, from, dur + .02); } else s.start(t, from);
+  return { s, g };
+}
+
 // ---------- effects ----------
 // Play an effect. x, z place it in the world (y is optional); without them it plays at the listener.
-export function sfx(kind, x, z, y = 1) {
+// amt: how hard, for crashes (the impact speed in m/s); a light knock scrapes, a hard hit crunches
+export function sfx(kind, x, z, y = 1, amt = 14) {
   if (!ctx) return;
   if (x !== undefined && Math.hypot(x - lx, z - lz) > 420) return;
   const o = at(x, y, z);
@@ -106,10 +132,22 @@ export function sfx(kind, x, z, y = 1) {
       if (x === undefined) shells(1); break;
     case 'punch': tone(o, 120, .12, 'sine', .8, 0, 50); noise(o, .07, 'lowpass', 1100, .55); break;
     case 'hit': noise(o, .07, 'bandpass', 900, .6, 0, 1.5); tone(o, 90, .08, 'sine', .4, 0, 50); break;
-    case 'crash': noise(o, .5, 'lowpass', 900, 1.1); tone(o, 75, .35, 'sine', .8, 0, 35); metal(o, rnd(180, 260), .9, .18); glass(o, .06, .35); break;
+    case 'crash': {
+      // the recording split by frequency: below 1.6 kHz it is the metal, above it the glass, which plays only when
+      // a window actually breaks ('glass'). A light knock is a short, dull scrape; a hard hit the whole crunch.
+      const hard = clamp((amt - 8) / 14, 0, 1);
+      if (amt < 11) { noise(o, .28, 'bandpass', rnd(700, 1100), .35, 0, 2.5); noise(o, .18, 'highpass', 2600, .06, .03); play('crash', o, { vol: .35, rate: rnd(1.1, 1.25), dur: .22, lp: 900 }); break; }
+      noise(o, .5, 'lowpass', 900, .6 + hard * .5); tone(o, 75, .35, 'sine', .5 + hard * .3, 0, 35); metal(o, rnd(180, 260), .9, .1 + hard * .08);
+      play('crash', o, { vol: .55 + hard * .5, rate: rnd(.9, 1.05), lp: 1600, dur: .6 + hard * 1.4 }); break;
+    }
+    case 'glass': if (!play('crash', o, { vol: .9, rate: rnd(.95, 1.08), hp: 2200, from: .02, dur: 1.4 })) glass(o, .08); break;
     case 'boom': noise(o, 2.6, 'lowpass', 420, 1.6); noise(o, .25, 'lowpass', 3000, 1); tone(o, 55, 1.6, 'sine', 1.2, 0, 22); metal(o, 120, 1.4, .1, .25); glass(o, .2, .5); break;
     case 'horn': for (const f of [392, 494]) { const k = tone(o, f, .55, 'sawtooth', .07, 0, null, .02); } break;
-    case 'door': noise(o, .1, 'lowpass', 600, .7); tone(o, 95, .09, 'sine', .5, 0, 60); noise(o, .05, 'highpass', 2500, .15, .06); break;
+    case 'door': if (!play('door', o, { vol: 1.1, rate: rnd(.94, 1.06) })) { noise(o, .1, 'lowpass', 600, .7); tone(o, 95, .09, 'sine', .5, 0, 60); noise(o, .05, 'highpass', 2500, .15, .06); } break;
+    // the 12 Loop at a stop: air brakes as it pulls in, then the buzzer as the doors close, then the doors
+    case 'busStop': if (!play('brake', o, { vol: 1, rate: rnd(.96, 1.04) })) noise(o, .9, 'highpass', 2400, .25); noise(o, .5, 'bandpass', 1400, .1, 1, .8); break;
+    case 'busWarn': if (!play('warn', o, { vol: .8 })) for (let i = 0; i < 3; i++) tone(o, 1150, .12, 'square', .05, i * .2); break;
+    case 'busDoor': noise(o, .5, 'bandpass', 1400, .12, 0, .8); noise(o, .14, 'lowpass', 500, .45, .45); tone(o, 80, .1, 'sine', .3, .45, 55); break;
     case 'click': noise(o, .015, 'highpass', 4000, .3); tone(o, 2400, .02, 'square', .05); break;
     case 'land': noise(o, .12, 'lowpass', 500, .6); tone(o, 70, .12, 'sine', .4, 0, 40); break;
     case 'cash': for (const [f, w] of [[1568, 0], [2093, .07], [2637, .14]]) tone(o, f, .4, 'triangle', .12, w); noise(o, .08, 'highpass', 6000, .12, .02); break;
@@ -172,7 +210,10 @@ function engineTick(dt) {
   if (sport && E.thr < .2 && r > .55 && (E.popT -= dt) < 0) { E.popT = rnd(.08, .3); noise(engBus, .05, 'lowpass', 1400, .35); tone(engBus, 70, .05, 'sine', .3, 0, 40); }
   // tyres: cars.js reports c.slip (0..1) when the tyres slide; without it, guess from hard cornering and braking
   const slip = c.slip !== undefined ? c.slip : clamp((Math.abs(c.steer || 0) * sp - 14) / 14, 0, 1) + clamp((-acc - 16) / 20, 0, 1) * (sp > 8 ? 1 : 0);
-  E.sg.gain.setTargetAtTime(clamp(slip, 0, 1) * .16 * cine, n, .05); E.sf.frequency.setTargetAtTime(1600 + Math.sin(S.t * 31) * 150 + sp * 12, n, .03);
+  E.sg.gain.setTargetAtTime(clamp(slip, 0, 1) * (E.skid ? .07 : .16) * cine, n, .05); E.sf.frequency.setTargetAtTime(1600 + Math.sin(S.t * 31) * 150 + sp * 12, n, .03);
+  // the recorded skid under the synthesized squeal, louder and higher the harder the tyres slide
+  if (!E.skid && smp('skid')) { E.skid = play('skid', sfxBus, { vol: 0, loop: true }); E.skid.s.loopStart = .15; E.skid.s.loopEnd = E.skid.s.buffer.duration - .15; }
+  if (E.skid) { E.skid.g.gain.setTargetAtTime(clamp(slip, 0, 1) * .5 * cine, n, .04); E.skid.s.playbackRate.setTargetAtTime(.9 + clamp(slip, 0, 1) * .15 + sp * .002, n, .05); }
 }
 function starter() { for (let i = 0; i < 3; i++) noise(engBus, .1, 'bandpass', 380, .22, i * .12, 3); tone(engBus, 40, .4, 'sawtooth', .12, .3, 70); }
 
@@ -207,6 +248,7 @@ function trafficTick(dt, cars, t) {
     // stuck behind something: lean on the horn now and then
     if (c.wait > 1.4 && !c.police && Math.random() < dt * .6 && (c.hornT || 0) < S.t) { c.hornT = S.t + rnd(4, 9); sfx('horn', c.x, c.z); }
   }
+  busTick2(dt, cars);
   // the nearest police car with its lights on carries the siren: wail when far, yelp when close
   let cop = null, cd = 1e9; if (S.wanted > 0) for (const c of cars) if (c.police && !c.dead && c.driver) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < cd) { cd = d; cop = c; } }
   if (cop && cd < 220) {
@@ -214,6 +256,29 @@ function trafficTick(dt, cars, t) {
     const yelp = cd < 35, f = yelp ? 700 + 500 * Math.abs(Math.sin(t * 9)) : 620 + 520 * (.5 - .5 * Math.cos(t * 1.6));
     siren.o.frequency.setTargetAtTime(f, n, .02); siren.g.gain.setTargetAtTime(S.freeze ? .015 : .05, n, .1);
   } else siren.g.gain.setTargetAtTime(0, n, .2);
+}
+
+// ---------- the 12 Loop buses: a diesel idle on each bus near the listener ----------
+// Heard from about 150 m, before the bus comes into view, and fading out as it leaves; louder while it pulls away.
+const busV = new Map();
+function busTick2(dt, cars) {
+  const n = now();
+  for (const c of cars) {
+    if (c.style !== 'bus') continue;
+    const d = Math.hypot(c.x - lx, c.z - lz), near = d < 170 && !c.dead;
+    let v = busV.get(c);
+    if (near && !v && smp('idle')) {
+      const p = ctx.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 9; p.rolloffFactor = 1.1; p.maxDistance = 400; p.connect(engBus);
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.connect(p);
+      const pl = play('idle', f, { vol: 0, loop: true, from: rnd(0, 10) }); v = { p, f, pl }; busV.set(c, v);
+    }
+    if (!v) continue;
+    if (!near) { v.pl.g.gain.setTargetAtTime(0, n, .4); if (d > 220) { const s = v.pl.s; setTimeout(() => { try { s.stop(); } catch (e) { } }, 3000); busV.delete(c); } continue; }
+    v.p.positionX.value = c.x; v.p.positionY.value = 1.2; v.p.positionZ.value = c.z;
+    const sp = Math.abs(c.v), pull = c.bus?.dwell > 0 ? 0 : clamp(sp / 12, 0, 1);
+    v.pl.s.playbackRate.setTargetAtTime(.92 + pull * .35, n, .3); v.f.frequency.setTargetAtTime(700 + pull * 1600 - Math.min(d, 150) * 2, n, .2);
+    v.pl.g.gain.setTargetAtTime((S.freeze ? .15 : .55) * (.75 + pull * .45), n, .3);
+  }
 }
 
 // ---------- footsteps ----------
@@ -261,7 +326,13 @@ function ambTick(dt, cars, t, ly) {
   const n = now(), night = nightOf(S.hour), day = 1 - night, d = here, T = A.timers;
   const urban = { Downtown: 1, Midtown: .8, 'Old Mission': .6, Ironworks: .7, 'Port Sunreach': .6, 'Sunreach Docks': .4, 'Coral Strand': .35, 'Palm Grove': .3, 'Palmera Heights': .2 }[d] ?? .5;
   let moving = 0; for (const c of cars) if (Math.abs(c.v) > 2 && Math.abs(c.x - lx) < 80 && Math.abs(c.z - lz) < 80) moving++;
-  A.city.g.gain.setTargetAtTime((.05 + urban * .09 + Math.min(moving, 12) * .006) * (1 - night * .35), n, .8);
+  const coast = clamp(1 - (172 - lz) / 110, 0, 1);   // 0 inland, 1 on the waterline: the city fades as the surf comes up
+  A.city.g.gain.setTargetAtTime((.05 + urban * .09 + Math.min(moving, 12) * .006) * (1 - night * .35) * (1 - coast * .6), n, .8);
+  // recorded street traffic and surf, quiet, under the synthesized beds; each loads the first time it is wanted
+  if (!A.trafRec && urban * (1 - coast) > .15 && smp('traffic')) A.trafRec = play('traffic', ambBus, { vol: 0, loop: true, from: rnd(0, 20), lp: 6000 });
+  if (A.trafRec) A.trafRec.g.gain.setTargetAtTime(S.freeze ? .03 : (.05 + urban * .09) * (1 - coast * .9) * (1 - night * .3) * (S.myCar ? .7 : 1), n, 1);
+  if (!A.surfRec && coast > .05 && smp('surf')) A.surfRec = play('surf', A.surf.p, { vol: 0, loop: true, from: rnd(0, 20) });
+  if (A.surfRec) A.surfRec.g.gain.setTargetAtTime((S.freeze ? .4 : 1) * coast ** 1.4 * .5, n, .8);
   A.crowd.g.gain.setTargetAtTime(d === 'Downtown' || d === 'Midtown' ? (.012 + .02 * day) * (S.myCar ? .4 : 1) : 0, n, 1);
   A.crowd.f.frequency.setTargetAtTime(480 + Math.sin(t * .7) * 90 + Math.sin(t * 2.3) * 40, n, .3);
   const height = clamp((ly - 8) / 40, 0, 1), exposed = d === 'Coral Strand' || d === 'Sunreach Docks' || d === 'Palmera Heights' ? 1 : .35;
@@ -270,7 +341,7 @@ function ambTick(dt, cars, t, ly) {
   // surf: each wave builds and breaks every seven seconds or so
   const shore = clamp(1 - (172 - lz) / 110, 0, 1), wave = Math.pow(.5 + .5 * Math.sin(t * .9 + Math.sin(t * .23) * 2), 2.2);
   A.surf.p.positionX.value = lx; A.surf.p.positionY.value = 0; A.surf.p.positionZ.value = Math.max(lz + 20, 174);
-  A.surf.g.gain.setTargetAtTime(shore * (.05 + wave * .16), n, .25); A.surf.f.frequency.setTargetAtTime(500 + wave * 900, n, .3);
+  A.surf.g.gain.setTargetAtTime(shore * (.05 + wave * .16) * (A.surfRec ? .45 : 1), n, .25); A.surf.f.frequency.setTargetAtTime(500 + wave * 900, n, .3);
   if (S.freeze && !document.body.classList.contains('cine')) return;
   const tm = k => (T[k] -= dt) < 0, around = (r = 40) => { const a = Math.random() * 6.283, d = rnd(r * .4, r); return [lx + Math.cos(a) * d, lz + Math.sin(a) * d]; };
   const leafy = d === 'Palm Grove' || d === 'Palmera Heights' || d === 'Coral Strand' || parks.some(([cx, cz]) => Math.abs(lx - cx) < 40 && Math.abs(lz - cz) < 40);
@@ -378,7 +449,7 @@ export function audioTick(t, copDist, cam, cars = []) {
     if ((echoT -= dt) < 0) { echoT = .5; here = district(lx, lz); echo = ECHO[here] ?? .3; }
   }
   const n = now(), talk = speaking() ? 1 : 0;
-  engineTick(dt); trafficTick(dt, cars, t); feetTick(dt); ambTick(dt, cars, t, cam ? cam.position.y : 2); scoreTick();
+  radioTick(); engineTick(dt); trafficTick(dt, cars, t); feetTick(dt); ambTick(dt, cars, t, cam ? cam.position.y : 2); scoreTick();
   // voices duck everything else
   ambBus.gain.setTargetAtTime(talk ? .45 : 1, n, .2); musicBus.gain.setTargetAtTime(M.on ? (talk ? .28 : .5) : 0, n, .4); engBus.gain.setTargetAtTime(talk ? .45 : .8, n, .2);
   radioBus.gain.setTargetAtTime(S.myCar && S.station >= 0 && !S.freeze ? (talk ? .12 : .32) : 0, n, .3);
@@ -399,8 +470,32 @@ function drum(kind, t, vol) {
   f.type = kind === 'h' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'h' ? 7000 : 1800; const d = kind === 'h' ? .05 : kind === 'o' ? .18 : .16;
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(f); f.connect(g); g.connect(radioBus); s.start(t); s.stop(t + d + .02);
 }
+// ---------- recorded radio: tracks on two stations, streamed when the station is first tuned ----------
+// Sunreach FM plays tracks from David KBD's Pink Bloom pack (CC BY 4.0), Low Tide Radio a lo-fi track by
+// omfgdude (CC0); credits in assets/radio/README.md. Ironworks 104 stays synthesized. While a track is loading,
+// or if it fails, the synthesized station plays instead.
+const RADIO = [];
+function radioTick() {
+  const want = S.myCar && S.station >= 0 && !S.freeze && STATIONS[S.station].tracks ? S.station : -1;
+  for (let i = 0; i < STATIONS.length; i++) {
+    const r = RADIO[i];
+    if (i !== want) { if (r && !r.el.paused) r.el.pause(); continue; }
+    if (!r) {
+      const el = new Audio(), list = STATIONS[i].tracks; el.preload = 'auto';
+      // each station starts somewhere in its playlist, as if it had been on air all along
+      const st = RADIO[i] = { el, list, k: Math.floor(Math.random() * list.length), failed: 0 };
+      el.onended = () => { st.k = (st.k + 1) % list.length; el.src = list[st.k]; el.play().catch(() => { }); };
+      el.onerror = () => { if (++st.failed < list.length) { st.k = (st.k + 1) % list.length; el.src = list[st.k]; el.play().catch(() => { }); } };
+      try { ctx.createMediaElementSource(el).connect(radioBus); } catch (e) { st.failed = 99; }
+      el.src = list[st.k]; el.addEventListener('loadedmetadata', () => { if (!st.started) { st.started = true; el.currentTime = Math.random() * Math.max(0, el.duration - 30); } }, { once: true });
+    }
+    const st = RADIO[i]; if (st.failed < st.list.length && st.el.paused) st.el.play().catch(() => { });
+  }
+}
+// the recorded station is on air (so the sequencer stays quiet)
+const radioLive = () => { const r = RADIO[S.station]; return !!r && !r.el.paused && r.el.readyState >= 3 && r.failed < r.list.length; };
 function schedule() {
-  if (!ctx || !S.myCar || S.station < 0) { nextT = 0; return; }
+  if (!ctx || !S.myCar || S.station < 0 || radioLive()) { nextT = 0; return; }
   const st = STATIONS[S.station], sp = 60 / st.bpm / 4;
   if (nextT < ctx.currentTime) nextT = ctx.currentTime + .05;
   while (nextT < ctx.currentTime + .12) {

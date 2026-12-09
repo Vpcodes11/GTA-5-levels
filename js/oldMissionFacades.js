@@ -33,6 +33,8 @@ export const facadesShown = () => ({ art: far[0]?.visible, car: showcase?.visibl
 export function facadesTick(cam) {
   const d = Math.hypot(cam.x + 88, cam.z - 88), on = d < 300; // the middle of the row
   if (far.length && far[0].visible !== on) for (const m of far) m.visible = on;
+  // window frames and glass only within 110 m of their block: further off they are a few pixels each
+  if (on) for (const m of far) if (m.userData.bx !== undefined) m.visible = Math.hypot(cam.x - m.userData.bx, cam.z - m.userData.bz) < 110;
   if (showcase) showcase.visible = Math.hypot(cam.x - omStats.car.x, cam.z - omStats.car.z) < 120;
 }
 export async function initFacades() { if (!blockOn) return omStats; await load(); return buildOldMission(); }
@@ -41,8 +43,10 @@ export async function initFacades() { if (!blockOn) return omStats; await load()
 const o = new T.Object3D(), inst = new Map();
 function piece(root, name) {
   const n = root.getObjectByName(name); if (!n) return null;
-  // keep the piece's own rotation and scale (the kit turns its pieces upright and to face the street), drop its position
-  const list = []; n.updateMatrixWorld(true); const pos = new T.Vector3().setFromMatrixPosition(n.matrixWorld), inv = new T.Matrix4().makeTranslation(-pos.x, -pos.y, -pos.z);
+  // keep the piece's whole transform: tools/oldmission/build.mjs already moved each piece to the origin, so what is
+  // left in the node is its rotation and scale and the offset that undoes the mesh quantization (dropping that
+  // offset sank every panel 1.5 m and slid it half a panel along the wall)
+  const list = []; root.updateMatrixWorld(true); const inv = new T.Matrix4().copy(root.matrixWorld).invert();
   n.traverse(m => { if (m.isMesh) list.push({ geo: m.geometry, mat: m.material, local: new T.Matrix4().multiplyMatrices(inv, m.matrixWorld) }); });
   return list;
 }
@@ -52,10 +56,14 @@ function put(key, prims, m, tint) {
   inst.get(key).items.push([m.clone(), tint]);
 }
 function flush(scene) {
-  for (const [, { prims, items }] of inst) for (const p of prims) {
+  // one set of instanced meshes per block (keys start with the block's x), so each block is culled on its own;
+  // the wall and window panels lie flat on walls that already cast the building's shadow, so only the cornices,
+  // sill bands and props draw into the shadow map
+  for (const [key, { prims, items }] of inst) for (const p of prims) {
     const im = new T.InstancedMesh(p.geo, p.mat, items.length), mm = new T.Matrix4();
     items.forEach(([m, tint], i) => { im.setMatrixAt(i, mm.multiplyMatrices(m, p.local)); if (tint) im.setColorAt(i, tint); });
-    im.castShadow = !(p.mat.transparent); im.receiveShadow = true; scene.add(im); far.push(im);
+    im.castShadow = !p.mat.transparent && !/w_|i_/.test(key);
+    if (/i_/.test(key)) { const bl = BLOCKS.find(b => key.startsWith(b.cx + 'i_')); if (bl) { im.userData.bx = bl.cx; im.userData.bz = bl.cz; } } im.receiveShadow = true; scene.add(im); far.push(im);
     omStats.pieces += items.length; omStats.tris += items.length * (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3;
   }
 }
@@ -109,12 +117,12 @@ function buildOldMission() {
         const u = -len / 2 + (k + 1) * 3 * sx, px = fx + tx * u, pz = fz + tz * u;
         for (let j = 0; j < floors; j++) {
           const y = y0 + j * 3 * sy, kind = (k === 0 || k === n - 1) && n > 2 && j % 2 ? 'plain' : upper;
-          put('w_' + kind, W[kind], mat4(px, y, pz, ry, sx, sy, 1), tint);
-          if (I[kind]) put('i_' + kind, I[kind], mat4(px, y, pz, ry, sx, sy, 1));
+          put(cx + 'w_' + kind, W[kind], mat4(px, y, pz, ry, sx, sy, 1), tint);
+          if (I[kind]) put(cx + 'i_' + kind, I[kind], mat4(px, y, pz, ry, sx, sy, 1));
         }
-        if (!floors) put('w_plain', W.plain, mat4(px, y0, pz, ry, sx, h / 3, 1), tint);
-        put('dado', dado, mat4(px, y0, pz, ry, sx, .6, 1)); // a sill band at the first floor, above the shop signs
-        put('crown', crown, mat4(px, b.top - .62, pz, ry, sx, 1, 1));
+        if (!floors) put(cx + 'w_plain', W.plain, mat4(px, y0, pz, ry, sx, h / 3, 1), tint);
+        put(cx + 'dado', dado, mat4(px, y0, pz, ry, sx, .6, 1)); // a sill band at the first floor, above the shop signs
+        put(cx + 'crown', crown, mat4(px, b.top - .62, pz, ry, sx, 1, 1));
       }
       grime.push([fx + nx * .6, fz + nz * .6, ry, len]);
       // planters against the wall at both ends of a long street face
@@ -145,7 +153,7 @@ function buildOldMission() {
   if (parts.car) {
     const car = parts.car, bb = new T.Box3().setFromObject(car), c = bb.getCenter(new T.Vector3());
     const g = new T.Group(); car.position.set(-c.x, -bb.min.y, -c.z); g.add(car);
-    const x = cx + 9.5, z = cz + HB + 1.05; g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
+    const x = BLOCK.cx + 9.5, z = BLOCK.cz + HB + 1.05; g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
     car.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
     scene.add(g); omStats.tris += 107398; omStats.car = { x, z }; showcase = g;
     addBox({ x0: x - 2.5, x1: x + 2.5, z0: z - 1.05, z1: z + 1.05, top: 1.45 });

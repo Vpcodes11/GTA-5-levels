@@ -255,11 +255,11 @@ function trafficTick(dt, cars, t) {
     if (c.wait > 1.4 && !c.police && Math.random() < dt * .6 && (c.hornT || 0) < S.t) { c.hornT = S.t + rnd(4, 9); sfx('horn', c.x, c.z); }
   }
   busTick2(dt, cars);
-  // the nearest police car with its lights on carries the siren: wail when far, yelp when close
-  let cop = null, cd = 1e9; if (S.wanted > 0) for (const c of cars) if (c.police && !c.dead && c.driver) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < cd) { cd = d; cop = c; } }
+  // the nearest police car with its lights on (or ambulance or fire engine on a call) carries the siren: wail when far, yelp when close
+  let cop = null, cd = 1e9; for (const c of cars) if (((S.wanted > 0 && c.police) || c.siren) && !c.dead && c.driver) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < cd) { cd = d; cop = c; } }
   if (cop && cd < 220) {
     siren.p.positionX.value = cop.x; siren.p.positionY.value = 1.4; siren.p.positionZ.value = cop.z;
-    const yelp = cd < 35, f = yelp ? 700 + 500 * Math.abs(Math.sin(t * 9)) : 620 + 520 * (.5 - .5 * Math.cos(t * 1.6));
+    const fire = cop.siren === 'fire', yelp = cd < 35 && !fire, f = yelp ? 700 + 500 * Math.abs(Math.sin(t * 9)) : fire ? 330 + 460 * (.5 - .5 * Math.cos(t * .75)) : 620 + 520 * (.5 - .5 * Math.cos(t * 1.6));   // fire engines: a slow, deep mechanical wail
     siren.o.frequency.setTargetAtTime(f, n, .02); siren.g.gain.setTargetAtTime(S.freeze ? .015 : .05, n, .1);
   } else siren.g.gain.setTargetAtTime(0, n, .2);
 }

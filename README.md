@@ -56,6 +56,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/world.js` | City layout, roads, buildings, sky, day/night, collisions |
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
+| `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
 | `js/vehicleModels.js` | Loads the modelled sedan (also the police cruiser) and supercar from `assets/vehicles/` |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
 | `js/people.js` | Pedestrians and the player body |
@@ -72,7 +73,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

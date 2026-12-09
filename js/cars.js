@@ -132,8 +132,8 @@ export function makeCar(x, z, h, kind, color, sport) {
       const rim = new T.Mesh(rimGeo, rimMat); w.add(rim); piv.add(w); g.add(piv); wheels.push([piv, w, sz > 0]);
     }
   }
-  scene.add(g);
-  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
+  g.rotation.order = 'YXZ'; scene.add(g);
+  const c = { g, body, wheels, model, style, x, z, h, v: 0, steer: 0, kind, police, driver: kind !== 'parked', spin: 0, ai: null, stuck: 0, rev: 0, wait: 0, push: 0, hp: 100, dead: false, sa: 0, slip: 0, ax: 0, ay: 0, roll: 0, rv: 0, pitch: 0, pv: 0, maxV: sport ? 42 : style === 'suv' ? 31 : 34 };
   cars.push(c); place(c, 0); return c;
 }
 export function repaintCar(c, color) {
@@ -144,18 +144,44 @@ export function removeCar(c) { scene.remove(c.g); c.model?.dispose(); const i = 
 export function place(c, dt) {
   c.spin += c.v * dt / (c.model ? c.model.radius : .36); c.g.position.set(c.x, slabAt(c.x, c.z) ? .18 : c.z > CITY.z1 ? .02 : 0, c.z); c.g.rotation.y = c.h;
   for (const [p, w, f] of c.wheels) { p.rotation.y = f ? c.steer * .5 : 0; w.rotation.x = c.spin; }
+  // Body lean: the visual group rolls out of turns and pitches under braking and acceleration on a soft spring.
+  // Only the drawing tilts; the physics stays flat.
+  if (dt > 0) {
+    const tr = c.dead ? 0 : clamp(c.ay * .007, -.075, .075), tp = c.dead ? 0 : clamp(-c.ax * (c.ax > 0 ? .003 : .0042), -.04, .05), k = Math.min(dt, .05);
+    c.rv += ((tr - c.roll) * 70 - c.rv * 10) * k; c.roll += c.rv * k;
+    c.pv += ((tp - c.pitch) * 80 - c.pv * 11) * k; c.pitch += c.pv * k;
+    c.g.rotation.x = c.pitch; c.g.rotation.z = c.roll; c.g.position.y += Math.abs(c.roll) * .35;
+  }
   if (!c.dead && c.hp < 35 && Math.random() < dt * (c.hp < 15 ? 14 : 6)) smoke(c.x + Math.sin(c.h) * 1.8, 1.2, c.z + Math.cos(c.h) * 1.8, c.hp < 15);
   if (c.dead && Math.random() < dt * 3) smoke(c.x, 1.2, c.z, true);
 }
+// Arcade handling. The car travels along its heading minus a slip angle (c.sa): normally the tyres pull the
+// travel direction back onto the heading within a fraction of a second, but the handbrake (drift) lets the
+// rear step out, so the car slides sideways until it is caught with counter-steer. c.slip (0..1) says how
+// hard the tyres are sliding, for skid marks, smoke and tyre audio.
+// hand: true brakes hard (parked cars, frozen cutscenes); 'drift' is the player's handbrake.
 export function drive(c, thr, st, hand, dt, maxV) {
+  const v0 = c.v, drift = hand === 'drift', av = Math.abs(c.v);
   if (thr > 0) c.v += (c.v < 0 ? 26 : 12 * (1 - c.v / maxV) * (maxV > 36 ? 1.25 : 1)) * thr * dt;
   else if (thr < 0) c.v += (c.v > .5 ? -28 : -9 * (1 + c.v / 9)) * (-thr) * dt;
   else c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 3 * dt);
-  if (hand) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), 18 * dt);
+  if (hand) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (drift ? 6.5 : 18) * dt);
   c.steer += (st - c.steer) * (1 - Math.exp(-8 * dt));
-  const yr = clamp(c.steer * c.v / 3.2 * .62, -2.8, 2.8) / (1 + Math.abs(c.v) / 38) * (hand && Math.abs(c.v) > 6 ? 1.6 : 1);
-  c.h += yr * dt; c.x += Math.sin(c.h) * c.v * dt; c.z += Math.cos(c.h) * c.v * dt;
+  const yr = clamp(c.steer * c.v / 3.2 * .62, -2.8, 2.8) / (1 + Math.abs(c.v) / 38) * (hand && av > 6 ? (drift ? 1.9 : 1.6) : 1);
+  const dh = yr * dt; c.h += dh;
+  // tyre grip: strong normally, a little looser at speed, very loose on the handbrake
+  const grip = drift && av > 5 ? 1.3 : 10 - Math.min(av, 40) * .1;
+  c.sa = clamp((c.sa + dh) * Math.exp(-grip * dt), -1.3, 1.3);
+  if (av < 1.5) c.sa *= Math.exp(-6 * dt);
+  // sliding sideways scrubs speed
+  const ss = Math.abs(Math.sin(c.sa)); c.v -= c.v * ss * (drift ? .55 : 1.2) * dt;
+  const vh = c.h - c.sa; c.x += Math.sin(vh) * c.v * dt; c.z += Math.cos(vh) * c.v * dt;
   c.x = clamp(c.x, WORLD.x0 + 5, WORLD.x1 - 5); c.z = clamp(c.z, WORLD.z0 + 5, SHORE - 3);
+  // accelerations for the body lean, slip for the effects
+  if (dt > 0) { c.ax += ((c.v - v0) / dt - c.ax) * Math.min(1, dt * 12); c.ay = yr * c.v; }
+  const lock = thr < 0 && c.v > 14 ? .35 : 0, spin = thr > 0 && c.v > 0 && c.v < 7 && maxV > 30 && c === S.myCar ? .3 * (1 - c.v / 7) : 0;
+  const ts = Math.max(clamp((ss - .08) * 2.6, 0, 1) * Math.min(1, av / 7), lock, spin);
+  c.slip += (ts - c.slip) * Math.min(1, dt * 10);
 }
 export function damageCar(c, amt, byPlayer) {
   if (c.dead) return; c.hp -= amt;

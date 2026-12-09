@@ -20,10 +20,11 @@ import { loadVehicleModels } from './vehicleModels.js';
 import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 import { initActivities, activitiesTick, activityBlips } from './activities.js';
+import { initSkids, skidTick, skidsFrame } from './skids.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initMissions(); initActivities(); initHUD();
+buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initMissions(); initActivities(); initHUD();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High' };
@@ -134,7 +135,8 @@ function inCar(dt) {
   if (S.playing && !S.freeze && !S.shopOpen) { thr = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + S.joy.y; st = (K.KeyA || K.ArrowLeft ? 1 : 0) - (K.KeyD || K.ArrowRight ? 1 : 0) - S.joy.x; }
   thr = clamp(thr, -1, 1); st = clamp(st, -1, 1);
   if (c.dead) { thr = 0; }
-  for (let s = 0; s < 2; s++) { drive(c, thr, st, K.Space || S.hand || S.freeze, dt / 2, c.maxV); carStatic(c); }
+  const hb = S.freeze ? true : K.Space || S.hand ? 'drift' : false;
+  for (let s = 0; s < 2; s++) { drive(c, thr, st, hb, dt / 2, c.maxV); carStatic(c); }
   S.pos.set(c.x, 0, c.z); $('prompt').hidden = true;
   if (S.useQ && Math.abs(c.v) < 6 && !S.freeze) exitCar(false);
 }
@@ -171,7 +173,12 @@ function step(dt) {
     if ((c.ai || c.race) && c.driver && !c.dead) aiCar(c, dt); else if (c.v !== 0) drive(c, 0, 0, true, dt, 0);
     if (c.v !== 0) carStatic(c);
   }
-  carPairs(); for (const c of cars) { place(c, dt); if ((c.driver && !c.dead) || Math.abs(c.v) > 3) hitPeds(c); }
+  carPairs(); skidsFrame(dt);
+  const P0 = plPos();
+  for (const c of cars) {
+    place(c, dt); if ((c.driver && !c.dead) || Math.abs(c.v) > 3) hitPeds(c);
+    if ((c.slip > .3 || c._sk?.on) && Math.abs(c.x - P0.x) < 120 && Math.abs(c.z - P0.z) < 120) skidTick(c, dt);
+  }
   for (const p of peds) pedTick(p, dt);
   if (!cineOn()) agentsTick(dt);
   if (S.playing) {
@@ -189,15 +196,16 @@ function step(dt) {
   else if (aim) tmp.set(S.pos.x + Math.cos(S.yaw) * .95, S.pos.y + 1.6, S.pos.z - Math.sin(S.yaw) * .95);
   else tmp.set(S.pos.x, S.pos.y + 1.6, S.pos.z);
   camT.lerp(tmp, 1 - Math.exp(-(c ? 14 : aim ? 20 : 10) * dt));
-  if (c && S.lookIdle > 1.2 && c.v > 2) { S.yaw += wrap(c.h + Math.PI - S.yaw) * (1 - Math.exp(-2.5 * dt)); S.pitch += (.24 - S.pitch) * (1 - Math.exp(-2 * dt)); }
-  const want = c ? 8.5 + Math.abs(c.v) * .06 : aim ? 3.3 : (Math.hypot(S.vel.x, S.vel.z) > 6 ? 6.2 : 5.4);
+  const sp = c ? Math.min(Math.abs(c.v), 42) / 42 : 0;
+  if (c && S.lookIdle > 1.2 && c.v > 2) { S.yaw += wrap(c.h - c.sa * .6 + Math.PI - S.yaw) * (1 - Math.exp(-(2.2 + sp * 1.5) * dt)); S.pitch += (.24 - sp * .07 - S.pitch) * (1 - Math.exp(-2 * dt)); }
+  const want = c ? 8.3 + sp * sp * 3.4 : aim ? 3.3 : (Math.hypot(S.vel.x, S.vel.z) > 6 ? 6.2 : 5.4);
   S.camDist += (want - S.camDist) * (1 - Math.exp(-(aim ? 10 : 3) * dt));
   off.set(Math.sin(S.yaw) * Math.cos(S.pitch), Math.sin(S.pitch), Math.cos(S.yaw) * Math.cos(S.pitch));
   let dist = S.camDist;
   for (let s = 1; s <= 24; s++) { tmp.copy(camT).addScaledVector(off, S.camDist * s / 24); if (solid(tmp) || tmp.y < .3) { dist = Math.max(.8, S.camDist * (s - 1) / 24); break; } }
   camera.position.copy(camT).addScaledVector(off, dist); camera.lookAt(camT);
   if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * 1.5); camera.position.x += R(-1, 1) * S.shake * .3; camera.position.y += R(-1, 1) * S.shake * .3; }
-  const fov = aim ? 48 : 62 + (c ? Math.min(Math.abs(c.v), 36) * .35 : 0);
+  const fov = aim ? 48 : 62 + sp * 13;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   cineTick(dt, camera);
   sky.position.copy(camera.position);

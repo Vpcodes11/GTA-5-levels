@@ -11,8 +11,9 @@ const H = require(process.env.HARNESS || './harness.js');
     for (let i = 0; i < 3600; i++) { __game.step(.033); for (const p of __game.peds) { const k = p.state === 'idle' ? p.idle.kind : null; if (k && prev.get(p) !== k && k in seen) seen[k]++; prev.set(p, k); } }
     return seen; }));
   // a chat: bring two people together on one block if none is going on near the camera
-  const chat = await ev(() => { let a = __game.peds.find(p => p.state === 'idle' && p.idle.kind === 'talk' && p.rig);
-    if (!a) return null; window.__A = a; view(a, 1.2, 3.2); run(30); return [a.idle.kind, !!a.idle.partner]; });
+  const chat = await ev(async () => { let a = __game.peds.find(p => p.state === 'idle' && p.idle.kind === 'talk' && p.rig);
+    if (!a) { const P = await import('/js/people.js'), w = __game.peds.filter(p => p.state === 'walk' && p.rig); a = w[0]; const o = w.find(p => p !== a && p.b === a.b) || w[1];
+      o.b = a.b; o.s = a.s + 1.2; o.ox = a.ox; o.oz = a.oz; P.startChat(a, o); } window.__A = a; view(a, 1.2, 3.2); run(30); return [a.idle.kind, !!a.idle.partner]; });
   L('chat', chat); await p.screenshot({ path: out + '/crowd_chat.png', timeout: 240000 });
   const call = await ev(async () => { const P = await import('/js/people.js'), c = __game.peds.find(p => p.state === 'walk' && p.rig); P.startIdle(c, null, 20); c.idle.kind = 'call';
     run(30); view(c, .7, 2.6); return c.idle?.kind; });

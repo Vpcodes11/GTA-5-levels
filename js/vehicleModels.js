@@ -17,7 +17,7 @@ const specs = {
 };
 
 // Original Sunreach Bay bodies (tools/vehicles/build_vehicle.py) on CarConcept wheels (CC BY 4.0); credits in assets/vehicles/README.md
-for (const [key, name] of [['suv', 'Sunreach SUV'], ['pickup', 'Sunreach pickup'], ['van', 'Sunreach courier van']])
+for (const [key, name] of [['suv', 'Sunreach SUV'], ['pickup', 'Sunreach pickup'], ['van', 'Sunreach courier van'], ['hatch', 'Sunreach hatchback']])
   specs[key] = { file: 'sunreach-' + key + '.glb', name, yaw: 0, tire: /^Wheel(Front|Rear)(L|R)Tire/, paint: 'Paint',
     wheelPart: /^Wheel(Front|Rear)(L|R)/, fixedPart: /BrakePad/ };
 
@@ -99,7 +99,7 @@ function addBatches(group, batches) {
 }
 
 // The traffic mix: styles whose model has loaded, by weight. Police and race cars choose their own.
-const MIX = { sedan: .42, taxi: .14, suv: .2, pickup: .12, van: .12 };
+const MIX = { sedan: .34, taxi: .14, suv: .18, pickup: .11, van: .11, hatch: .12 };
 export function trafficStyle() {
   const ok = Object.keys(MIX).filter(k => templates[k === 'taxi' ? 'sedan' : k]);
   if (!ok.length) return Math.random() < .28 ? 'suv' : 'sedan';

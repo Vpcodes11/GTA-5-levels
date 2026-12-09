@@ -10,9 +10,9 @@ The GLBs are unchanged. The game builds wheel pivots and paint controls on
 load. The police cruiser uses the sedan with original Sunreach Bay door
 graphics and the game's animated light bar.
 
-## SUV, pickup and courier van
+## SUV, pickup, courier van and hatchback
 
-`sunreach-suv.glb`, `sunreach-pickup.glb` and `sunreach-van.glb` have original bodies
+`sunreach-suv.glb`, `sunreach-pickup.glb`, `sunreach-van.glb` and `sunreach-hatch.glb` (a compact five-door, added to the traffic mix at 12%) have original bodies
 made for Sunreach Bay with `tools/vehicles/build_vehicle.py` (Blender), including the
 invented Coastline Couriers livery. Their tyres, rims and brakes come from
 [CarConcept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept)

@@ -30,10 +30,11 @@ const LOOKS = { Rico: [0xc8312b, 0x2b2b33, 0xb97c55, 0x111111, 0], Dee: [0x2b2b3
 const SLOT = { Rico: 'rico', Dee: 'dee', 'Officer Hale': 'cop', 'Captain Ortega': 'cop' };
 const actors = [];
 function actor(who, x, z) {
-  const L = LOOKS[who], p = person(L[0], L[1], L[2], L[3], true, L[4]), pm = pedModels();
-  if (!upgrade(p, SLOT[who]) && pm.length) upgrade(p, pm[who.length % pm.length]);
-  Object.assign(p, { who, x, z, y: ground(x, z, .5) }); p.g.position.set(x, p.y, z); actors.push(p); return p;
+  const L = LOOKS[who], p = person(L[0], L[1], L[2], L[3], true, L[4]);
+  dress(p, who); Object.assign(p, { who, x, z, y: ground(x, z, .5) }); p.g.position.set(x, p.y, z); actors.push(p); return p;
 }
+// The real character model for an actor, once the models have loaded (an actor made earlier is a box until then).
+function dress(p, who) { const pm = pedModels(); return upgrade(p, SLOT[who]) || (pm.length > 0 && upgrade(p, pm[who.length % pm.length])); }
 function dropActor(p) { if (!p) return; scene.remove(p.g); const i = actors.indexOf(p); if (i >= 0) actors.splice(i, 1); }
 const faceTo = (p, x, z) => { p.g.rotation.y = Math.atan2(x - p.x, z - p.z); };
 // The giver stands beside the marker, on the sidewalk rather than in the road.
@@ -503,6 +504,7 @@ export function missionTick(dt, t) {
   giverTick(d, P0);
   const who = cineSpeaker();
   for (const p of actors) {
+    if (!p.rig) dress(p, p.who);
     animate(p, p.spd || 0, false, dt, false, 0);
     p.talkW = (p.talkW || 0) + ((who === p.who ? 1 : 0) - (p.talkW || 0)) * Math.min(1, dt * 5);
     if (p.rig && p.talkW > .01) rigTalk(p.rig, dt, p.talkW);

@@ -4,6 +4,7 @@ const H = require(process.env.HARNESS || './harness.js');
 (async () => {
   const { b, p, errs } = await H.open({ q: '?q=high' }); const out = process.argv[2] || '.';
   const ev = (f, a) => p.evaluate(f, a);
+  await p.waitForFunction(() => window.__chars, null, { timeout: 120000 }); // the character models
   await ev(async () => {
     const g = __game; window.CS = await import('/js/cutscene.js'); window.Q = await import('/js/quality.js');
     window.run = n => { for (let i = 0; i < n; i++) g.step(.033); };

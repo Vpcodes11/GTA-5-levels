@@ -14,11 +14,12 @@ export const WEAPONS = [
   { name: 'SMG', dmg: 18, rate: .085, auto: true, spread: .026, key: 'smg', snd: 'smg' },
 ];
 export const agents = [];
-export function spawnAgent(team, x, z) {
-  const cop = team === 'cop';
+// look: the model slot to wear, when it differs from the team (Hale's off-duty cops fight on the gang's side)
+export function spawnAgent(team, x, z, look = team) {
+  const cop = look === 'cop';
   const p = person(cop ? 0x23406e : pick([0x2a7a7a, 0x1f5f5f, 0x2d6a8a]), cop ? 0x1a2238 : 0x34302a, pick(SKIN), 0x111111, false, cop ? 0x1a2a4a : 0xc0392b);
-  p.gun.visible = true; upgrade(p, team);
-  Object.assign(p, { team, x, z, y: ground(x, z, .5), hp: cop ? 100 : 80, state: 'go', fireT: R(.8, 1.6), face: 0, life: 0, alert: false });
+  p.gun.visible = true; upgrade(p, look);
+  Object.assign(p, { team, x, z, y: ground(x, z, .5), hp: team === 'cop' ? 100 : 80, state: 'go', fireT: R(.8, 1.6), face: 0, life: 0, alert: false });
   p.g.position.set(x, p.y, z); agents.push(p); return p;
 }
 export function removeAgent(a) { scene.remove(a.g); const i = agents.indexOf(a); if (i >= 0) agents.splice(i, 1); }

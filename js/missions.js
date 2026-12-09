@@ -24,8 +24,9 @@ const alive = list => list.filter(a => a.state !== 'down' && a.hp > 0).length;
 
 // ---------- the cast: mission givers at their markers, and people in cutscenes ----------
 // Each named character uses its own model slot if one is loaded (rico, dee, cop), else a pedestrian model, else the box body.
-const LOOKS = { Rico: [0xc8312b, 0x2b2b33, 0xb97c55, 0x111111, 0], Dee: [0x2b2b33, 0x1f2a44, 0x8d5a3b, 0x6b4a2b, 0x111111], 'Officer Hale': [0x23406e, 0x1a2238, 0xf1c8a4, 0x888888, 0x1a2a4a] };
-const SLOT = { Rico: 'rico', Dee: 'dee', 'Officer Hale': 'cop' };
+const LOOKS = { Rico: [0xc8312b, 0x2b2b33, 0xb97c55, 0x111111, 0], Dee: [0x2b2b33, 0x1f2a44, 0x8d5a3b, 0x6b4a2b, 0x111111], 'Officer Hale': [0x23406e, 0x1a2238, 0xf1c8a4, 0x888888, 0x1a2a4a],
+  Nico: [0xd9a441, 0x3b3b40, 0xc68e62, 0x2a1d14, 0], 'Captain Ortega': [0x1d2c4a, 0x161c2c, 0x9c6b48, 0x2a2a2a, 0x10182a] };
+const SLOT = { Rico: 'rico', Dee: 'dee', 'Officer Hale': 'cop', 'Captain Ortega': 'cop' };
 const actors = [];
 function actor(who, x, z) {
   const L = LOOKS[who], p = person(L[0], L[1], L[2], L[3], true, L[4]), pm = pedModels();
@@ -68,6 +69,15 @@ const TAIL = path([[1, 6], [3, 6], [3, 4], [5, 4], [5, 6]]).concat([{ x: 140, z:
 const VAN_LOOP = path([[2, 4], [2, 2], [5, 2], [5, 4]]), FLEE = path([[4, 6], [4, 3], [7, 3], [7, 6]]);
 const GUARDS = [[116.6, -40], [116.6, -56], [124, -59.4], [134, -59.4], [116.6, -30], [103.4, -50]];
 const CREW = [[138, 122], [146, 128], [154, 122], [142, 134], [152, 132], [160, 127]];
+// Act 3 places and routes: the docks, Ironworks, the beach by the Ferris wheel, Palmera Heights
+const VAN_AT = { x: 240, z: 148 }, DROP = { x: 198, z: -132 }, NICO_AT = { x: 60, z: 138 }, NICO_CAR = { x: -44, z: 112.9 };
+const AMBUSH = [[190.5, -120], [190.5, -142], [205.5, -126], [205.5, -148], [198, -168], [198, -97]];
+const NICO_RUN = [{ x: 40, z: 134 }, { x: 15, z: 131 }, { x: -12, z: 127 }, { x: -34, z: 120 }, { x: -44, z: 116 }];
+const NICO_LOOP = path([[2, 6], [2, 3], [0, 3], [0, 6]]);
+const VILLA = { x: 44, z: -176 }, VILLA_CASH = { x: 44, z: -164.7 }, PIER = { x: 210, z: 182 };
+const VILLA_GUARDS = [[32.5, -187], [55.5, -187], [32.5, -165], [55.5, -165], [40, -159], [48, -159]];
+const YARD = { x: 240, z: 150 }, HALE_AT = { x: 276, z: 112.9 }, HALE_LOOP = path([[9, 6], [9, 3], [11, 3], [11, 6]]);
+const DOCK_CREW = [[196, 150], [226, 152], [262, 150], [290, 150], [210, 192], [210, 218], [300, 200], [300, 226]];
 let ledger, bag;
 
 export const MISSIONS = [
@@ -230,7 +240,106 @@ export const MISSIONS = [
     },
     cleanup(m) { clearAgents('gang'); dropActor(m.rico); for (const p of m.cast || []) dropActor(p); if (m.cop) removeCar(m.cop); if (m.car) { m.car.keep = false; m.car.race = null; } },
   },
+  // ---------- Act 3: Officer Hale wants Rico's place, and the ledger pages that name him ----------
+  {
+    name: 'New Management', start: { x: 110, z: 119.5 }, giver: 'Officer Hale', reward: 8000,
+    intro: [['Officer Hale', 'Rico’s finished, and this bay still owes somebody. That somebody is me now.'],
+      ['Officer Hale', 'A van came in at the docks tonight. White one, by the cranes. Bring it to the Ironworks yard.'],
+      ['Officer Hale', 'Ninety seconds once you’re in it, and don’t scratch the cargo. Do this and your file stays closed.']],
+    begin(m) { m.van = carOf('suv', VAN_AT.x, VAN_AT.z, Math.PI, 0xe9e6df); m.van.hp = 160; m.step = 0; m.time = 90; },
+    tick(m, dt) {
+      const v = m.van, P = plPos();
+      if (m.step === 0) {
+        if (v.dead) return fail('The van was wrecked.');
+        obj('Get the white van at the docks.', { x: v.x, z: v.z });
+        if (S.myCar === v) { m.step = 1; say('Officer Hale', 'The clock is running.', 3); }
+      } else if (m.step === 1) {
+        if (v.dead || v.hp < 70) return fail('The cargo is ruined.');
+        if (S.myCar !== v) return obj('Get back in the van!', { x: v.x, z: v.z });
+        m.time -= dt; if (m.time <= 0) return fail('Too slow. Hale’s buyer left.');
+        obj('Take the van to the Ironworks yard. ' + Math.ceil(m.time) + ' s · cargo ' + Math.round((v.hp - 70) / .9) + '%', DROP);
+        if (near(v, DROP, 7) && Math.abs(v.v) < 7) { m.step = 2; ambush(m); }
+      } else if (m.step === 3) {
+        const left = alive(m.gang); obj('It’s a setup! Take out the Saltdogs: ' + left + ' left.', DROP);
+        if (!left) { m.step = 4; say('Dee', 'I heard the shooting on the radio. Hale sold you to the Saltdogs. Come to the hideout.', 6); }
+      } else if (m.step === 4) {
+        if (S.wanted > 0) return obj('Lose the police.');
+        obj('Meet Dee at the hideout.', HIDE_FOOT); if (near(P, HIDE_FOOT, 4)) pass(m);
+      }
+    },
+    cleanup(m, failed) { clearAgents('gang'); if (m.van) { m.van.keep = false; if (failed && !m.van.dead && S.myCar !== m.van) removeCar(m.van); } },
+  },
+  {
+    name: 'The Informant', start: { x: -103.4, z: 60 }, giver: 'Dee', reward: 6000,
+    intro: [['Dee', 'Hale tried to get you killed. That means he’s scared of us.'], ['Dee', 'I kept the ledger pages with his name on them. He wants them back, and he wants us gone.'],
+      ['Dee', 'His bagman Nico collects for him by the Ferris wheel. Catch him and make him talk. Alive.']],
+    begin(m) { m.nico = actor('Nico', NICO_AT.x, NICO_AT.z); m.nc = carOf('sedan', NICO_CAR.x, NICO_CAR.z, -Math.PI / 2, 0x3f5d46); m.nc.hp = 160; m.step = 0; m.i = 0; m.far = 0; },
+    tick(m, dt) {
+      const P = plPos(), n = m.nico;
+      if (m.step === 0) {
+        faceTo(n, 60, 152); obj('Find Nico by the Ferris wheel.', { x: n.x, z: n.z });
+        if (near(P, n, 24)) { m.step = 1; say('Dee', 'He’s seen you! Don’t let him reach his car!', 4); }
+      } else if (m.step === 1) {
+        const w = NICO_RUN[m.i], dx = w.x - n.x, dz = w.z - n.z, d = Math.hypot(dx, dz);
+        if (d < .8) {
+          m.i++;
+          if (m.i >= NICO_RUN.length) { dropActor(n); m.nico = null; m.step = 2; Object.assign(m.nc, { race: { cps: NICO_LOOP, i: 0, skill: .85 } }); say('Dee', 'He made it to his car. Ram him off the road, but don’t kill him!', 5); return; }
+        } else { const st = Math.min(7.4 * dt, d); n.x += dx / d * st; n.z += dz / d * st; n.y = ground(n.x, n.z, .5); n.g.position.set(n.x, n.y, n.z); n.g.rotation.y = Math.atan2(dx, dz); n.spd = 7.4; }
+        const dp = Math.hypot(P.x - n.x, P.z - n.z);
+        if (S.myCar && dp < 3) { if (Math.abs(S.myCar.v) > 5) return fail('You ran Nico down. So much for talking.'); return caught(m); }
+        if (!S.myCar && dp < 1.8) return caught(m);
+        obj('Catch Nico before he reaches his car.', { x: n.x, z: n.z, noMk: true });
+      } else if (m.step === 2) {
+        const c = m.nc; if (c.race && c.race.i >= NICO_LOOP.length) c.race.i = 0;
+        if (c.dead) return fail('Nico died in the crash, and the lead died with him.');
+        if (c.hp < 80) return caught(m);
+        m.far = Math.hypot(c.x - P.x, c.z - P.z) > 180 ? m.far + dt : 0; if (m.far > 10) return fail('Nico got away.');
+        obj('Stop Nico’s car. Ram it until it stalls.', { x: c.x, z: c.z, noMk: true });
+      }
+    },
+    cleanup(m) { dropActor(m.nico); for (const p of m.cast || []) dropActor(p); if (m.nc) { m.nc.keep = false; m.nc.race = null; } },
+  },
+  {
+    name: 'Hill Money', start: { x: -103.4, z: 60 }, giver: 'Dee', reward: 9000,
+    intro: [['Dee', 'Nico was telling the truth. Hale has a villa up in Palmera Heights, in his dead cousin’s name.'],
+      ['Dee', 'Off-duty cops guard it for him. The money by the pool is everything Hale skimmed off Rico.'], ['Dee', 'Take it, lose whoever follows you, and meet me on the pier at the docks.']],
+    begin(m) { m.step = 0; },
+    tick(m) {
+      const P = plPos();
+      if (m.step === 0) { obj('Go to Hale’s villa in Palmera Heights.', VILLA); if (near(P, VILLA, 55)) { m.step = 1; m.gang = VILLA_GUARDS.map(([x, z], i) => spawnAgent('gang', x, z, i % 2 ? 'cop' : 'gang')); } }
+      else if (m.step === 1) { const left = alive(m.gang); obj('Take out Hale’s guards: ' + left + ' left.', VILLA); if (!left) { m.step = 2; bag.position.set(VILLA_CASH.x, .6, VILLA_CASH.z); bag.visible = true; } }
+      else if (m.step === 2) {
+        obj('Grab the money by the pool.', VILLA_CASH);
+        if (near(P, bag.position, S.myCar ? 3.5 : 1.8)) { m.step = 3; bag.visible = false; sfx('cash'); S.wanted = Math.max(S.wanted, 3); S.escape = 0; renderStars(); say('Dee', 'That’s the silent alarm. Every cop on Hale’s payroll is coming. Lose them.', 5); }
+      } else if (S.wanted > 0) obj('Lose the police.');
+      else { obj('Meet Dee on the pier at the docks.', PIER); if (near(P, PIER, 5)) { m.step = 4; pierScene(m); } }
+    },
+    cleanup(m, failed) { bag.visible = false; for (const p of m.cast || []) dropActor(p); if (failed) clearAgents('gang'); },
+  },
+  {
+    name: 'Harbor Lights', start: { x: 186, z: 128 }, giver: 'Dee', reward: 20000,
+    intro: [['Dee', 'I told Hale the money and the pages are out here on the docks. He’s on his way.'],
+      ['Dee', 'He won’t come alone. His crooked cops will be all over the container yard.'], ['Dee', 'Clear the yard, then stop Hale. I have one more call to make.']],
+    begin(m) {
+      S.hour = 21.5; fade(); m.gang = DOCK_CREW.map(([x, z], i) => spawnAgent('gang', x, z, i % 3 ? 'cop' : 'gang'));
+      m.hc = makeCar(HALE_AT.x, HALE_AT.z, -Math.PI / 2, 'police'); Object.assign(m.hc, { police: false, kind: 'traffic', keep: true, ai: null, hp: 200 }); m.step = 0; m.far = 0;
+    },
+    tick(m, dt) {
+      const c = m.hc, P = plPos();
+      if (m.step === 0) {
+        const left = alive(m.gang); obj('Clear Hale’s men off the docks: ' + left + ' left.', YARD);
+        if (left <= 2 || c.hp < 200) { m.step = 1; c.race = { cps: HALE_LOOP, i: 0, skill: 1 }; say('Dee', 'Hale is running for his cruiser! Don’t let him leave the port!', 5); }
+      } else if (m.step === 1) {
+        if (c.race && c.race.i >= HALE_LOOP.length) c.race.i = 0;
+        if (c.dead || c.hp < 70) { m.step = 2; return ending(m); }
+        m.far = Math.hypot(c.x - P.x, c.z - P.z) > 180 ? m.far + dt : 0; if (m.far > 10) return fail('Hale got away.');
+        obj('Stop Hale. Wreck his cruiser.', { x: c.x, z: c.z, noMk: true });
+      }
+    },
+    cleanup(m) { clearAgents('gang'); if (m.lamp) scene.remove(m.lamp); for (const p of m.cast || []) dropActor(p); if (m.cop) removeCar(m.cop); if (m.hc) { m.hc.keep = false; m.hc.race = null; } },
+  },
 ];
+export const ACTS = [0, 4, 8];
 
 // Loose Ends: Rico parks on the strand and a police car pulls up to meet him.
 function meetScene(m) {
@@ -267,11 +376,62 @@ function finale(m) {
   playCine(shots, () => { fade(); if (cur === m) pass(m); });
 }
 
+// New Management: the van stops in the yard, Hale calls, and the Saltdogs step out of the shadows.
+function ambush(m) {
+  const v = m.van; v.v = 0; m.gang = AMBUSH.map(([x, z]) => spawnAgent('gang', x, z)); for (const a of m.gang) a.alert = true;
+  const fx = Math.sin(v.h), fz = Math.cos(v.h), px = Math.cos(v.h), pz = -Math.sin(v.h);
+  playCine([
+    { cam: [v.x + px * 9 + fx * 6, 3.2, v.z + pz * 9 + fz * 6], look: [v.x, 1.2, v.z], line: ['Officer Hale', 'Nothing personal, kid. The Saltdogs wanted whoever robbed their money van.'] },
+    { cam: [v.x - px * 7 - fx * 10, 4.5, v.z - pz * 7 - fz * 10], to: [v.x - px * 4 - fx * 8, 3.5, v.z - pz * 4 - fz * 8], look: [AMBUSH[0][0], 1.2, AMBUSH[0][1]], line: ['Officer Hale', 'I sold them you. The van was empty.'] },
+  ], () => { if (cur === m) m.step = 3; });
+}
+// The Informant: Nico gives up Hale's villa.
+function caught(m) {
+  m.step = 3; let N;
+  if (m.nico) { N = { x: m.nico.x, z: m.nico.z }; m.nico.spd = 0; }
+  else { const c = m.nc; c.race = null; c.driver = false; c.v = 0; N = { x: c.x + Math.cos(c.h) * 2.2, z: c.z - Math.sin(c.h) * 2.2 }; m.nico = actor('Nico', N.x, N.z); }
+  if (S.myCar) { S.myCar.v = 0; exitCar(true); }
+  const P = { x: S.pos.x, z: S.pos.z }; faceTo(m.nico, P.x, P.z); S.face = Math.atan2(N.x - P.x, N.z - P.z); pl.g.rotation.y = S.face; S.vel.set(0, 0, 0);
+  playCine(talkShots(P, { x: N.x, z: N.z, who: 'Nico' }, [['Nico', 'Okay! Okay! I just carry the bags, I swear!'], ['Dee', 'Then tell us where the bags go, Nico.'],
+    ['Nico', 'A villa up in Palmera Heights. Hale keeps the money there. Off-duty cops watch it at night.'], ['Dee', 'Let him go. Nico, if Hale hears about this, we’ll know who told him.']]),
+  () => { dropActor(m.nico); m.nico = null; if (cur === m) pass(m); });
+}
+// Hill Money: Dee waits on the pier.
+function pierScene(m) {
+  if (S.myCar) { S.myCar.v = 0; exitCar(true); }
+  const P = { x: S.pos.x, z: S.pos.z }, D = { x: PIER.x + 1.5, z: PIER.z + 3.5, who: 'Dee' }, dee = actor('Dee', D.x, D.z); m.cast = [dee]; faceTo(dee, P.x, P.z);
+  S.face = Math.atan2(D.x - P.x, D.z - P.z); pl.g.rotation.y = S.face; S.vel.set(0, 0, 0);
+  playCine(talkShots(P, D, [['Dee', 'That’s Hale’s whole retirement in one bag.'], ['Dee', 'He’ll come for it, and for the pages. Here, on the docks, where he thinks nobody is watching.'],
+    ['Dee', 'Let him come. This time we pick the ground.']]), () => { fade(); if (cur === m) pass(m); });
+}
+// Harbor Lights: Hale is finished, Captain Ortega makes the arrest, and the bay at night.
+function ending(m) {
+  const c = m.hc; c.race = null; c.driver = false; c.v = 0; clearWanted(); clearAgents('gang');
+  const fx = Math.sin(c.h), fz = Math.cos(c.h), px = Math.cos(c.h), pz = -Math.sin(c.h);
+  let shots;
+  if (c.dead) shots = [{ cam: [c.x + px * 12 - fx * 8, 4.5, c.z + pz * 12 - fz * 8], to: [c.x + px * 8, 3, c.z + pz * 8], look: [c.x, 1, c.z], line: ['Dee', 'Hale’s gone. And his pages go to someone who will actually use them.'] }];
+  else {
+    const Hl = { x: c.x + px * 2.2, z: c.z + pz * 2.2, who: 'Officer Hale' }, O = { x: Hl.x + px * 3.4 + fx, z: Hl.z + pz * 3.4 + fz, who: 'Captain Ortega' };
+    const hale = actor('Officer Hale', Hl.x, Hl.z), ort = actor('Captain Ortega', O.x, O.z); faceTo(hale, O.x, O.z); faceTo(ort, Hl.x, Hl.z); ort.g.visible = false; m.cast = [hale, ort];
+    m.cop = makeCar(O.x + px * 4 - fx * 2, O.z + pz * 4 - fz * 2, c.h + Math.PI / 2, 'police'); Object.assign(m.cop, { driver: false, kind: 'parked', unloaded: true }); m.cop.g.visible = false;
+    shots = talkShots(O, Hl, [['Officer Hale', 'You think this ends with me? Half the department eats from this bay.'], ['Dee', 'Not anymore. Somebody else has your pages now.'],
+      ['Captain Ortega', 'Every payoff, Hale. Your name, your badge number, your villa on the hill.'], ['Officer Hale', 'Dee… you sold me out too?'],
+      ['Dee', 'Same lesson Rico learned. Always have a buyer.'], ['Captain Ortega', 'You two, I never saw you tonight. Keep this bay quiet and we never meet again.']]);
+    shots[3].run = () => { ort.g.visible = true; m.cop.g.visible = true; sfx('door'); };
+    // a work light from the container yard, so the night scene reads
+    m.lamp = new T.PointLight(0xffe2b8, 60, 22, 1.6); m.lamp.position.set((Hl.x + O.x) / 2 - fx * 4, 5, (Hl.z + O.z) / 2 - fz * 4); scene.add(m.lamp);
+  }
+  shots.push({ run: () => { fade(); if (m.lamp) { scene.remove(m.lamp); m.lamp = null; } for (const p of m.cast || []) p.g.visible = false; banner('THE END', 'Sunreach Bay is quiet again, and it answers to you and Dee.', '#ffd23f', 7); },
+    cam: [176, 12, 112], to: [160, 22, 96], look: [300, 18, 246], look2: [60, 20, 152], dur: 8, fov: 50 });
+  playCine(shots, () => { fade(); if (cur === m) pass(m); });
+}
+
 function pass(m) {
   const d = MISSIONS[S.missionIdx]; S.money += d.reward; money$();
   banner('MISSION PASSED', '+$' + d.reward.toLocaleString('en-US'), '#8ee07a', 4.5); sfx('pass');
   if (d.cleanup) d.cleanup(m, false); cur = null; S.missionIdx++; save();
   if (S.missionIdx >= MISSIONS.length) setTimeout(() => toast('Every job done. The city is yours to roam.'), 5000);
+  else if (S.missionIdx === ACTS[2]) setTimeout(() => toast('Act 3: Officer Hale wants to meet you on Coral Strand.'), 5000);
 }
 function fail(reason) { failMission(reason, 0); }
 export function failMission(reason, delay = 0) {
@@ -279,6 +439,7 @@ export function failMission(reason, delay = 0) {
   setTimeout(() => { banner('MISSION FAILED', reason, '#ff7a35', 4); sfx('fail'); }, delay);
 }
 export const missionActive = () => !!cur;
+export const missionState = () => cur;
 
 // ---------- gun shop ----------
 const ITEMS = [
@@ -339,7 +500,7 @@ export function missionTick(dt, t) {
   objText = ''; objTarget = null;
   const d = MISSIONS[S.missionIdx], P0 = S.myCar || S.pos;
   giverTick(d, P0);
-  for (const p of actors) animate(p, 0, false, dt, false, 0);
+  for (const p of actors) animate(p, p.spd || 0, false, dt, false, 0);
   if (cur) { if (cur.ready && !cineOn()) d.tick(cur, dt); }
   else if (d && !S.activity) {
     startMk.visible = true; startMk.position.set(d.start.x, .02, d.start.z);

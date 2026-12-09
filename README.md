@@ -41,7 +41,7 @@ The beach runs along the whole south shore, with a Ferris wheel on the sand. Str
 
 ## Story
 
-Eight missions in two acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Mission givers wait at the yellow markers and every job opens with a short cutscene.
+Twelve missions in three acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Act 3 (Officer Hale wants Rico's place, and the ledger pages that name him): New Management (deliver Hale's van from the docks to Ironworks against the clock, then survive his double-cross), The Informant (chase Hale's bagman on foot from the Ferris wheel), Hill Money (raid Hale's villa in Palmera Heights) and Harbor Lights (the night fight at the docks and the ending). Mission givers wait at the yellow markers and every job opens with a short cutscene.
 
 ## Side activities
 
@@ -72,7 +72,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthrough, Act 1 and weapons, side activities, cars, a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

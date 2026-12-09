@@ -173,7 +173,7 @@ function step(dt) {
   }
   carPairs(); for (const c of cars) { place(c, dt); if ((c.driver && !c.dead) || Math.abs(c.v) > 3) hitPeds(c); }
   for (const p of peds) pedTick(p, dt);
-  agentsTick(dt);
+  if (!cineOn()) agentsTick(dt);
   if (S.playing) {
     policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }

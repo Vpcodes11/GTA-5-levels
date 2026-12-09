@@ -56,9 +56,10 @@ for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
 block(smg,.03,.015,.026,0,.109,.205,polymer);
 block(smg,.031,.012,.027,0,.107,-.058,polymer);
 
-// Detailed real-size models (assets/weapons, original to Sunreach Bay). The meshes above are the fallback.
+// Detailed real-size models (assets/weapons; credits in assets/weapons/CREDITS.md). The meshes above are the fallback.
+// The old revolver (CC0) is what gang members carry; without it they carry the pistol.
 const detailed = {};
-await Promise.all([['pistol', 'sunreach-pistol'], ['smg', 'sunreach-smg']].map(async ([key, file]) => {
+await Promise.all([['pistol', 'sunreach-pistol'], ['smg', 'sunreach-smg'], ['revolver', 'old-revolver']].map(async ([key, file]) => {
   try {
     const { scene } = await new GLTFLoader().loadAsync(new URL('../assets/weapons/' + file + '.glb', import.meta.url).href);
     scene.name = file;
@@ -69,6 +70,7 @@ await Promise.all([['pistol', 'sunreach-pistol'], ['smg', 'sunreach-smg']].map(a
   }
 }));
 
-export function makeHandheld(compact = false) {
+export function makeHandheld(compact = false, kind) {
+  if (kind === 'revolver' && detailed.revolver) return detailed.revolver.clone();
   return (detailed[compact ? 'smg' : 'pistol'] || (compact ? smg : pistol)).clone();
 }

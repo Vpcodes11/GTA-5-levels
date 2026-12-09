@@ -76,6 +76,7 @@ const blockAt = new Map(), spotsAt = new Map(), key = (x, z) => Math.round(x) + 
 export const crossers = [];
 export function spawnPed(p, far) {
   let b; do b = pick(blocks); while (far && Math.hypot(b.cx - S.pos.x, b.cz - S.pos.z) < 70);
+  if (p.home) b = p.home; // residents of a block stay on it
   if (p.idle?.spot) p.idle.spot.who = null;
   Object.assign(p, { b, s: R(0, PER), dir: Math.random() < .5 ? 1 : -1, state: 'walk', y: .18, hp: 30, ox: 0, oz: 0, idle: null, cross: null, pose: 0, phoneIn: R(8, 40) });
   p.g.rotation.set(0, 0, 0); p.g.visible = true; dropCross(p);
@@ -167,7 +168,7 @@ export function fallTick(p, dt) {
 }
 // At a corner: maybe cross to the neighbouring block. ci: corner index (see CORNER).
 function atCorner(p, ci) {
-  if (p.state !== 'walk' || Math.random() > .45) return;
+  if (p.state !== 'walk' || p.home || Math.random() > .45) return;
   const [sx, sz] = CORNER[ci], opts = [];
   if (blockAt.has(key(p.b.cx + sx * P, p.b.cz))) opts.push('x');
   if (blockAt.has(key(p.b.cx, p.b.cz + sz * P))) opts.push('z');

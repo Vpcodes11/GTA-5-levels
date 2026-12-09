@@ -4,6 +4,7 @@ import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
 import { makeDistricts, districtsTick, districtMats } from './districts.js';
 import { buildStreets } from './streets.js';
+import { buildOldMission } from './oldMission.js';
 import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -506,6 +507,7 @@ export function buildWorld() {
   dressStreets({ scene, blocks, bldgs, addBox, HB, P });
   const nodes = []; forNodes((i, j) => nodes.push([nodeX(i), nodeZ(j), i, j]));
   buildStreets({ scene, blocks, addBox, nodes, HB });
+  buildOldMission({ scene, bldgs, blocks, addBox, HB, P });
 
   // minimap base image
   const MS = 2, MW = MAPW; mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MW * MS;

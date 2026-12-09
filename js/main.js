@@ -23,6 +23,8 @@ import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 import { initActivities, activitiesTick, activityBlips } from './activities.js';
 import { initSkids, skidTick, skidsFrame } from './skids.js';
+import { settleResidents } from './oldMission.js';
+import { blocks } from './world.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
@@ -38,6 +40,7 @@ loadAssets().then(f => { window.__assets = f; });
 loadCharacters().then(f => {
   window.__chars = f; upgrade(pl, 'player');
   const pm = pedModels(); if (pm.length) for (const p of peds) upgrade(p, pick(pm));
+  window.__residents = settleResidents(peds, blocks, upgrade, pm);
   for (const a of agents) upgrade(a, a.team);
 });
 

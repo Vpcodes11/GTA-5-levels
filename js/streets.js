@@ -4,6 +4,7 @@
 // so the seeded city plan is untouched. To spread the detail to another area, widen detailed().
 import { T, std, srgb } from './util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blockOn } from './oldMission.js';
 
 const P = 44, ROAD = 12; // block pitch and road width (blocks are 32 m, so roads are 12 m kerb to kerb)
 let seed = 52731;
@@ -13,7 +14,8 @@ const FR = (a, b) => a + fr() * (b - a);
 // Downtown (the blocks round the tower and the bank) got the full treatment first; Midtown, the ring of blocks
 // around it up to Old Mission, Ironworks, Palmera Heights and the beach road, has it too now.
 export const downtown = (x, z) => Math.hypot(x, z + 22) < 80;
-export const detailed = (x, z) => Math.abs(x) < 90 && z > -112 && z < 92;
+// ... and so has the Old Mission showcase block (oldMission.js) and its four streets
+export const detailed = (x, z) => (Math.abs(x) < 90 && z > -112 && z < 92) || (blockOn && x > -156 && x < -108 && z > 64 && z < 112);
 
 // Street names: avenues run north-south (along z) at x = (i - 3.5) * 44, streets run east-west at z = (j - 3.5) * 44.
 const AVES = ['Juniper Ave', 'Palmetto Ave', 'Cormorant Ave', 'Adobe Ave', 'Bayfront Ave', 'Sunreach Ave', 'Lantern Ave', 'Copperline Ave', 'Foundry Ave', 'Gannet Ave', 'Bollard Ave', 'Wharf Ave', 'Tidewater Ave'];

@@ -94,6 +94,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/streets.js` | Kerbs and gutters on every block; in Downtown and Midtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |
+| `js/oldMission.js` | The Old Mission showcase block: imported façades, pavement, props, a parked showcase sedan and three residents (`?noblock` turns it off) |
 | `js/bus.js` | The Downtown bus loop: two city buses that stop at the shelters, where people get on and off |
 | `js/streetDamage.js` | Lamp posts, hydrants (which then spray water), bins, meters, news boxes and mopeds that cars knock over |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
@@ -119,7 +120,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/props/` | Street props (`street-props.glb`, original) and CC0 pieces for Downtown: a utility cabinet and sash window frames (sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, the Old Mission block (`oldmission-test.js`: before/after shots, FPS and load time), traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

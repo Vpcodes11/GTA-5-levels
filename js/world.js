@@ -28,6 +28,7 @@ export const CITY = { x0: nodeX(GX0) - 6, x1: nodeX(GX1) + 6, z0: nodeZ(GZ0) - 6
 export const WORLD = { x0: CITY.x0 - 36, x1: CITY.x1 + 24, z0: CITY.z0 - 36 }, MAPW = 800;
 export const piers = [];
 export function clampWalk(p) {
+  if (S.inside) return; // in a shop's room (shops.js), which stands outside the city
   p.x = clamp(p.x, WORLD.x0, WORLD.x1); p.z = Math.max(p.z, WORLD.z0);
   if (p.z > 170) { const k = piers.find(q => p.x > q.x0 + .4 && p.x < q.x1 - .4 && p.z < q.z1 - .4); if (!k) p.z = 170; else p.z = Math.min(p.z, k.z1 - .4); }
 }
@@ -316,6 +317,8 @@ function windowFrames() {
 // At night the lit shop windows throw a warm pool of light across the pavement: one additive quad per shopfront,
 // all in one instanced mesh, faded in with the night (applyTime).
 const glowSpots = []; let shopGlowMat = null;
+// every generic shopfront: its name, the wall's middle and outward normal, its width and how many tiles (a door each)
+export const shopfronts = [];
 function shopGlow() {
   if (!glowSpots.length) return;
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
@@ -347,6 +350,7 @@ function detailBuildings(roofMat, fr) {
         const uv = sf.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * Math.max(1, Math.round((len - .3) / 8)));
         sf.position.set(px + nx * .03, .18 + 1.8, pz + nz * .03); sf.rotation.y = ry; sf.receiveShadow = true; scene.add(sf);
         glowSpots.push([px + nx * 1.7, pz + nz * 1.7, ry, len - .6]);
+        shopfronts.push({ name: SHOPS[shops.indexOf(m)][0], x: px, z: pz, nx, nz, len: len - .3, tiles: Math.max(1, Math.round((len - .3) / 8)) });
         const ledge = new T.Mesh(new T.BoxGeometry(len + .1, .22, .3), ledgeMat); ledge.position.set(px + nx * .12, .18 + 3.75, pz + nz * .12); ledge.rotation.y = ry; ledge.castShadow = ledge.receiveShadow = true; scene.add(ledge);
       }
     }

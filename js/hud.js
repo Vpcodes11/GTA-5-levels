@@ -51,10 +51,10 @@ export function setHelp() {
   const a = $('bAct'); a.textContent = S.myCar ? 'BRAKE' : 'RUN'; a.classList.toggle('on', !S.myCar && S.touchRun);
 }
 export function hudTick(dt) {
-  const F = plPos(), dn = district(F.x, F.z), area = $('area');
+  const F = plPos(), dn = S.inside ? S.insideName : district(F.x, F.z), area = $('area');
   // the district, and the street you are on: both shown for a few seconds when either changes
-  const st = streetAt(F.x, F.z);
-  if (dn !== lastD || (st && st !== lastSt)) { lastD = dn; if (st) lastSt = st; $('dname').textContent = dn; $('sname').textContent = lastSt; area.style.opacity = 1; areaT = 4; }
+  const st = S.inside ? null : streetAt(F.x, F.z);
+  if (dn !== lastD || (st && st !== lastSt)) { lastD = dn; if (st) lastSt = st; $('dname').textContent = dn; $('sname').textContent = S.inside ? '' : lastSt; area.style.opacity = 1; areaT = 4; }
   if ((areaT -= dt) < 0) area.style.opacity = 0;
   if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true;
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;

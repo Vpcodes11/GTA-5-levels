@@ -22,6 +22,7 @@ import { Q, setQuality, nextQuality } from './quality.js';
 import { cineOn, cineTick } from './cutscene.js';
 import { initActivities, activitiesTick, activityBlips } from './activities.js';
 import { initSkids, skidTick, skidsFrame } from './skids.js';
+import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
@@ -41,6 +42,7 @@ loadCharacters().then(f => {
 const K = S.keys; let trigger = false;
 addEventListener('keydown', e => {
   if (e.code === 'KeyG' && !e.repeat && !S.shopOpen) { nextQuality(); gfx.value = Q.level; toast('Graphics: ' + qName[Q.level]); }
+  if (S.playing && phoneOpen() && phoneKey(e.code)) { e.preventDefault(); return; }
   K[e.code] = true;
   if (e.code === 'Space') { S.jumpQ = true; e.preventDefault(); }
   if (e.code === 'Tab') e.preventDefault();
@@ -55,6 +57,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') cycleWeapon();
   if (e.code === 'KeyM' || e.code === 'KeyP') openMap(() => getBlips().concat(activityBlips()));
   if (e.code === 'Tab') openWheel();
+  if (e.code === 'KeyN') { for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) K[k] = false; togglePhone(); }
   if (e.code === 'KeyV') toast(toggleVoices() ? 'Voices on' : 'Voices off (subtitles only)');
   if (e.code === 'KeyR' && S.myCar) { S.station = S.station >= STATIONS.length - 1 ? -1 : S.station + 1; radioToast(); }
 });
@@ -84,6 +87,7 @@ joyEl.addEventListener('pointerdown', e => { jid = e.pointerId; joyEl.setPointer
 joyEl.addEventListener('pointermove', e => { if (e.pointerId === jid) joyMove(e); });
 const joyEnd = e => { if (e.pointerId !== jid) return; jid = null; S.joy.x = S.joy.y = 0; knob.style.transform = ''; }; joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
 const tb = (id, down, up) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); down(b); }); if (up) { b.addEventListener('pointerup', () => up(b)); b.addEventListener('pointercancel', () => up(b)); } };
+tb('bPhone', () => togglePhone());
 tb('bAct', b => { if (S.myCar) S.hand = true; else { S.touchRun = !S.touchRun; b.classList.toggle('on', S.touchRun); } }, () => { S.hand = false; });
 tb('bJump', () => { S.jumpQ = true; });
 tb('bCar', () => { S.useQ = true; });
@@ -97,7 +101,7 @@ if (saved) { $('cont').hidden = false; $('cont').textContent = 'Continue · $' +
 function begin(fromSave) {
   initAudio(); S.playing = true; $('start').hidden = true; $('hud').hidden = false;
   if (fromSave) { applySave(saved); S.pos.set(-50, .2, 101.5); S.face = 0; S.yaw = Math.PI; setLatch('safe'); toast('Welcome back'); }
-  else { wipeSave(); say('Rico', 'Hey, it’s Rico. Meet me on the boardwalk, I’ve got work for you.', 6); }
+  else { wipeSave(); S.texts = []; text('Rico', 'Hey, it’s Rico. Meet me on the boardwalk, I’ve got work for you.', true); say('Rico', 'Hey, it’s Rico. Meet me on the boardwalk, I’ve got work for you.', 6); }
   setHelp(); money$(); renderStars();
   if (!matchMedia('(pointer:coarse)').matches) lock();
 }
@@ -190,7 +194,7 @@ function step(dt) {
   for (const p of peds) pedTick(p, dt);
   if (!cineOn()) agentsTick(dt);
   if (S.playing) {
-    policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t);
+    policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t); phoneTick(dt);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
     if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);

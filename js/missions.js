@@ -12,6 +12,7 @@ import { crime, clearWanted } from './police.js';
 import { say, banner, toast, setObjective, money$, renderStars, fade, results, hideResults, resultsOpen } from './hud.js';
 import { sfx } from './audio.js';
 import { save } from './save.js';
+import { phoneHooks, jobText } from './phone.js';
 
 export function markerMesh(color, r = 1.6, h = 2.4) {
   const g = new T.Group();
@@ -437,7 +438,7 @@ function pass(m) {
   const d = MISSIONS[S.missionIdx], st = statsOf(m); S.money += d.reward; money$();
   results('MISSION PASSED', '#ffd23f', d.name, [['Time taken', st.time], ['Accuracy', st.acc], ['Damage taken', st.dmg], ['Cash', '$' + d.reward.toLocaleString('en-US'), true]], '', 7);
   sfx('pass');
-  if (d.cleanup) d.cleanup(m, false); cur = null; S.missionIdx++; save();
+  if (d.cleanup) d.cleanup(m, false); cur = null; S.missionIdx++; jobText(); save();
   if (S.missionIdx >= MISSIONS.length) setTimeout(() => toast('Every job done. The city is yours to roam.'), 7500);
   else if (S.missionIdx === ACTS[2]) setTimeout(() => toast('Act 3: Officer Hale wants to meet you on Coral Strand.'), 7500);
 }
@@ -495,6 +496,8 @@ function renderShop() {
 // ---------- setup and per-frame ----------
 let startMk, objMk, placeMk = {};
 export function initMissions() {
+  phoneHooks.job = () => !cur && MISSIONS[S.missionIdx] ? MISSIONS[S.missionIdx] : null;
+  phoneHooks.cashTotal = () => CASH.length; phoneHooks.jobs = () => MISSIONS.length;
   startMk = markerMesh(0xffd23f); objMk = markerMesh(0xffd23f, 2.6, 3);
   for (const k in PLACES) { const p = PLACES[k], m = markerMesh(p.col, k === 'spray' ? 3.4 : 1.2, k === 'spray' ? 3 : 2); m.position.set(p.x, .02, p.z); m.visible = true; placeMk[k] = m; }
   const geo = new T.BoxGeometry(.7, .45, .4), mat = std(0x3fbf5a, { emissive: 0x2a8a3a, emissiveIntensity: .6 });

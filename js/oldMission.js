@@ -86,7 +86,7 @@ export function buildOldMission({ scene, bldgs, blocks, addBox, HB, P }) {
   for (const b of bldgs) {
     if (Math.round(b.x / P) * P !== cx || Math.round(b.z / P) * P !== cz || b.glass) continue;
     // the shopfront at street level (world.js) stays; the kit clads the floors above it
-    const SHOP = 3.67, y0 = (b.base ?? .18) + SHOP, h = b.top - y0, floors = Math.round(h / 3), sy = floors ? h / (floors * 3) : 1, tint = PASTEL[bi++ % PASTEL.length];
+    const SHOP = 3.95, y0 = (b.base ?? .18) + SHOP, h = b.top - y0, floors = Math.round(h / 3), sy = floors ? h / (floors * 3) : 1, tint = PASTEL[bi++ % PASTEL.length];
     if (h < 1) continue;
     const upper = bi % 2 ? 'win' : 'win2';
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -101,7 +101,7 @@ export function buildOldMission({ scene, bldgs, blocks, addBox, HB, P }) {
           if (I[kind]) put('i_' + kind, I[kind], mat4(px, y, pz, ry, sx, sy, 1));
         }
         if (!floors) put('w_plain', W.plain, mat4(px, y0, pz, ry, sx, h / 3, 1), tint);
-        put('dado', dado, mat4(px, y0 - .3, pz, ry, sx, 1, 1)); // a sill band over the shops
+        put('dado', dado, mat4(px, y0, pz, ry, sx, .6, 1)); // a sill band at the first floor, above the shop signs
         put('crown', crown, mat4(px, b.top - .62, pz, ry, sx, 1, 1));
       }
       grime.push([fx + nx * .6, fz + nz * .6, ry, len]);

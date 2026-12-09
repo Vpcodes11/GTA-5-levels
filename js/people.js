@@ -289,7 +289,7 @@ export function pedTick(p, dt) {
     p.x += Math.sin(p.fh) * 4.2 * dt; p.z += Math.cos(p.fh) * 4.2 * dt; p.g.position.set(p.x, ground(p.x, p.z, .2), p.z); p.g.rotation.y = p.fh;
     animate(p, 4.2, false, dt); p.t -= dt; if (p.t < 0) spawnPed(p, true); return;
   }
-  if (p.state === 'held') return heldTick.fn?.(p, dt);
+  if (p.state === 'held') return (p.hold?.tick || heldTick.fn)?.(p, dt);   // boardwalk.js, streetLife.js
   const scare = (S.wanted > 0 && dP < 25) || (S.myCar && Math.abs(S.myCar.v) > 14 && dP < 12);
   if (scare && (p.state === 'walk' || p.state === 'idle' || p.state === 'wait' || p.state === 'look')) startFlee(p, T0.x, T0.z);
   if (p.state === 'flee') { p.calm -= dt; if (p.calm < 0 && dP > 30) p.state = 'walk'; }

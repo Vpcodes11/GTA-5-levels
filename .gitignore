@@ -2,5 +2,5 @@ node_modules/
 *.fbx
 *.heapsnapshot
 .DS_Store
-tests/three186/
+tests/three186
 Sunreach_Bay_3D_Assets/

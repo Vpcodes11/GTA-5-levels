@@ -269,11 +269,12 @@ export function aiCar(c, dt) {
   if (c.push > 0) c.push -= dt;
   else if (!(chase && c.ai && c.ai.direct)) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h), free = desired;
-    const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < (o && o.kind === 'parked' && !o.driver ? 1.75 : 2.3)) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued)) c.queued = true; } } };
+    const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < (o && o.kind === 'parked' && !o.driver ? 1.75 : 2.3)) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued) && (o === WAITING || Math.cos(o.h - c.h) > .5)) c.queued = true; } } };
     for (const o of cars) if (o !== c) chk(o.x, o.z, 6, o);
     if (!S.myCar && S.playing) chk(S.pos.x, S.pos.z, 4, null);
     for (const p of crossers) chk(p.x, p.z, 4, WAITING);
-    if (desired < 1 && free > 1 && !c.queued) { c.wait += dt; if (c.wait > (c.race ? 1.2 : 4)) { c.wait = 0; c.push = 2.5; } } else c.wait = 0;
+    // a car in a queue waits longer, but not for ever: two cars nose to nose at a junction would otherwise wait on each other
+    if (desired < 1 && free > 1) { c.wait += dt * (c.queued ? .25 : 1); if (c.wait > (c.race ? 1.2 : 4)) { c.wait = 0; c.push = 2.5; } } else c.wait = 0;
   }
   const diff = wrap(Math.atan2(tx - c.x, tz - c.z) - c.h); let st = clamp(diff * 2.2, -1, 1), thr = c.v < desired - .5 ? 1 : c.v > desired + 1 ? -.6 : 0;
   if (c.rev > 0) { c.rev -= dt; thr = -1; st = -st; }

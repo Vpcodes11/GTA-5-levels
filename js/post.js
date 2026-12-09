@@ -14,14 +14,16 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { cineOn, cineFocus } from './cutscene.js';
 
-// colour grade in linear light, before the tone curve: a little more saturation, cool shadows, warm highlights,
+// colour grade in linear light, before the tone curve: more saturation, a little contrast around mid-grey, cool
+// shadows, warm highlights,
 // a soft vignette, and a desaturated, darker picture when the player is hurt or dying
 const Grade = {
-  uniforms: { tDiffuse: { value: null }, sat: { value: 1.1 }, vig: { value: .32 }, grey: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.16 }, vig: { value: .36 }, grey: { value: 0 }, con: { value: 1.12 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: `uniform sampler2D tDiffuse;uniform float sat,vig,grey;varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse;uniform float sat,vig,grey,con;varying vec2 vUv;
     void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=t.rgb;float l=dot(c,vec3(.2126,.7152,.0722));
     c=mix(vec3(l),c,sat*(1.-grey));
+    c=max(c,0.);c=.18*pow(c/.18+1e-5,vec3(con));
     float s=smoothstep(.0,.25,l),h=smoothstep(.35,1.4,l);
     c*=mix(vec3(.94,.98,1.06),vec3(1.),s);c*=mix(vec3(1.),vec3(1.05,1.,.93),h);
     vec2 d=vUv-.5;c*=1.-vig*dot(d,d)*2.2;c*=1.-grey*.25;

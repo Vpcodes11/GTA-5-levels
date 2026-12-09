@@ -1,6 +1,6 @@
 # Character credits
 
-cop.glb, cop-2.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-12.glb are avatars from the **Microsoft Rocketbox Avatar Library**
+cop.glb, cop-2.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-18.glb are avatars from the **Microsoft Rocketbox Avatar Library**
 (https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, released under the **MIT License**.
 
 | Slot | Rocketbox avatar |
@@ -22,6 +22,16 @@ cop.glb, cop-2.glb, swat.glb, gang.glb, gang-2.glb and ped-1.glb to ped-12.glb a
 | cop-2 (female officer) | Professions/Security_Female_01 |
 | swat (cops at 4+ stars) | Professions/Police_Male_02 |
 | gang-2 | Adults/Male_Adult_12 |
+| ped-13 | Adults/Female_Adult_08 |
+| ped-14 | Adults/Female_Adult_12 |
+| ped-15 | Adults/Male_Adult_06 |
+| ped-16 | Adults/Male_Adult_19 |
+| ped-17 | Professions/Business_Female_04 |
+| ped-18 | Professions/Construction_Female_01 |
+
+ped-13 to ped-18 came converted already (FBX to GLB, Mixamo-style bone names, 1K textures, Rocketbox idle, walk
+and run clips baked on); for the game their vertex-colour attributes were dropped (they would tint the skin) and
+their textures re-encoded as WebP q80, about 1.1–1.5 MB each.
 
 Animations: Rocketbox motion capture (same library and licence): `m_/f_idle_neutral_01`, `m_/f_walk_neutral_01`,
 `m_/f_run_neutral_01`, retargeted onto each avatar by world-space bone rotation and baked in Blender.

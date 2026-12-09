@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { S } from './state.js';
 
 const CHAR_SLOTS = ['player', 'cop', 'cop-2', 'swat', 'gang', 'gang-2', 'ped-1', 'ped-2', 'ped-3', 'ped-4', 'ped-5', 'ped-6',
-  'ped-7', 'ped-8', 'ped-9', 'ped-10', 'ped-11', 'ped-12'];
+  'ped-7', 'ped-8', 'ped-9', 'ped-10', 'ped-11', 'ped-12', 'ped-13', 'ped-14', 'ped-15', 'ped-16', 'ped-17', 'ped-18'];
 // look variants: a cop or gang member wears one of these at random; at 4+ stars cops arrive as SWAT
 const VARIANTS = { cop: ['cop', 'cop', 'cop-2'], gang: ['gang', 'gang-2'] };
 function variant(slot) {

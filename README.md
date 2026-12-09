@@ -30,7 +30,7 @@ On this scale the game is **a solid Level 3 with some Level 4 touches**:
 
 - **Level 3:** a small city with traffic that stops at lights and pedestrians who use the crossings; a full wanted system with chases and roadblocks; twelve story missions plus races and taxi jobs; saving; radio and 3D sound; a pause map with GPS, a weapon wheel and a phone.
 - **Level 4 touches:** a three-act story told in cutscenes, real character models with animation, and character voices (the browser's speech voices, not actors).
-- **Still missing for Level 4:** a large map (the city is about 0.2 km², GTA V's is about 80 km²), motion-captured acting and recorded voices, interiors to walk into, boats and planes, and online play.
+- **Still missing for Level 4:** a large map (the city is about 0.2 km², GTA V's is about 80 km²), motion-captured acting and recorded voices, more interiors to walk into (three small shops so far), boats and planes, and online play.
 
 Level 5 is not the goal. The approach is to take one area at a time, starting with Downtown, and make it as good as a browser game can be: dense streets, living traffic, convincing sound and cinematic cutscenes. Then the same care spreads to the rest of the map. Several AI sessions share the work (story and systems, driving and streets, 3D models), and a person plays, tests and decides what feels right. That last part is the one no AI can do.
 
@@ -106,7 +106,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/streetDamage.js` | Lamp posts, hydrants (which then spray water), bins, meters, news boxes and mopeds that cars knock over |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
 | `js/weather.js` | Clear, rain and morning fog (Y, or `?weather=`): GPU rain streaks, wet glossy roads and puddles, less grip in the wet, fog, and headlight pools from traffic at night |
-| `js/interiors.js` | Walk-in shops: Marea Café and Mission Fish Co. in Old Mission and a 24 HR MART Downtown (E at the door); rooms with a shopkeeper and a counter to buy food for health |
+| `js/shops.js` | Walk-in shops: Marea Café and Mission Fish Co. in Old Mission and a 24 HR MART Downtown (E at the door); rooms with a shopkeeper and a counter to buy food for health |
 | `js/streetEvents.js` | Small events on the finished streets outside missions: a bag snatch (knock the thief down for a reward) and a fender-bender at a red light |
 | `js/bench.js` | The `?bench` benchmark drive |
 | `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
@@ -136,7 +136,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/props/kenney-food/` | Food props on the burger kiosk (Kenney Food Kit, CC0, source in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), walk-in shops and street events (`interiors-test.js`), crowd chats and calls (`crowd-life-test.js`), the benchmark (`bench-test.js`) |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), the benchmark (`bench-test.js`) |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

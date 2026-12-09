@@ -1,0 +1,67 @@
+{
+ "tag": "after",
+ "loadMs": {
+  "game": 6940,
+  "allAssets": 34060,
+  "blockAssets": 400
+ },
+ "block": {
+  "loaded": true,
+  "pieces": 213,
+  "tris": 275970,
+  "ms": 400,
+  "car": {
+   "x": -122.5,
+   "z": 105.05
+  }
+ },
+ "residents": [
+  "ped-7",
+  "ped-9",
+  "ped-11"
+ ],
+ "shots": [
+  {
+   "shot": "day_beachroad",
+   "calls": 2748,
+   "tris": 10.84,
+   "captureMs": 23138
+  },
+  {
+   "shot": "day_avenue",
+   "calls": 3930,
+   "tris": 11,
+   "captureMs": 21348
+  },
+  {
+   "shot": "day_parked",
+   "calls": 2619,
+   "tris": 10.77,
+   "captureMs": 19411
+  },
+  {
+   "shot": "dusk_beachroad",
+   "calls": 3071,
+   "tris": 10.82,
+   "captureMs": 27096
+  },
+  {
+   "shot": "dusk_avenue",
+   "calls": 4259,
+   "tris": 10.99,
+   "captureMs": 23120
+  },
+  {
+   "shot": "dusk_parked",
+   "calls": 3014,
+   "tris": 10.75,
+   "captureMs": 21975
+  }
+ ],
+ "fps": {
+  "frames": 4,
+  "seconds": 10.4,
+  "fps": 0.39,
+  "msPerFrame": 2595
+ }
+}

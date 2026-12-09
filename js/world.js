@@ -522,7 +522,19 @@ export function buildWorld() {
 
 export const smokeStacks = [];
 // per-frame animation of the city itself
-export function worldTick(t) { districtsTick(t, nf); }
+// Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
+let omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false;   // localStretches.js: small, builds each stretch on approach
+export function worldTick(t) {
+  districtsTick(t, nf);
+  const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
+  if (lsMod) lsMod.stretchesTick(dt);
+  else if (!lsLoading) { lsLoading = true; import('./localStretches.js').then(m => { lsMod = m; }).catch(e => console.warn('Midtown and Downtown stretches not loaded', e)); }
+  if (omMod) omMod.oldMissionTick(dt);
+  else if (!omLoading) {
+    const P = S.myCar || S.pos;
+    if (Math.hypot(P.x + 132, P.z - 88) < 260) { omLoading = true; import('./oldMission.js').then(m => m.initOldMission().then(() => { omMod = m; })).catch(e => console.warn('Old Mission block not loaded', e)); }
+  }
+}
 export function district(x, z) {
   if (z > 110) return x > 168 ? 'Sunreach Docks' : 'Coral Strand';
   if (x > 160) return z > -45 ? 'Port Sunreach' : 'Ironworks';

@@ -147,6 +147,12 @@ export function sfx(kind, x, z, y = 1, amt = 14) {
     // the 12 Loop at a stop: air brakes as it pulls in, then the buzzer as the doors close, then the doors
     case 'busStop': if (!play('brake', o, { vol: 1, rate: rnd(.96, 1.04) })) noise(o, .9, 'highpass', 2400, .25); noise(o, .5, 'bandpass', 1400, .1, 1, .8); break;
     case 'busWarn': if (!play('warn', o, { vol: .8 })) for (let i = 0; i < 3; i++) tone(o, 1150, .12, 'square', .05, i * .2); break;
+    // Old Mission: crates knocked about at the fish shop's delivery door; cups and spoons at the café
+    case 'crates': for (let i = 0; i < 2 + (Math.random() * 3 | 0); i++) { const w = i * rnd(.12, .3); tone(o, rnd(160, 260), .12, 'triangle', .22, w, 90); noise(o, .06, 'bandpass', rnd(700, 1300), .3, w, 2); } break;
+    case 'cafe': for (let i = 0; i < 1 + (Math.random() * 3 | 0); i++) { const w = i * rnd(.15, .5), f = rnd(2600, 3600); tone(o, f, .25, 'sine', .035, w); tone(o, f * 2.76, .12, 'sine', .012, w); } noise(o, 1.2, 'bandpass', 520, .02, 0, 1.4); break;
+    // Midtown: an impact wrench in the repair shop, and its radio playing behind the roll-up door (muffled, mono)
+    case 'wrench': for (let i = 0; i < 3 + (Math.random() * 4 | 0); i++) { noise(o, .07, 'bandpass', 1700, .25, i * .085, 4); tone(o, 220, .06, 'square', .04, i * .085); } break;
+    case 'shopRadio': { const root = [57, 53, 60, 55][Math.random() * 4 | 0]; for (let i = 0; i < 8; i++) { const w = i * .4; tone(o, mtof(root - 12), .35, 'triangle', .03, w); if (i % 2 === 0) tone(o, mtof(root + [0, 4, 7, 12][Math.random() * 4 | 0]), .3, 'square', .008, w + .2); noise(o, .05, 'bandpass', 2500, .01, w + .2); } break; }
     case 'busDoor': noise(o, .5, 'bandpass', 1400, .12, 0, .8); noise(o, .14, 'lowpass', 500, .45, .45); tone(o, 80, .1, 'sine', .3, .45, 55); break;
     case 'click': noise(o, .015, 'highpass', 4000, .3); tone(o, 2400, .02, 'square', .05); break;
     case 'land': noise(o, .12, 'lowpass', 500, .6); tone(o, 70, .12, 'sine', .4, 0, 40); break;

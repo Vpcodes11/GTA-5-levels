@@ -100,6 +100,8 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
 | `js/people.js` | Pedestrians (crossing on the walk phase, sitting, waiting at bus stops, phones) and the player body |
+| `js/oldMission.js` | Old Mission's finished block (Cormorant Ave at Strand Blvd): Mission Fish Co. and its delivery door, Marea Café, the 1911 cannery ghost sign and plaque, salt and road wear, locals, its sounds. Loaded on approach |
+| `js/localStretches.js` | Lighter passes on one Midtown stretch (Coral Laundry, Palma Market, Seabright Auto Repair) and Downtown (12 Loop transit maps, civic wayfinding, a loading bay). Built on approach |
 | `js/streetProps.js` | Detailed street props (palms, trees, lamps, benches, bins, hydrants, bus shelters, dumpsters, planters, meters, newspaper boxes, kiosks, mopeds) and the shop-street clutter pass |
 | `js/characters.js` | Rigged 3D characters (Mixamo .glb/.fbx) and animation blending |
 | `js/combat.js` | Weapons, shooting, gang members and police on foot |
@@ -116,6 +118,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/characters/` | Character models: `player.glb`, `cop` and `cop-2` (police, picked at random), `swat` (police at 4+ stars), `gang` and `gang-2`, `ped-1` … `ped-12` (Rocketbox, MIT; see CREDITS.md). Rico and Dee use pedestrian models until they get their own |
 | `assets/facade-wall*.jpg` | Building wall textures: painted plaster (ambientCG, CC0) with the window layout; sources in `assets/README.md` |
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
+| `assets/props/old-mission/` | Old Mission Storefront Kit: café and laundromat bays (original; README inside) |
 | `assets/props/` | Street props (`street-props.glb`, original) and CC0 pieces for Downtown: a utility cabinet and sash window frames (sources in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |

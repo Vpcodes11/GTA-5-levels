@@ -362,6 +362,8 @@ export function speak(who, text) {
   return h;
 }
 const speaking = () => cur && !cur.done;
+// the pause map stops every sound, voices included, and picks them up where they were
+export function pauseAudio(on) { if (!ctx) return; if (on) ctx.suspend(); else ctx.resume(); try { on ? speechSynthesis.pause() : speechSynthesis.resume(); } catch (e) { } }
 
 // ---------- per frame ----------
 let lastStation = null, echoT = 0;

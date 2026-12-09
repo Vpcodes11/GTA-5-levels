@@ -9,6 +9,7 @@ import { policeTick, copDist, endRun } from './police.js';
 import { initMissions, missionTick, getBlips, closeShop, setLatch } from './missions.js';
 import { initHUD, hudTick, drawMap, say, money$, setHelp, renderStars, radioToast, toast, banner, fade } from './hud.js';
 import { initAudio, audioTick, STATIONS, sfx, toggleVoices } from './audio.js';
+import { openMap, closeMap, mapOpen, openWheel, closeWheel, wheelOpen } from './menus.js';
 import { initFx, fxTick, smoke } from './fx.js';
 import { loadSave, applySave, wipeSave, save } from './save.js';
 import { loadAssets } from './assets.js';
@@ -42,7 +43,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyG' && !e.repeat && !S.shopOpen) { nextQuality(); gfx.value = Q.level; toast('Graphics: ' + qName[Q.level]); }
   K[e.code] = true;
   if (e.code === 'Space') { S.jumpQ = true; e.preventDefault(); }
-  if (e.repeat || !S.playing) return;
+  if (e.code === 'Tab') e.preventDefault();
+  if (e.repeat || !S.playing || mapOpen()) return;
   if (S.shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closeShop(); return; }
   if (cineOn()) return;
   if (e.code === 'KeyE' || e.code === 'KeyF') S.useQ = true;
@@ -50,18 +52,21 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit2' && S.owned[1]) S.weapon = 1;
   if (e.code === 'Digit3' && S.owned[2]) S.weapon = 2;
   if (e.code === 'KeyQ') cycleWeapon();
+  if (e.code === 'KeyM' || e.code === 'KeyP') openMap(() => getBlips().concat(activityBlips()));
+  if (e.code === 'Tab') openWheel();
   if (e.code === 'KeyV') toast(toggleVoices() ? 'Voices on' : 'Voices off (subtitles only)');
   if (e.code === 'KeyR' && S.myCar) { S.station = S.station >= STATIONS.length - 1 ? -1 : S.station + 1; radioToast(); }
 });
-addEventListener('keyup', e => { K[e.code] = false; });
-addEventListener('blur', () => { for (const k in K) K[k] = false; S.firing = false; S.aiming = false; });
+addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'Tab') closeWheel(); });
+addEventListener('blur', () => { for (const k in K) K[k] = false; S.firing = false; S.aiming = false; closeWheel(); });
 function cycleWeapon() { for (let i = 1; i <= 3; i++) { const w = (S.weapon + i) % 3; if (S.owned[w]) { S.weapon = w; return; } } }
 const cv = renderer.domElement, locked = () => document.pointerLockElement === cv;
 function lock() { try { const r = cv.requestPointerLock && cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
-addEventListener('mousemove', e => { if (S.playing && locked()) { S.yaw -= e.movementX * .0026 * (S.aiming ? .6 : 1); S.pitch = clamp(S.pitch + e.movementY * .002 * (S.aiming ? .6 : 1), -.35, 1.25); S.lookIdle = 0; } });
+addEventListener('mousemove', e => { if (S.playing && locked() && !wheelOpen()) { S.yaw -= e.movementX * .0026 * (S.aiming ? .6 : 1); S.pitch = clamp(S.pitch + e.movementY * .002 * (S.aiming ? .6 : 1), -.35, 1.25); S.lookIdle = 0; } });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('mousedown', e => {
-  if (!S.playing || S.shopOpen || e.target !== cv) return;
+  if (!S.playing || S.shopOpen || mapOpen() || e.target !== cv) return;
+  if (wheelOpen()) return;
   if (!locked()) { lock(); return; }
   if (e.button === 0) { S.firing = true; trigger = true; } if (e.button === 2) S.aiming = true;
 });
@@ -163,6 +168,7 @@ function finishDying() {
   document.body.classList.remove('dying'); endRun('wasted', true); fade();
 }
 function step(dt) {
+  dt *= S.slow || 1;
   const real = dt; if (S.dying > 0) { dt *= .4; S.dying -= real; if (S.dying <= 0) finishDying(); }
   S.t += dt; const t = S.t;
   if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
@@ -214,9 +220,9 @@ function step(dt) {
   if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;
   seaTick(t); worldTick(t);
   for (const k of smokeStacks) if (Math.random() < dt * 5 && Math.hypot(k.x - F.x, k.z - F.z) < 260) smoke(k.x, k.y, k.z, false);
-  if (S.playing) { hudTick(dt); drawMap(getBlips().concat(activityBlips()), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t); }
+  if (S.playing) { hudTick(dt); drawMap(getBlips().concat(activityBlips()), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t, dt); }
 }
-function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05); step(dt); render(); requestAnimationFrame(frame); }
+function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05); if (!S.paused) { step(dt); render(); } requestAnimationFrame(frame); }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 window.__game = { S, pl, cars, peds, agents, step, begin, save, camera, fire: () => { trigger = true; S.firing = true; } };
 frame();

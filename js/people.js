@@ -3,7 +3,7 @@ import { T, R, pick, mc_, clamp, wrap } from './util.js';
 import { scene, blocks, ground, P } from './world.js';
 import { lightState, phaseTime, spots } from './districts.js';
 import { S, plPos } from './state.js';
-import { makeRig, rigUpdate, rigDown } from './characters.js';
+import { makeRig, rigUpdate, rigDown, rigTalk } from './characters.js';
 import { makeHandheld } from './handheldModels.js';
 
 export const SKIN = [0xf1c8a4, 0xd9a066, 0xb97c55, 0x8d5a3b, 0x5e3a26];
@@ -64,9 +64,9 @@ export const peds = [];
 // running alongside them has a fresh green), then cross briskly. Some stop to look at their phone, sit on a
 // bench or wait at a bus stop for a while.
 const PH = 14.4, PER = PH * 8, CORNER = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-const pedPos = s => { s = ((s % PER) + PER) % PER; const k = Math.floor(s / (2 * PH)), u = s - k * 2 * PH - PH; return k === 0 ? [u, -PH, 1, 0] : k === 1 ? [PH, u, 0, 1] : k === 2 ? [-u, PH, -1, 0] : [-PH, -u, 0, -1]; };
+export const pedPos = s => { s = ((s % PER) + PER) % PER; const k = Math.floor(s / (2 * PH)), u = s - k * 2 * PH - PH; return k === 0 ? [u, -PH, 1, 0] : k === 1 ? [PH, u, 0, 1] : k === 2 ? [-u, PH, -1, 0] : [-PH, -u, 0, -1]; };
 // path parameter of the point on a block's loop nearest to (lx, lz), relative to the block centre
-function pathS(lx, lz) {
+export function pathS(lx, lz) {
   const ax = Math.abs(lx), az = Math.abs(lz);
   if (az >= ax) return lz < 0 ? clamp(lx, -PH, PH) + PH : 5 * PH - clamp(lx, -PH, PH);
   return lx > 0 ? 3 * PH + clamp(lz, -PH, PH) : (7 * PH - clamp(lz, -PH, PH)) % PER;
@@ -91,8 +91,13 @@ export function initPeds() {
 }
 function dropCross(p) { const i = crossers.indexOf(p); if (i >= 0) crossers.splice(i, 1); p.cross = null; }
 function endIdle(p) { if (p.idle?.spot) p.idle.spot.who = null; p.idle = null; if (p.state === 'idle') p.state = 'walk'; }
+// a chat between two people on the same block: they turn to face each other and take turns talking
+export function startChat(a, b) {
+  const t = R(12, 30);
+  for (const [p, o, first] of [[a, b, true], [b, a, false]]) { startIdle(p, null, t); p.idle.kind = 'talk'; p.idle.partner = o; p.idle.first = first; }
+}
 // sp: a bench or bus stop spot, or null to stop where they are (phone)
-function startIdle(p, sp, time) {
+export function startIdle(p, sp, time) {
   p.state = 'idle';
   if (sp) { sp.who = p; p.s = pathS(sp.x - p.b.cx, sp.z - p.b.cz); }
   p.idle = { kind: sp ? sp.kind : 'phone', spot: sp, t: time, f: sp ? sp.f : null }; p.phoneStop = !!sp && sp.kind === 'stop' && Math.random() < .4;
@@ -151,7 +156,7 @@ function duckTick(p, dt) {
   p.pk = 'duck'; animate(p, 0, false, dt); posePed(p, dt, p.pose, false); p.pk = null;
   if (D.t <= 0) { p.pose = 0; p.state = 'walk'; startFlee(p, D.x, D.z); }
 }
-function startFlee(p, x, z) {
+export function startFlee(p, x, z) {
   p.look = null; p.duck = null; p.pose = 0;
   if (p.idle) endIdle(p); if (p.cross) dropCross(p);
   p.state = 'flee'; const a = pedPos(p.s + 1), b = pedPos(p.s - 1);
@@ -208,7 +213,12 @@ function pathTick(p, dt, spd) {
   p.g.position.set(p.x, .18, p.z); p.g.rotation.y = Math.atan2(dx * p.dir, dz * p.dir); animate(p, spd, false, dt); posePed(p, dt, 0, false);
   // nearby: sometimes take a seat or wait at the bus stop on this block, or stop to check the phone
   if (p.state === 'walk') {
-    if ((p.phoneIn -= dt) < 0) { p.phoneIn = R(40, 90); startIdle(p, null, R(4, 9)); return; }
+    if ((p.phoneIn -= dt) < 0) { p.phoneIn = R(40, 90); startIdle(p, null, Math.random() < .5 ? R(4, 9) : R(10, 22)); if (p.idle.t > 9.5 && Math.random() < .5) p.idle.kind = 'call'; return; }
+    // two people who pass each other sometimes stop for a chat (checked twice a second)
+    if ((p.chatIn = (p.chatIn ?? R(0, .5)) - dt) < 0) {
+      p.chatIn = .5;
+      for (const o of peds) if (o !== p && o.state === 'walk' && o.b === p.b && Math.abs(o.x - p.x) + Math.abs(o.z - p.z) < 2.6 && Math.random() < .12) { startChat(p, o); return; }
+    }
     const list = spotsAt.get(key(p.b.cx, p.b.cz));
     if (list) for (const sp of list) if (!sp.who && Math.abs(sp.x - p.x) + Math.abs(sp.z - p.z) < 1.6 && Math.random() < dt * .7) { startIdle(p, sp, sp.kind === 'sit' ? R(12, 35) : R(8, 25)); return; }
   }
@@ -222,15 +232,23 @@ function idleTick(p, dt) {
     const back = I.kind === 'sit' ? -.12 : 0;
     tx = I.spot.x + Math.sin(I.f) * back - p.b.cx - lx; tz = I.spot.z + Math.cos(I.f) * back - p.b.cz - lz; face = I.f;
   }
+  if (I.kind === 'talk') {
+    const o = I.partner; if (!o || o.state !== 'idle' || o.idle?.partner !== p) { I.t = 0; I.partner = null; }
+    else { // stand about 1.2 m apart, facing each other
+      const vx = o.x - p.x, vz = o.z - p.z, dd = Math.hypot(vx, vz) || 1, gap = (dd - 1.2) / 2; tx = p.ox + vx / dd * gap; tz = p.oz + vz / dd * gap; face = Math.atan2(vx, vz);
+    }
+  }
   const ex = tx - p.ox, ez = tz - p.oz, d = Math.hypot(ex, ez), step = Math.min(d, 1.3 * dt);
-  const moving = d > .05 && I.t > 0;
+  const moving = d > .05 && I.t > 0 && I.kind !== 'talk' || (I.kind === 'talk' && d > .25);
   if (moving) { p.ox += ex / d * step; p.oz += ez / d * step; face = Math.atan2(ex, ez); }
   p.x = p.b.cx + lx + p.ox; p.z = p.b.cz + lz + p.oz; p.y = .18;
   const cur = p.g.rotation.y; p.g.rotation.y = cur + wrap(face - cur) * Math.min(1, dt * 6);
   const want = moving ? 0 : 1; p.pose += (want - p.pose) * Math.min(1, dt * 3);
   p.g.position.set(p.x, .18, p.z);
   animate(p, moving ? 1.3 : 0, false, dt); posePed(p, dt, p.pose, true);
-  if (I.t <= 0) { p.pose = 0; endIdle(p); }
+  // in a chat they take turns: the one talking gestures, the other nods along a little
+  if (I.kind === 'talk' && p.rig && !moving) { const turn = Math.floor((S.t + (I.first ? 0 : 3.5)) / 3.5) % 2 === 0; rigTalk(p.rig, dt, (turn ? 1 : .25) * p.pose); }
+  if (I.t <= 0) { p.pose = 0; const o = I.partner; endIdle(p); if (o && o.idle?.partner === p) o.idle.t = Math.min(o.idle.t, .1); }
 }
 
 // ---------- idle poses ----------
@@ -246,11 +264,11 @@ function turnW(p, b, ax, ang) {
 export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
 export function posePed(p, dt, w, idle) {
   const kind = p.pk || (idle && p.idle ? p.idle.kind : null), sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
-  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0;
+  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0;
   p.sitW = sit;
   if (p.rig) {
     p.rig.obj.position.y = -.38 * sit - .5 * duck;
-    if (!sit && !phone && !film && !duck) return;
+    if (!sit && !phone && !film && !duck && !call) return;
     p.turned = p.turned || new Map();
     const B = p.rig.bones; p.rig.obj.updateWorldMatrix(true, false); p.rig.obj.getWorldQuaternion(qa);
     AXX.set(1, 0, 0).applyQuaternion(qa); AXY.set(0, 1, 0).applyQuaternion(qa);
@@ -259,6 +277,8 @@ export function posePed(p, dt, w, idle) {
       turnW(p, B.spine, AXX, -.06 * sit);
       turnW(p, B.arm, AXX, -.35 * sit); turnW(p, B.lArm, AXX, -.35 * sit); turnW(p, B.fore, AXX, -.5 * sit); turnW(p, B.lFore, AXX, -.5 * sit);
     }
+    // on a call: the phone at the right ear, head tipped towards it
+    if (call) { turnW(p, B.arm, AXX, -.35 * call); turnW(p, B.arm, AXY, -.5 * call); turnW(p, B.fore, AXX, -2.45 * call); turnW(p, B.head, AXX, .08 * call); }
     // filming: the phone held up at eye height in the right hand
     if (film) { turnW(p, B.arm, AXX, -1.15 * film); turnW(p, B.arm, AXY, .35 * film); turnW(p, B.fore, AXX, -1.0 * film); }
     // ducking: knees bent, bent forward, both hands over the head
@@ -274,6 +294,7 @@ export function posePed(p, dt, w, idle) {
   if (sit) { p.legs[0].rotation.x = p.legs[1].rotation.x = -1.45 * sit; p.arms[0].rotation.x = p.arms[1].rotation.x = -.5 * sit; }
   if (phone) { p.arms[1].rotation.x = -1.3 * phone; p.arms[1].rotation.z = .35 * phone; }
   if (film) { p.arms[1].rotation.x = -2.2 * film; p.arms[1].rotation.z = .3 * film; }
+  if (call) { p.arms[1].rotation.x = -2.7 * call; p.arms[1].rotation.z = .55 * call; }
   if (duck) { p.body.position.y -= .45 * duck; p.legs[0].rotation.x = p.legs[1].rotation.x = -1.2 * duck; p.body.rotation.x = .5 * duck; p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 * duck; }
 }
 

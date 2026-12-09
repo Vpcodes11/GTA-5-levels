@@ -3,7 +3,9 @@ import { T, srgb } from './util.js';
 import { mats, renderer } from './world.js';
 
 export const ASSETS = {
-  facadeWall: 'facade-wall.png', facadeGlass: 'facade-glass.png',
+  // wall facades: ambientCG painted plaster (CC0) with the city's window layout, built by tools/facade/build_facade.py
+  facadeWall: 'facade-wall.jpg', facadeWall2: 'facade-wall-2.jpg', facadeWallN: 'facade-wall-normal.jpg', facadeWall2N: 'facade-wall-2-normal.jpg',
+  facadeGlass: 'facade-glass.png',
   road: 'asphalt.png', sidewalk: 'sidewalk.png', sand: 'sand.png', grass: 'dry-grass.png', park: 'lawn.png',
   ad1: 'billboard-1.png', ad2: 'billboard-2.png', ad3: 'billboard-3.png', ad4: 'billboard-4.png',
   rico: 'portrait-rico.png', dee: 'portrait-dee.png',
@@ -37,10 +39,16 @@ function finishMap(img) {
   g.putImageData(d, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t;
 }
 function setMap(m, t) { m.map = t; m.color.set(0xffffff); m.needsUpdate = true; }
-function apply(key, img) {
-  if (key === 'facadeWall' || key === 'facadeGlass') {
-    const t = tex(img), e = nightMap(img), f = finishMap(img);
-    for (const m of key === 'facadeWall' ? mats.wall : mats.glass) { m.map = t; m.emissiveMap = e; m.roughnessMap = m.metalnessMap = f; m.color.lerp(new T.Color(0xffffff), .75); m.needsUpdate = true; }
+// which wall materials take which plaster: every third one is the weathered plaster (all of them if it is missing)
+const wallSet = (key, have) => mats.wall.filter((m, i) => !have.facadeWall2 && !have.facadeWall2N ? true : (key.startsWith('facadeWall2') ? i % 3 === 2 : i % 3 !== 2));
+function apply(key, img, have) {
+  if (key === 'facadeWallN' || key === 'facadeWall2N') {
+    const t = tex(img); t.colorSpace = T.NoColorSpace;
+    for (const m of wallSet(key, have)) { m.normalMap = t; m.normalScale.set(.9, .9); m.needsUpdate = true; }
+  }
+  else if (key === 'facadeWall' || key === 'facadeWall2' || key === 'facadeGlass') {
+    const t = tex(img), e = nightMap(img), f = finishMap(img), wall = key !== 'facadeGlass';
+    for (const m of wall ? wallSet(key, have) : mats.glass) { m.map = t; m.emissiveMap = e; m.roughnessMap = m.metalnessMap = f; m.color.lerp(new T.Color(0xffffff), wall ? .12 : .75); m.needsUpdate = true; }
   }
   else if (key === 'road') setMap(mats.road, tex(img, 40, 34.5));
   else if (key === 'sidewalk') setMap(mats.walk, tex(img, 8, 8));
@@ -52,6 +60,10 @@ function apply(key, img) {
 }
 export async function loadAssets() {
   const found = [];
-  await Promise.all(Object.entries(ASSETS).map(async ([k, f]) => { const img = await loadImg('assets/' + f); if (img) { apply(k, img); found.push(k); } }));
+  const imgs = {};
+  await Promise.all(Object.entries(ASSETS).map(async ([k, f]) => { const img = await loadImg('assets/' + f); if (img) imgs[k] = img; }));
+  // a normal map only goes with its own plaster: without the colour image the built-in facade stays as it is
+  if (!imgs.facadeWall) delete imgs.facadeWallN; if (!imgs.facadeWall2) delete imgs.facadeWall2N;
+  for (const [k, img] of Object.entries(imgs)) { apply(k, img, imgs); found.push(k); }
   return found;
 }

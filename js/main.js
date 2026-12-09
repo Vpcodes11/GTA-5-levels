@@ -25,7 +25,7 @@ import { initActivities, activitiesTick, activityBlips } from './activities.js';
 import { initSkids, skidTick, skidsFrame } from './skids.js';
 import { initWeather, weatherTick, cycleWeather } from './weather.js';
 import { streetEventsTick } from './streetEvents.js';
-import { interiorTick, interiorPrompt } from './interiors.js';
+import { interiorTick, interiorPrompt } from './shops.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';

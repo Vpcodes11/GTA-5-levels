@@ -96,6 +96,7 @@ export function interiorTick(dt) {
   if (busy > 0) { busy -= dt; return true; }
   const prompt = { set textContent(t) { promptText = t; }, hidden: true };
   if (inside.shop) {
+    if (S.wanted > 0 || S.dying > 0) { leave(); return true; } // trouble outside: back on the street, not off the map
     const sh = inside.shop, O = sh.O, near = (x, z, r) => Math.hypot(S.pos.x - x, S.pos.z - z) < r;
     animate(sh.keeper, 0, false, dt); if (sh.keeper.rig && (talkT -= dt) > 0) rigTalk(sh.keeper.rig, dt, 1);
     const atDoor = near(O.x, O.z - ROOM.d / 2 + .9, 1.4), atCounter = near(O.x, O.z + ROOM.d / 2 - 3.1, 1.6);

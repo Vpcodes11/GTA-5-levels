@@ -11,7 +11,7 @@ import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = QS().soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;   // three r186 dropped PCFSoftShadowMap (it fell back to PCF with a warning)
 // film-style tone curve: bright skies and lights roll off softly instead of clipping
 renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 export const scene = new T.Scene();
@@ -159,7 +159,7 @@ export function lampsTick(dt, x, z) {
 }
 onQuality(q => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr));
-  const st = q.soft ? T.PCFSoftShadowMap : T.PCFShadowMap; if (renderer.shadowMap.type !== st) { renderer.shadowMap.type = st; renderer.shadowMap.needsUpdate = true; }
+  const st = T.PCFShadowMap; if (renderer.shadowMap.type !== st) { renderer.shadowMap.type = st; renderer.shadowMap.needsUpdate = true; }
   if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.setScalar(q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   lampT = 0;
 });

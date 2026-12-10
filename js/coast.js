@@ -152,6 +152,7 @@ function beachLife() {
   addBox({ x0: PIER.x - 1.3, x1: PIER.x + 1.3, z0: 145.2, z1: 148.8, top: .8 });
   const cap = new T.Mesh(new T.BoxGeometry(2.9, .12, 3.9), new T.MeshStandardMaterial({ color: 0x5f5952, roughness: .7 })); cap.position.set(PIER.x, .86, 147); cap.receiveShadow = true; scene.add(cap); groups.push({ im: cap, group: 'far' });
   put('far', 'bronze_whale_statue', PIER.x, 147, { h: 2.6, ry: 0, y: .92 });
+  for (const p of piece('bronze_whale_statue') || []) if (!p.mat.userData.bronze) { p.mat.userData.bronze = true; p.mat.color.setHex(0xb98a52); p.mat.envMapIntensity = .55; p.mat.roughness = Math.max(p.mat.roughness, .55); }   // patinated bronze, not chrome
   for (const [dx, ry] of [[-4.2, Math.PI / 2], [4.2, -Math.PI / 2]]) { const s = put('near', 'painted_wooden_bench', PIER.x + dx, 147, { s: 1.25, ry }); solid('painted_wooden_bench', PIER.x + dx, 147, s, ry, .5); }
   // benches along the promenade, looking out to sea
   for (let x = -226; x < -40; x += R(22, 30)) { if (Math.abs(x - PIER.x) < 10) continue; const s = put('near', 'painted_wooden_bench', x, 118.8, { s: 1.25, ry: 0 }); solid('painted_wooden_bench', x, 118.8, s, 0, .5); }

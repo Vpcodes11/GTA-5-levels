@@ -3,6 +3,7 @@
 // corners (no stopping) with the odd yellow loading kerb mid-block. The paint is worn: a speckled texture eats
 // into it, heavier where the wheels run. Merged into three meshes; replaces the old single dashed centre line.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeTiled } from './instanceChunks.js';
 import { T, std, srgb } from './util.js';
 import { scene, CITY, GX0, GX1, GZ0, GZ1, nodeX, nodeZ, blocks, HB, LO } from './world.js';
 
@@ -65,8 +66,8 @@ export function buildRoadPaint() {
       if (fr() < .18) { const u = (fr() - .5) * 10; strip(Y, ex + tx * (u - 3.5), ez + tz * (u - 3.5), ex + tx * (u + 3.5), ez + tz * (u + 3.5), .22, .185); }
     }
   }
-  const add = (list, col) => { if (!list.length) return 0; const m = new T.Mesh(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g)), mat(col)); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 2; scene.add(m); return list.length; };
+  const add = (list, col) => { if (!list.length) return 0; mergeTiled(scene, list.map(g => g.index ? g.toNonIndexed() : g), mat(col), { renderOrder: 2, far: 320 }); return list.length; };
   paintStats.white = add(W, '#e9e7e1'); paintStats.yellow = add(Y, '#e8b52a'); paintStats.red = add(Rd, '#b3261e');
   // the old single dashed centre line gives way to the double yellow
-  for (const o of scene.children) if (o.isInstancedMesh && o.geometry.parameters?.depth === 2.6 && o.geometry.parameters?.width === .22) o.visible = false;
+  for (const o of scene.children) if (o.isInstancedMesh && o.geometry.parameters?.depth === 2.6 && o.geometry.parameters?.width === .22) { o.visible = false; o.userData.off = true; }
 }

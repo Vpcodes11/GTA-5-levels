@@ -3,6 +3,7 @@
 // transformer can on every few poles and a street drop to the houses. Down the alleys of downtown blocks too.
 // Poles are merged into two meshes, the wires are one line set; its own random stream.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeTiled } from './instanceChunks.js';
 import { T, std } from './util.js';
 import { scene, blocks, bldgs, parks, HB } from './world.js';
 
@@ -61,7 +62,7 @@ export function buildPowerLines() {
       }
     }
   }
-  const add = (list, mat, shadow) => { if (!list.length) return; const m = new T.Mesh(mergeGeometries(list), mat); m.castShadow = shadow; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); };
+  const add = (list, mat, shadow) => { if (list.length) mergeTiled(scene, list, mat, { castShadow: shadow, far: 300 }); };
   add(wood, std(0x5e4a36, { roughness: .95 }), true); add(metal, std(0x8e9296, { metalness: .5, roughness: .5 }), false);
   const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wire, 3));
   const lines = new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x15161a })); lines.matrixAutoUpdate = false; lines.frustumCulled = false; scene.add(lines);

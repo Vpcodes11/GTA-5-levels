@@ -5,6 +5,7 @@
 // Everything is static and merged per texture: six draw calls for the whole city, no shadows. Its own random
 // stream, so the seeded city plan is untouched.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeTiled } from './instanceChunks.js';
 import { T, std, srgb } from './util.js';
 import { scene, blocks, bldgs, parks, HB, P } from './world.js';
 
@@ -80,7 +81,7 @@ function quad(list, w, h, x, y, z, ry, rx, u0, v0, du, dv) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * du, v0 + uv.getY(i) * dv);
   o.position.set(x, y, z); o.rotation.set(rx, ry, 0, 'YXZ'); o.scale.set(1, 1, 1); o.updateMatrix(); q.applyMatrix4(o.matrix); list.push(q);
 }
-const merged = (list, mat, order = 2) => { if (!list.length) return null; const m = new T.Mesh(mergeGeometries(list), mat); m.renderOrder = order; m.castShadow = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; scene.add(m); return m; };
+const merged = (list, mat, order = 2) => { if (list.length) mergeTiled(scene, list, mat, { renderOrder: order, far: 200 }); };
 const decalMat = map => new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const inBldg = (x, z, pad = 0) => bldgs.some(b => Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad);
 
@@ -164,7 +165,7 @@ export function buildGrime() {
   }
   for (const b of gritty) for (let k = 0; k < 6; k++) { const x = b.cx + FR(-HB + 1, HB - 1), z = b.cz + (fr() < .5 ? -1 : 1) * FR(HB - 3, HB - .5); if (!inBldg(x, z, .2)) drop(x, .18, z); }
   grimeStats.litter = lit.length;
-  if (lit.length) { const m = new T.Mesh(mergeGeometries(lit), std(0xffffff, { vertexColors: true, roughness: .45, metalness: .3 })); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); }
+  if (lit.length) mergeTiled(scene, lit, std(0xffffff, { vertexColors: true, roughness: .45, metalness: .3 }), { far: 120 });
 
   // ---- bin bags piled at alley mouths: where a gap between two buildings meets the pavement
   const bags = [], bagGeo = (() => { const g = new T.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + Math.sin(p.getX(i) * 5.1 + p.getZ(i) * 3.7) * .08 + Math.sin(p.getY(i) * 7.3) * .05; p.setXYZ(i, p.getX(i) * k, Math.max(-.6, p.getY(i)) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; })();
@@ -186,5 +187,5 @@ export function buildGrime() {
     }
   }
   grimeStats.bags = bags.length;
-  if (bags.length) { const m = new T.Mesh(mergeGeometries(bags), std(0xffffff, { vertexColors: true, roughness: .18, metalness: .1 })); m.castShadow = true; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); }
+  if (bags.length) mergeTiled(scene, bags, std(0xffffff, { vertexColors: true, roughness: .18, metalness: .1 }), { castShadow: true, far: 200 });
 }

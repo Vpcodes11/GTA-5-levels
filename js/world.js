@@ -557,7 +557,7 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false;   // localStretches.js: small, builds each stretch on approach
+let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
@@ -565,6 +565,8 @@ export function worldTick(t) {
   if (hvMod) hvMod.heavyTick(dt);
   if (atMod) atMod.atmosphereTick(dt);
   else if (!atLoading) { atLoading = true; import('./atmosphere.js').then(m => { atMod = m; }).catch(e => console.warn('Atmosphere not loaded', e)); }
+  if (rfMod) rfMod.rooftopsTick(dt);
+  else if (!rfLoading) { rfLoading = true; import('./rooftops.js').then(m => { m.buildRooftops(); rfMod = m; }).catch(e => console.warn('Rooftops not loaded', e)); }
   if (!grLoading) { grLoading = true; import('./grime.js').then(m => m.buildGrime()).catch(e => console.warn('Grime not loaded', e)); }
   else if (!hvLoading) { hvLoading = true; import('./heavyVehicles.js').then(m => { hvMod = m; }).catch(e => console.warn('Trucks, bikes and emergency services not loaded', e)); }
   else if (!nlLoading) { nlLoading = true; import('./nightLights.js').then(m => { nlMod = m; }).catch(e => console.warn('Night lighting not loaded', e)); }

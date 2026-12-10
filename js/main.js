@@ -250,7 +250,7 @@ function step(dt) {
   for (const k of smokeStacks) if (Math.random() < dt * 5 && Math.hypot(k.x - F.x, k.z - F.z) < 260) smoke(k.x, k.y, k.z, false);
   if (S.playing) { hudTick(dt); drawMap(getBlips().concat(activityBlips()), cars.filter(k => k.police && !k.dead && k.driver), agents.filter(a => (a.team === 'gang' && a.state !== 'down') || (a.team === 'cop' && S.wanted > 0 && a.state !== 'down')), t, dt); }
 }
-function frame(ts) { timer.update(ts); const dt = Math.min(timer.getDelta(), .05); if (!S.paused) { step(dt); render(); } requestAnimationFrame(frame); }
+function frame(ts) { timer.update(ts); const dt = Math.max(0, Math.min(timer.getDelta(), .05)); if (!S.paused) { step(dt); render(); } requestAnimationFrame(frame); }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 window.__game = { S, pl, cars, peds, agents, step, begin, save, camera, fire: () => { trigger = true; S.firing = true; } };
 frame();

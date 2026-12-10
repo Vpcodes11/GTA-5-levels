@@ -411,7 +411,7 @@ export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
   plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
-  plane(CITY.x1 - CITY.x0, 6, std(0xa47b52), (CITY.x0 + CITY.x1) / 2, 0.02, 119);
+  plane(CITY.x1 - CITY.x0, 6, mats.promenade = std(0xa47b52), (CITY.x0 + CITY.x1) / 2, 0.02, 119);
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
   const sea = new T.Mesh(seaGeo, new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
@@ -561,8 +561,23 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
+const FIDELITY = new URLSearchParams(location.search).get('fidelity') === '1';
+let fd = null, fdLoading = false;
+function fidelityTick() {
+  if (!FIDELITY) return;
+  const position = S.myCar || S.pos;
+  if (!fdLoading && window.__assets && Math.hypot(position.x + 132, position.z - 88) < 210) {
+    fdLoading = true;
+    Promise.all([import('./daylightFidelity.js'), import('./weather.js')]).then(async ([mod, weather]) => {
+      await mod.initDaylightFidelity({ renderer, scene, sky, mats, roadSize: [CITY.x1 - CITY.x0, CITY.z1 - CITY.z0] });
+      fd = { mod, weather };
+    }).catch(e => console.warn('Daylight benchmark fallback:', e));
+  }
+  if (fd) fd.mod.daylightFidelityTick(S.hour, fd.weather.W.kind === 'clear');
+}
 let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rxMod = null, rxLoading = false, cfMod = null, cfLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
+  fidelityTick();
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
   if (nlMod) nlMod.nightLightsTick(dt);

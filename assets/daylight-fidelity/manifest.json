@@ -1,0 +1,52 @@
+{
+  "road-color.jpg": {
+    "size": 880083,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_diff_1k.jpg",
+    "md5": "729a3299145b25982a48f2f9e05e7f21"
+  },
+  "road-normal.jpg": {
+    "size": 986045,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_nor_gl_1k.jpg",
+    "md5": "a139f278feb78b7ac3136adbe8fe1b43"
+  },
+  "road-rough.jpg": {
+    "size": 483458,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/asphalt_04/asphalt_04_rough_1k.jpg",
+    "md5": "a5db0aefcaf7fb3c96b275dba63f0f4e"
+  },
+  "sand-color.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_03/aerial_beach_03_diff_1k.jpg",
+    "size": 227361,
+    "md5": "8f11350a0da2ec79147f2670170eb1e1"
+  },
+  "sand-normal.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_03/aerial_beach_03_nor_gl_1k.jpg",
+    "size": 282360,
+    "md5": "43c0541fbb1b70d68f74a8c8d2385574"
+  },
+  "sand-rough.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_03/aerial_beach_03_rough_1k.jpg",
+    "size": 253648,
+    "md5": "1d0cc0fee1dccd951937e2bc21a66f73"
+  },
+  "paving-color.jpg": {
+    "size": 1052909,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_diff_1k.jpg",
+    "md5": "bdee8d4deebb78609414453a5fb299e2"
+  },
+  "paving-normal.jpg": {
+    "size": 1212387,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_nor_gl_1k.jpg",
+    "md5": "2c8ea332b4274e8728c5aa0ecf467d26"
+  },
+  "paving-rough.jpg": {
+    "size": 541803,
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_pavement_02/concrete_pavement_02_rough_1k.jpg",
+    "md5": "13784e8a94bc8c6d4c34e908df7646b3"
+  },
+  "sky.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_noon_puresky_1k.hdr",
+    "md5": "ecd559633c4a70e069ab3bdd2e9a58f8",
+    "size": 1089069
+  }
+}

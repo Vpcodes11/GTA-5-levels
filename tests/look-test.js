@@ -2,7 +2,7 @@
 // One view per browser (software GL runs out of memory on more). Run: node tests/look-test.js <outdir> [tag]
 const H = require(process.env.HARNESS || './harness.js'), fs = require('fs');
 const [out = '.', tag = 'look'] = process.argv.slice(2), VIEW = process.env.VIEW || 'street';
-const V = { street: [12.5, 24, 9, Math.PI, .12, 'walk'], drive: [17.5, 22, 70, Math.PI, .1, 'car'], sea: [18.4, 10, 140, Math.PI, .05, 'walk'], night: [22, 22, 70, Math.PI, .12, 'car'], hill: [16, 0, -230, 0, -.05, 'walk'], hilldark: [21.6, 0, -230, 0, -.05, 'walk'], skyline: [17.2, 22, 100, 0, .02, 'walk'], hillnight: [21.5, 22, 100, 0, .02, 'walk'], over: [16, 90, 40, .3, -.05, 'walk'] };
+const V = { street: [12.5, 24, 9, Math.PI, .12, 'walk'], drive: [17.5, 22, 70, Math.PI, .1, 'car'], sea: [18.4, 10, 140, Math.PI, .05, 'walk'], night: [22, 22, 70, Math.PI, .12, 'car'], hill: [16, 0, -230, 0, -.05, 'walk'], hilldark: [21.6, 0, -230, 0, -.05, 'walk'], skyline: [17.2, 22, 100, 0, .02, 'walk'], hillnight: [21.5, 22, 100, 0, .02, 'walk'], over: [16, 90, 40, .3, -.05, 'walk'], north: [16.5, 22, -205, 0, .12, 'walk'], northnight: [21.5, 22, -205, 0, .12, 'walk'] };
 (async () => {
   const { b, p, errs } = await H.open({ wait: 5000, q: '?q=' + (process.env.Q || 'medium'), manualFrames: true, w: +process.env.W || 800, h: +process.env.HH || 450 }); p.setDefaultTimeout(300000);
   await p.waitForFunction(() => window.__chars, null, { timeout: 180000 }); await p.evaluate(() => window.__manual && window.__manual());

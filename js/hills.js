@@ -26,7 +26,8 @@ export function hillH(x, z) {
   const dx = Math.max(R.x0 - x, 0, x - R.x1), dz = Math.max(R.z0 - z, 0), d = Math.hypot(dx, dz);
   if (d <= 0) return 0;
   const m = smoothstep(0, 280, d) * smoothstep(175, 40, z);
-  return m * (25 + 150 * ridge(x / 420, z / 420) + 40 * fbm(x / 140 + 7, z / 140)) + Math.min(d, 60) * .15 * m;
+  const h = m * (25 + 150 * ridge(x / 420, z / 420) + 40 * fbm(x / 140 + 7, z / 140)) + Math.min(d, 60) * .15 * m;
+  return Math.min(h, Math.max(0, Math.abs(z + 278) - 24) * .75);   // the freeway's cutting through the hills (freeway.js runs along z = -278)
 }
 
 let winMat = null, beacons = null;

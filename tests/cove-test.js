@@ -8,6 +8,7 @@ const VIEWS = [   // name, standing at (x, z), looking at (x, z), camera pitch
   ['pierend', -100, 230, -110, 150, .16, 1.05],
   ['fort', -199, 160, -222, 144, .08],
   ['bay', -60, 168, -150, 280, .05],
+  ['beach', -96, 140, -150, 154, .06],          // lifeguard towers, umbrellas, volleyball
 ];
 (async () => {
   const out = process.argv[2] || '.', which = process.argv[3] || 'both';

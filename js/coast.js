@@ -4,6 +4,7 @@
 // - island trees, ferns and dune grass at the back of the beach; picnic tables, benches and a bronze whale on a
 //   little plaza at the head of a wooden fishing pier with old lamps, crates, barrels, buckets, a ladder and a
 //   lifebuoy; a pinnace moored at the pier, two tall ships riding at anchor offshore, buoys and channel markers;
+// - a working city beach: lifeguard towers on stilts, striped umbrellas and towels, a volleyball court;
 // - shells on the sand, and inside the shops (shops.js): pot plants, and the fisherman's hat and compass in the
 //   fish shop.
 // Everything is placed by its size in metres (assets/coast/manifest.json), so the layout holds if a model is
@@ -129,9 +130,9 @@ function shoreline() {
   for (let k = 0; k < 6; k++) { const x = R(-236, -34), z = R(126, 169); if (!clear(x, z) || Math.abs(x - PIER.x) < 6 || Math.abs(x - FORT.x) < 16) continue; put('near', 'sand_rocks_small_01', x, z, { s: R(.45, .9), ry: R(0, 6.28) }); }
 }
 function greenery() {
-  // island trees in clumps at the back of the beach, and two by the plaza
+  // island trees in clumps by the cliffs at the west end (the city's palms line the rest of the beach)
   const trees = ['island_tree_01', 'island_tree_02', 'island_tree_03'];
-  for (const [cx, cz, n] of [[-232, 124, 2], [-192, 128, 3], [-158, 133, 2], [-74, 132, 2], [-46, 136, 2]]) for (let k = 0; k < n; k++) {
+  for (const [cx, cz, n] of [[-234, 124, 2], [-246, 140, 2]]) for (let k = 0; k < n; k++) {
     const x = cx + R(-6, 6), z = cz + R(-4, 4); if (!clear(x, z)) continue;
     put('far', pick(trees), x, z, { h: R(6.5, 9.5), ry: R(0, 6.28) });
     addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: 4 });
@@ -146,10 +147,11 @@ function greenery() {
 }
 function beachLife() {
   // the pier-head plaza: the bronze whale on a stone plinth, benches either side
-  const plinth = new T.Mesh(new T.BoxGeometry(2.6, .8, 3.6), new T.MeshStandardMaterial({ color: 0xb9b2a4, roughness: .9 }));
+  const plinth = new T.Mesh(new T.BoxGeometry(2.6, .8, 3.6), new T.MeshStandardMaterial({ color: 0x8c8478, roughness: .85 }));
   plinth.position.set(PIER.x, .4, 147); plinth.castShadow = plinth.receiveShadow = true; scene.add(plinth); groups.push({ im: plinth, group: 'far' });
   addBox({ x0: PIER.x - 1.3, x1: PIER.x + 1.3, z0: 145.2, z1: 148.8, top: .8 });
-  put('far', 'bronze_whale_statue', PIER.x, 147, { h: 2.6, ry: 0, y: .8 });
+  const cap = new T.Mesh(new T.BoxGeometry(2.9, .12, 3.9), new T.MeshStandardMaterial({ color: 0x5f5952, roughness: .7 })); cap.position.set(PIER.x, .86, 147); cap.receiveShadow = true; scene.add(cap); groups.push({ im: cap, group: 'far' });
+  put('far', 'bronze_whale_statue', PIER.x, 147, { h: 2.6, ry: 0, y: .92 });
   for (const [dx, ry] of [[-4.2, Math.PI / 2], [4.2, -Math.PI / 2]]) { const s = put('near', 'painted_wooden_bench', PIER.x + dx, 147, { s: 1.25, ry }); solid('painted_wooden_bench', PIER.x + dx, 147, s, ry, .5); }
   // benches along the promenade, looking out to sea
   for (let x = -226; x < -40; x += R(22, 30)) { if (Math.abs(x - PIER.x) < 10) continue; const s = put('near', 'painted_wooden_bench', x, 118.8, { s: 1.25, ry: 0 }); solid('painted_wooden_bench', x, 118.8, s, 0, .5); }
@@ -262,11 +264,79 @@ function fort() {
   put('near', 'Barrel_01', F.x - 6, F.z + 5, { s: 1, ry: .7 }); put('near', 'Barrel_01', F.x - 5.3, F.z + 5.7, { s: 1, ry: 2 }); put('near', 'wooden_crate_02', F.x - 4.4, F.z + 6.2, { s: 1, ry: .2 });
 }
 
+// ---------- a working city beach: lifeguard towers, umbrellas and towels, a volleyball court ----------
+const BOX = new T.BoxGeometry(1, 1, 1);
+const mats = {
+  wood: new T.MeshStandardMaterial({ color: 0x9a8566, roughness: .9 }), trim: new T.MeshStandardMaterial({ color: 0xf1eee6, roughness: .6 }),
+  glass: new T.MeshStandardMaterial({ color: 0x1c2a33, roughness: .15, metalness: .4 }), red: new T.MeshStandardMaterial({ color: 0xd8382c, roughness: .7 }),
+  roof: new T.MeshStandardMaterial({ color: 0xd8d2c4, roughness: .7 }),
+};
+// a lifeguard tower on stilts: a pastel hut with a wrap-round window band, a deck facing the sea, a ramp down to the sand
+function lifeguard(x, z, color, ry = 0) {
+  const g = new T.Group(), H = 1.9, body = new T.MeshStandardMaterial({ color, roughness: .65 });
+  const box = (w, h, d, m, px, py, pz, rx = 0) => { const b = new T.Mesh(BOX, m); b.scale.set(w, h, d); b.position.set(px, py, pz); b.rotation.x = rx; b.castShadow = b.receiveShadow = true; g.add(b); };
+  for (const sx of [-1.3, 1.3]) for (const sz of [-1.6, 1.6]) box(.2, H, .2, mats.wood, sx, H / 2, sz);
+  for (const sx of [-1.3, 1.3]) box(.08, .08, 3.4, mats.wood, sx, H * .45, 0, .5);                        // cross braces
+  box(3.2, .16, 4.2, mats.wood, 0, H, .3);                                                                  // platform and deck
+  box(2.8, 2.2, 2.4, body, 0, H + 1.18, -.6);                                                               // the hut
+  box(2.86, .14, 2.46, mats.trim, 0, H + .2, -.6); box(2.86, .1, 2.46, mats.trim, 0, H + 2.2, -.6);
+  box(2.5, .72, .06, mats.glass, 0, H + 1.5, .62); for (const sx of [-1, 1]) box(.06, .72, 1.9, mats.glass, sx * 1.42, H + 1.5, -.6);
+  box(3.4, .14, 3.1, mats.roof, 0, H + 2.4, -.5, .1);                                                       // roof, overhanging the sea side
+  box(3.2, .07, .07, mats.trim, 0, H + 1.05, 2.35); for (const sx of [-1, 1]) box(.07, .07, 1.8, mats.trim, sx * 1.57, H + 1.05, 1.45);
+  for (const px of [-1.57, -.5, .5, 1.57]) box(.07, 1.05, .07, mats.trim, px, H + .52, 2.35);
+  const L = 4.4, a = Math.atan2(H, L); box(1, .1, Math.hypot(H, L), mats.wood, .7, H / 2, -1.8 - L / 2, -a);  // ramp to the sand behind
+  box(.06, 2.4, .06, mats.trim, 1.45, H + 3.4, -1.6); box(.02, .45, .7, mats.red, 1.45, H + 4.3, -1.95);     // flagpole and red flag
+  box(.5, .5, .06, mats.red, 0, H + .55, 2.42);                                                             // rescue-can board on the rail
+  g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); groups.push({ im: g, group: 'far' });
+  addBox({ x0: x - 1.6, x1: x + 1.6, z0: z - 1.8, z1: z + 2.4, top: H + 2.5 });
+}
+// beach umbrellas (two-tone striped canopies), towels and a few cool boxes, all instanced: a handful of draw calls
+function umbrellas(spots) {
+  const cone = new T.ConeGeometry(1.25, .42, 12, 1, true).toNonIndexed(), pos = cone.attributes.position, half = [[], []];
+  for (let i = 0; i < pos.count; i += 3) { let ax = 0, az = 0; for (let j = 0; j < 3; j++) { ax += pos.getX(i + j); az += pos.getZ(i + j); } const k = Math.floor((Math.atan2(az, ax) + Math.PI) / (Math.PI / 6)) % 2;
+    for (let j = 0; j < 3; j++) half[k].push(pos.getX(i + j), pos.getY(i + j), pos.getZ(i + j)); }
+  const geo = half.map(h => { const b = new T.BufferGeometry(); b.setAttribute('position', new T.Float32BufferAttribute(h, 3)); b.computeVertexNormals(); return b; });
+  const cMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .8, side: T.DoubleSide }), wMat = new T.MeshStandardMaterial({ color: 0xf6f2e8, roughness: .8, side: T.DoubleSide });
+  const pole = new T.CylinderGeometry(.03, .03, 2.25, 6), tMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), cool = new T.MeshStandardMaterial({ color: 0xffffff, roughness: .5 });
+  const umb = [], tow = [], box = [], PAL = [0xd8382c, 0x1f7fc4, 0xf2b01e, 0x2aa58a, 0xe2558f, 0xf26a21], TOW = [0xe94e3c, 0x2f6fd6, 0xf5c518, 0x3cb371, 0xff8fb1, 0x8e44ad, 0xffffff, 0x20b2aa];
+  for (const [cx, cz, n] of spots) for (let k = 0; k < n; k++) {
+    const x = cx + R(-9, 9), z = cz + R(-5, 5); if (!clear(x, z)) continue;
+    const tilt = R(-.18, .18), ry = R(0, 6.28); umb.push([x, z, tilt, ry, pick(PAL)]);
+    for (let j = 0; j < (rnd() < .6 ? 2 : 1); j++) { const a = ry + R(-.5, .5), d = R(.6, 1.6); tow.push([x + Math.cos(a) * d, z + Math.sin(a) * d, R(0, 6.28), pick(TOW)]); }
+    if (rnd() < .35) box.push([x + R(-1, 1), z + R(-1, 1), R(0, 6.28), pick([0x2f6fd6, 0xd8382c, 0xf1eee6])]);
+    addBox({ x0: x - .1, x1: x + .1, z0: z - .1, z1: z + .1, top: 2.2 });
+  }
+  const mk = (g, m, list, f, shadow = true) => { const im = new T.InstancedMesh(g, m, list.length); list.forEach((it, i) => { im.setMatrixAt(i, f(it)); if (m === cMat || m === tMat || m === cool) im.setColorAt(i, new T.Color(it[it.length - 1])); });
+    im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); groups.push({ im, group: 'near' }); coveStats.pieces += list.length; };
+  const top = ([x, z, t, ry]) => new T.Matrix4().compose(V.set(x, 2.15, z), Q.setFromEuler(E.set(t, ry, 0)), Sc.set(1, 1, 1));
+  mk(geo[0], cMat, umb, top); mk(geo[1], wMat, umb, top); mk(pole, mats.trim, umb, ([x, z, t, ry]) => new T.Matrix4().compose(V.set(x, 1.05, z), Q.setFromEuler(E.set(t, ry, 0)), Sc.set(1, 1, 1)));
+  mk(BOX, tMat, tow, ([x, z, ry]) => new T.Matrix4().compose(V.set(x, .015, z), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(.85, .02, 1.75)), false);
+  mk(BOX, cool, box, ([x, z, ry]) => new T.Matrix4().compose(V.set(x, .2, z), Q.setFromEuler(E.set(0, ry, 0)), Sc.set(.6, .4, .4)));
+}
+// a beach volleyball court: posts, a net with a white top band, rope boundary lines on the sand
+function volleyball(x, z) {
+  const g = new T.Group(), W = 16, D = 8;
+  const add = (geo, m, px, py, pz, sx = 1, sy = 1, sz = 1, sh = true) => { const b = new T.Mesh(geo, m); b.scale.set(sx, sy, sz); b.position.set(px, py, pz); b.castShadow = sh; b.receiveShadow = true; g.add(b); };
+  const post = new T.CylinderGeometry(.05, .05, 2.6, 8), net = new T.MeshStandardMaterial({ color: 0x1a1a1a, transparent: true, opacity: .45, side: T.DoubleSide, depthWrite: false }), rope = new T.MeshStandardMaterial({ color: 0x1f5fbf, roughness: .8 });
+  for (const sz of [-1, 1]) add(post, mats.trim, 0, 1.3, sz * (D / 2 + .6));
+  add(BOX, net, 0, 1.95, 0, .02, .9, D + 1, false); add(BOX, mats.trim, 0, 2.42, 0, .04, .07, D + 1.1, false);
+  for (const sz of [-1, 1]) add(BOX, rope, 0, .02, sz * D / 2, W, .03, .06, false);
+  for (const sx of [-1, 1]) add(BOX, rope, sx * W / 2, .02, 0, .06, .03, D, false);
+  const ball = new T.Mesh(new T.SphereGeometry(.11, 12, 8), new T.MeshStandardMaterial({ color: 0xf4e9c8, roughness: .6 })); ball.position.set(3.2, .11, 1.4); ball.castShadow = true; g.add(ball);
+  g.position.set(x, 0, z); scene.add(g); groups.push({ im: g, group: 'near' });
+  for (const sz of [-1, 1]) addBox({ x0: x - .1, x1: x + .1, z0: z + sz * (D / 2 + .6) - .1, z1: z + sz * (D / 2 + .6) + .1, top: 2.6 });
+}
+function cityBeach() {
+  lifeguard(-58, 156, 0x5cc0dc); lifeguard(-142, 158, 0xf4c84a, .08); lifeguard(-192, 156, 0xef8f86, -.1);
+  umbrellas([[-74, 150, 7], [-48, 146, 5], [-128, 150, 6], [-158, 148, 5], [-182, 146, 4]]);
+  volleyball(-70, 134);
+}
+
 let built = false;
 export async function initCove() {
   if (!coveOn || built) return coveStats; built = true;
   await loadCove();
-  for (const f of [shoreline, greenery, beachLife, pierDeck, pierProps, fort, seaThings]) { try { f(); } catch (e) { console.warn('Mission Cove: ' + f.name + ' skipped', e); } }
+  for (const f of [shoreline, greenery, beachLife, cityBeach, pierDeck, pierProps, fort, seaThings]) { try { f(); } catch (e) { console.warn('Mission Cove: ' + f.name + ' skipped', e); } }
   flush(); coveStats.loaded = true;
   return coveStats;
 }

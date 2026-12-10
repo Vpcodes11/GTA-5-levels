@@ -11,7 +11,7 @@
 // few seconds after the game starts (world.js), off the critical path; ?nocove leaves the beach as it was.
 import { T } from './util.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { scene, addBox, piers } from './world.js';
+import { scene, addBox, piers, nf } from './world.js';
 
 export const coveOn = !new URLSearchParams(location.search).has('nocove');
 export const coveStats = { loaded: false, ms: 0, pieces: 0, tris: 0, missing: [] };
@@ -84,11 +84,12 @@ function solid(name, x, z, s, ry = 0, top) {
   addBox({ x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez, top: top ?? q[1] * s });
 }
 function flush() {
-  for (const [, { group, prims, items }] of inst) for (const p of prims) {
+  for (const [key, { group, prims, items }] of inst) for (const p of prims) {
     const im = new T.InstancedMesh(p.geo, p.mat, items.length), mm = new T.Matrix4();
     items.forEach((m, i) => im.setMatrixAt(i, mm.multiplyMatrices(m, p.local)));
-    im.computeBoundingSphere(); im.castShadow = !p.mat.transparent; im.receiveShadow = true;
+    im.computeBoundingSphere(); im.castShadow = !p.mat.transparent && !/fern|shell|sand_rocks|anthurium|calathea/.test(key); im.receiveShadow = true;
     if (p.mat.transparent || p.mat.alphaTest > 0) { p.mat.alphaTest = Math.max(p.mat.alphaTest, .5); p.mat.transparent = false; p.mat.side = T.DoubleSide; }
+    if (/glass/i.test(p.mat.name) && !glass.includes(p.mat)) glass.push(p.mat);
     scene.add(im); groups.push({ im, group });
     coveStats.pieces += items.length; coveStats.tris += items.length * (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3;
   }
@@ -100,7 +101,7 @@ function flush() {
 // Keep clear of the spots missions use on this beach (a hidden cash bundle at (-190, 140)).
 const CENTRE = { x: -130, z: 180 }, KEEP = [[-190, 140, 6]];
 const clear = (x, z) => KEEP.every(([kx, kz, r]) => Math.hypot(x - kx, z - kz) > r);
-const ships = [];
+const ships = [], lampGlow = new T.MeshBasicMaterial({ color: 0xffd9a0 }), glass = [];
 export const PIER = { x: -100, z0: 160, z1: 236, w: 3.3, deck: 1.0 };
 export const FORT = { x: -216, z: 146 };
 
@@ -119,13 +120,13 @@ function shoreline() {
   // rock shelves at the waterline under the cliffs
   put('far', 'coast_line_01', -236, 186, { s: .75, ry: .3, y: -.9 }); put('far', 'coast_line_01', -196, 196, { s: .5, ry: 2.1, y: -1.1 });
   // rocks heaped at the foot of the cliffs and round the point
-  for (let k = 0; k < 10; k++) { const z = R(128, 222), x = -246 + R(-2, 7); put('far', pick(['coast_land_rocks_03', 'coast_land_rocks_04']), x, z, { s: R(.7, 1.1), ry: R(0, 6.28), y: z > 172 ? -.4 : -.15 }); }
+  for (let k = 0; k < 7; k++) { const z = R(128, 222), x = -246 + R(-2, 7); put('far', pick(['coast_land_rocks_03', 'coast_land_rocks_04']), x, z, { s: R(.7, 1.1), ry: R(0, 6.28), y: z > 172 ? -.4 : -.15 }); }
   // a rock groyne running out into the sea
-  for (let z = 163; z < 202; z += R(2.8, 3.6)) put('far', 'coast_rocks_05', -170 + R(-1.2, 1.2), z, { s: R(1, 1.4), ry: R(0, 6.28), y: z > 172 ? -.45 : -.15 });
+  for (let z = 164; z < 202; z += R(4, 5)) put('far', 'coast_rocks_05', -170 + R(-1.2, 1.2), z, { s: R(1.3, 1.7), ry: R(0, 6.28), y: z > 172 ? -.45 : -.15 });
   addBox({ x0: -173, x1: -167, z0: 162, z1: 172, top: 1.2 });
   // boulders and small sandy rocks on the beach
-  for (let k = 0; k < 9; k++) { const x = R(-234, -40), z = R(140, 168); if (!clear(x, z) || Math.abs(x - PIER.x) < 7 || Math.abs(x - FORT.x) < 18) continue; const s = put('far', 'boulder_01', x, z, { w: R(1.3, 2.6), ry: R(0, 6.28), y: -.1 }); solid('boulder_01', x, z, s, 0, 1); }
-  for (let k = 0; k < 14; k++) { const x = R(-236, -34), z = R(126, 169); if (!clear(x, z) || Math.abs(x - PIER.x) < 6 || Math.abs(x - FORT.x) < 16) continue; put('near', 'sand_rocks_small_01', x, z, { s: R(.45, .9), ry: R(0, 6.28) }); }
+  for (let k = 0; k < 6; k++) { const x = R(-234, -40), z = R(140, 168); if (!clear(x, z) || Math.abs(x - PIER.x) < 7 || Math.abs(x - FORT.x) < 18) continue; const s = put('far', 'boulder_01', x, z, { w: R(1.3, 2.6), ry: R(0, 6.28), y: -.1 }); solid('boulder_01', x, z, s, 0, 1); }
+  for (let k = 0; k < 6; k++) { const x = R(-236, -34), z = R(126, 169); if (!clear(x, z) || Math.abs(x - PIER.x) < 6 || Math.abs(x - FORT.x) < 16) continue; put('near', 'sand_rocks_small_01', x, z, { s: R(.45, .9), ry: R(0, 6.28) }); }
 }
 function greenery() {
   // island trees in clumps at the back of the beach, and two by the plaza
@@ -134,11 +135,11 @@ function greenery() {
     const x = cx + R(-6, 6), z = cz + R(-4, 4); if (!clear(x, z)) continue;
     put('far', pick(trees), x, z, { h: R(6.5, 9.5), ry: R(0, 6.28) });
     addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: 4 });
-    for (let j = 0; j < 4; j++) put('near', vary('fern_02'), x + R(-2.4, 2.4), z + R(-2.4, 2.4), { h: R(.55, .9), ry: R(0, 6.28) });
+    for (let j = 0; j < 2; j++) put('near', vary('fern_02'), x + R(-2.4, 2.4), z + R(-2.4, 2.4), { h: R(.55, .9), ry: R(0, 6.28) });
   }
   // low ferns in drifts along the back of the sand
-  for (let k = 0; k < 46; k++) { const x = R(-236, -36), z = R(118, 136); if (!clear(x, z) || Math.abs(x - PIER.x) < 9 || Math.abs(x - FORT.x) < 15) continue;
-    for (let j = 0; j < 3; j++) put('near', vary('fern_02'), x + R(-1.6, 1.6), z + R(-1.2, 1.2), { h: R(.45, .8), ry: R(0, 6.28) }); }
+  for (let k = 0; k < 24; k++) { const x = R(-236, -36), z = R(118, 136); if (!clear(x, z) || Math.abs(x - PIER.x) < 9 || Math.abs(x - FORT.x) < 15) continue;
+    for (let j = 0; j < 2; j++) put('near', vary('fern_02'), x + R(-1.6, 1.6), z + R(-1.2, 1.2), { h: R(.45, .8), ry: R(0, 6.28) }); }
   // potted pachira trees at the corners of the pier-head plaza
   const pots = (variants.pachira_aquatica_01 || []).filter(n => size[n][1] > 1.2);
   for (const [dx, dz] of [[-7.5, -5.5], [7.5, -5.5], [-7.5, 4.5], [7.5, 4.5]]) put('near', pots.length ? pick(pots) : vary('pachira_aquatica_01'), PIER.x + dx, 150 + dz, { h: R(2.2, 2.8), ry: R(0, 6.28) });
@@ -179,6 +180,9 @@ export function coveTick(dt, cam) {
   if (!groups.length) return;
   const d = Math.hypot(cam.x - CENTRE.x, cam.z - CENTRE.z), farOn = d < 480, nearOn = d < 190;
   for (const g of groups) g.im.visible = g.group === 'near' ? nearOn : g.group === 'shop' ? true : farOn;
+  // lamps and lantern glass come on as the light goes
+  lampGlow.color.setRGB(.35 + nf * 1.6, .32 + nf * 1.25, .28 + nf * .7);
+  for (const m of glass) { m.emissive?.setRGB(1, .72, .38); if (m.emissive) m.emissiveIntensity = nf * 2.2; }
   const t = performance.now() / 1000;
   for (const s of ships) { s.g.position.y = s.y + Math.sin(t * .7 + s.ph) * .12; s.g.rotation.z = Math.sin(t * .55 + s.ph) * .02; s.g.rotation.x = Math.sin(t * .43 + s.ph * 2) * .01; }
 }
@@ -187,6 +191,10 @@ function pierProps() {
   const { x, z1, w, deck } = PIER, side = w / 2 - .2;
   for (let z = 176; z < z1 - 2; z += 13) for (const sx of [-1, 1]) put('far', 'street_lamp_01', x + sx * side, z, { h: 3.8, ry: sx > 0 ? Math.PI : 0, y: deck });
   for (const dx of [-6.5, 6.5]) put('far', 'street_lamp_01', x + dx, 153.5, { h: 3.8, ry: 0 });
+  // the light inside each lamp head, lit at dusk (the lamp model is one material, so its glass cannot glow alone)
+  const heads = []; for (let z = 176; z < z1 - 2; z += 13) for (const sx of [-1, 1]) heads.push([x + sx * side, deck + 3.28, z]); for (const dx of [-6.5, 6.5]) heads.push([x + dx, 3.28, 153.5]);
+  const bulb = new T.InstancedMesh(new T.SphereGeometry(.11, 10, 8), lampGlow, heads.length); heads.forEach(([hx, hy, hz], i) => bulb.setMatrixAt(i, mat4(hx, hy, hz, 0, 1)));
+  scene.add(bulb); groups.push({ im: bulb, group: 'far' });
   const E = z1 - 5;
   for (const [dx, dz, ry, k] of [[-.95, -1, .2, 1], [-.95, .2, -.1, 2], [-1, -1.9, .5, 1]]) put('near', 'wooden_crate_0' + k, x + dx, E + dz, { s: 1, ry, y: deck });
   put('near', 'wooden_crate_01', x - .95, E - 1, { s: 1, ry: .9, y: deck + .34 });

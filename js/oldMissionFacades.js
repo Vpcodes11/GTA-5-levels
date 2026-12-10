@@ -85,6 +85,26 @@ function grimeTexture() {
 }
 
 // bldgs: world.js building records; addBox: collision; HB: half block; scene
+// One cheap ground-contact batch for the prop bases and parked car, independent of sun shadow resolution.
+function addContactShadows(points) {
+  if (!points.length) return;
+  const size = 64, data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const x = 2 * (i % size + .5) / size - 1, y = 2 * (Math.floor(i / size) + .5) / size - 1;
+    const a = Math.max(0, 1 - x * x - y * y);
+    data.fill(255, 4 * i, 4 * i + 3);
+    data[4 * i + 3] = Math.round(110 * a * a);
+  }
+  const map = new T.DataTexture(data, size, size);
+  map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
+  const mat = new T.MeshBasicMaterial({ color: 0x15191d, map, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const contacts = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, points.length);
+  contacts.name = 'Old Mission ground contacts';
+  points.forEach(([x, y, z, w, d], i) => contacts.setMatrixAt(i, mat4(x, y, z, 0, w, 1, d)));
+  scene.add(contacts); far.push(contacts);
+}
+
 function buildOldMission() {
   if (!blockOn || !parts.kit) return omStats;
   const K = parts.kit, pc = n => piece(K, n);
@@ -92,7 +112,8 @@ function buildOldMission() {
   // per-building tints read as painted pastel walls; lift the stone trim a little.
   K.traverse(m => {
     if (!m.isMesh || m.material.userData.done) return; const mt = m.material; mt.userData.done = true;
-    if (/plaster/.test(mt.name) && mt.map) mt.map = greyPlaster(mt.map); else if (/trim/.test(mt.name)) mt.color.setScalar(1.3);
+    if (/plaster/.test(mt.name) && mt.map) mt.map = greyPlaster(mt.map); else if (/trim/.test(mt.name)) mt.color.setScalar(1.12);
+    else if (/glass/.test(mt.name)) { mt.metalness = .45; mt.envMapIntensity = .7; }
   });
   const W = { win: pc('wall_window_centered_small_01'), win2: pc('wall_window_centered_double_01'), door: pc('wall_door_centered_small_01'), doorwin: pc('wall_door_window_small_01'), plain: pc('wall_standard_standard_01') };
   const I = { win: pc('window_centered_small_01'), win2: pc('window_centered_double_01'), door: pc('door_centered_small_01'), doorwin: pc('door_window_small_01') };
@@ -100,7 +121,7 @@ function buildOldMission() {
   // coastal pastels over the grey plaster
   const PASTEL = [0xf6efe4, 0xcfe8da, 0xf7d3d6, 0xd2e1f3, 0xf9e8b8, 0xf2d9c6].map(c => new T.Color(c));
   const OUT = .27; // the panels stand this far proud of the building box, so the window recesses show
-  const grime = [], planters = []; let bi = 0;
+  const grime = [], planters = [], contacts = []; let bi = 0;
   for (const { cx, cz, main } of BLOCKS) for (const b of bldgs) {
     if (Math.round(b.x / P) * P !== cx || Math.round(b.z / P) * P !== cz || b.glass) continue;
     if (main && Math.abs(b.x + 138.5) < 1.5 && Math.abs(b.z - 95.4) < 1.5) continue; // the cannery-sign landmark (oldMission.js)
@@ -124,7 +145,7 @@ function buildOldMission() {
         put(cx + 'dado', dado, mat4(px, y0, pz, ry, sx, .6, 1)); // a sill band at the first floor, above the shop signs
         put(cx + 'crown', crown, mat4(px, b.top - .62, pz, ry, sx, 1, 1));
       }
-      grime.push([fx + nx * .6, fz + nz * .6, ry, len]);
+      grime.push([fx + nx * .27, fz + nz * .27, ry, len]);
       // planters against the wall at both ends of a long street face
       if (len > 7) for (const sgn of [-1, 1]) planters.push([fx + nx * .75 + tx * sgn * (len / 2 - 1.4), fz + nz * .75 + tz * sgn * (len / 2 - 1.4)]);
     }
@@ -140,13 +161,13 @@ function buildOldMission() {
   }
   // grime along the foot of every clad wall
   if (grime.length) {
-    const im = new T.InstancedMesh(new T.PlaneGeometry(1, 1.2).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: grimeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), grime.length);
-    grime.forEach(([x, z, ry, len], i) => im.setMatrixAt(i, mat4(x, .186, z, ry + Math.PI, len, 1, 1))); scene.add(im); far.push(im);
+    const im = new T.InstancedMesh(new T.PlaneGeometry(1, .6).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: grimeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), grime.length);
+    grime.forEach(([x, z, ry, len], i) => im.setMatrixAt(i, mat4(x, .186, z, ry, len, 1, 1))); scene.add(im); far.push(im);
   }
   // planted shrubs along the walls, rusty bins at the kerb, buoys off the beach
   const shrubs = ['shrub_02_a', 'shrub_02_b', 'shrub_02_d'].map(nm => parts.shrubs && piece(parts.shrubs, nm));
-  planters.forEach(([x, z], i) => { const s = shrubs[i % 3]; if (s) { put('shrub' + (i % 3), s, mat4(x, .18, z, i * 1.7, .55, .55, .55)); addBox({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: 1.2 }); } });
-  if (parts.can) { const can = [...parts.can.children].flatMap(c => piece(parts.can, c.name) || []); for (const [x, z, r] of [[-136.8, 103.4, .3], [-148.2, 79, 1.9]]) { put('can', can, mat4(x, .18, z, r)); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: 1 }); } }
+  planters.forEach(([x, z], i) => { const s = shrubs[i % 3]; if (s) { put('shrub' + (i % 3), s, mat4(x, .18, z, i * 1.7, .55, .55, .55)); contacts.push([x, .182, z, .88, .88]); addBox({ x0: x - .5, x1: x + .5, z0: z - .5, z1: z + .5, top: 1.2 }); } });
+  if (parts.can) { const can = [...parts.can.children].flatMap(c => piece(parts.can, c.name) || []); for (const [x, z, r] of [[-136.8, 103.4, .3], [-148.2, 79, 1.9]]) { put('can', can, mat4(x, .18, z, r)); contacts.push([x, .182, z, .92, .92]); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: 1 }); } }
   if (parts.buoy) { const bu = piece(parts.buoy, 'ocean_buoy'); for (const [x, z] of [[-142, 190], [-118, 204]]) put('buoy', bu, mat4(x, -.9, z, x)); }
   flush(scene);
   // the showcase sedan, parked at the kerb on the beach road facing the traffic in that lane
@@ -154,9 +175,28 @@ function buildOldMission() {
     const car = parts.car, bb = new T.Box3().setFromObject(car), c = bb.getCenter(new T.Vector3());
     const g = new T.Group(); car.position.set(-c.x, -bb.min.y, -c.z); g.add(car);
     const x = BLOCK.cx + 9.5, z = BLOCK.cz + HB + 1.05; g.position.set(x, 0, z); g.rotation.y = -Math.PI / 2;
-    car.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    car.traverse(m => {
+      if (!m.isMesh) return;
+      m.castShadow = !m.material.transparent; m.receiveShadow = true;
+      if (/^Paint_/.test(m.material.name) && m.material.isMeshPhysicalMaterial) {
+        m.material.roughness = .33; m.material.metalness = .38;
+        m.material.clearcoat = .8; m.material.clearcoatRoughness = .16;
+      } else if (m.material.name === 'Glass') {
+        m.material.roughness = .13; m.material.metalness = 0; m.material.envMapIntensity = .85;
+      }
+    });
+    g.updateMatrixWorld(true);
+    contacts.push([x, .002, z, 4.7, 1.85]);
+    for (const id of ['FL', 'FR', 'RL', 'RR']) {
+      const wheel = car.getObjectByName('Wheel_' + id);
+      if (wheel) {
+        const wc = new T.Box3().setFromObject(wheel, true).getCenter(new T.Vector3());
+        contacts.push([wc.x, .004, wc.z, .68, .44]);
+      }
+    }
     scene.add(g); omStats.tris += 107398; omStats.car = { x, z }; showcase = g;
     addBox({ x0: x - 2.5, x1: x + 2.5, z0: z - 1.05, z1: z + 1.05, top: 1.45 });
   }
+  addContactShadows(contacts);
   return omStats;
 }

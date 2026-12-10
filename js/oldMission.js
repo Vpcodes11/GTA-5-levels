@@ -174,13 +174,18 @@ async function storefronts() {
   const L = new GLTFLoader(), load = f => L.loadAsync(new URL('../assets/props/old-mission/' + f, import.meta.url).href).then(d => d.scene, () => null);
   const [cafe, fish] = await Promise.all([load('marea-cafe.glb'), load('coral-laundry.glb')]);
   const place = (root, x, z, ry) => { root.position.set(x, .18, z); root.rotation.y = ry; root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(root); omStats.bays++; root.traverse(o => { if (o.isMesh) omStats.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); };
+  // Street-facing glass uses dielectric reflections, with a softer glow from the room behind it.
+  const windowFinish = (mat, litColor, atNight) => {
+    mat.roughness = .27; mat.metalness = 0; mat.envMapIntensity = 1.05;
+    mat.emissive.set(litColor); glow.push([mat, atNight, 0]);
+  };
   // hide the generic shopfront the detail pass put on these two walls (only where a kit bay now stands)
   const hide = (x, z0, z1) => hideShop('x', x, z0, z1);
   if (cafe) {
     hide(CAFE.x, 89, 101);
     cafe.traverse(o => { if (!o.isMesh) return; const n = o.material.name;
       if (/sign/i.test(n)) { o.material = o.material.clone(); o.material.emissive.set(0xffffff); o.material.emissiveMap = o.material.map; glow.push([o.material, .9, 0]); }
-      if (/glass/i.test(n)) { o.material = o.material.clone(); o.material.emissive.set(0xffc27a); glow.push([o.material, .55, 0]); } });
+      if (/glass/i.test(n)) { o.material = o.material.clone(); windowFinish(o.material, 0xffbe7d, .36); } });
     place(cafe, CAFE.x + .05, CAFE.z, Math.PI / 2);
   }
   if (fish) {
@@ -191,7 +196,7 @@ async function storefronts() {
       // older and sea-worn: faded teal paint instead of the laundry's blue, chalkier stucco
       if (/enamel/i.test(n)) o.material.color.set(0x4f7d7a);
       if (/stucco/i.test(n)) o.material.color.multiplyScalar(.9).lerp(new T.Color(0xd8d2c0), .35);
-      if (/glass/i.test(n)) { o.material.emissive.set(0xe9f2ff); glow.push([o.material, .25, 0]); } });
+      if (/glass/i.test(n)) { windowFinish(o.material, 0xd9e4dd, .15); } });
     place(fish, FISH.x + .05, FISH.z, Math.PI / 2);
   }
 }

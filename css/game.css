@@ -171,3 +171,20 @@ body.paused #hud{visibility:hidden}
 #phone ul.grid li em{position:absolute;top:4px;right:8px}
 #phone small{font:600 10px Archivo,sans-serif;opacity:.6;text-align:center;padding-top:6px}
 @media (pointer:coarse){#phone{right:12px;bottom:auto;top:70px;height:360px}}
+/* Bay Threads: the clothes panel sits at the side so you can see yourself */
+#wardrobe{position:fixed;right:24px;top:50%;transform:translateY(-50%);width:min(380px,90vw);background:rgba(20,30,34,.92);border-top:6px solid #e07bd0;border-radius:10px;padding:18px 18px 12px;z-index:6;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+#wardrobe h2{font:italic 700 34px/1 Georgia,serif;margin:0 0 4px}
+#wardrobe p{margin:0 0 12px;color:#cfd8d8;font-size:13px}
+#wardrobe ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+#wardrobe li{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.06);border-radius:8px;padding:8px;border:2px solid transparent}
+#wardrobe li.on{border-color:#e07bd0}
+#wardrobe li i{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.6);flex:none}
+#wardrobe li div{flex:1;display:grid}#wardrobe li span{font-size:13px;color:#cfd8d8}
+#wardrobe li button{width:36px;height:36px;border:0;border-radius:6px;background:rgba(255,255,255,.14);color:#fff;font:700 20px/1 Archivo,sans-serif;cursor:pointer}
+#wardrobe .tot{font-size:14px;margin:4px 0 10px;color:#f4efe6}
+#wardrobe footer{display:flex;gap:10px}
+#wardrobe footer button{flex:1;min-height:44px;border:0;border-radius:6px;font:800 16px Archivo,sans-serif;cursor:pointer}
+#wardrobe .buy{background:var(--cash);color:var(--ink)}#wardrobe .buy:disabled{background:#4a4050;color:#9a8fa0;cursor:not-allowed}
+#wardrobe .close{background:rgba(255,255,255,.16);color:#fff}
+#wardrobe button:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+#wardrobe small{display:block;margin-top:8px;color:#9fb0b0;font-size:12px}

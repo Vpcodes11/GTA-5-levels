@@ -52,6 +52,7 @@ function carOf(style, x, z, h, color) {
 // ---------- places ----------
 export const PLACES = {
   gun: { x: 44, z: -31.2, name: 'Bullseye Arms', col: 0x4aa3ff, css: '#4aa3ff', icon: 'G' },
+  clothes: { x: 55.9, z: -45.9, name: 'Bay Threads', col: 0xe07bd0, css: '#e07bd0', icon: 'C' },
   spray: { x: 66, z: 0, name: 'Fresh Coat respray', col: 0x5ad17a, css: '#5ad17a', icon: 'R' },
   safe: { x: -45.95, z: 103.4, name: 'Safehouse', col: 0xffffff, css: '#ffffff', icon: 'H' },
 };
@@ -499,7 +500,7 @@ export function initMissions() {
   phoneHooks.job = () => !cur && MISSIONS[S.missionIdx] ? MISSIONS[S.missionIdx] : null;
   phoneHooks.cashTotal = () => CASH.length; phoneHooks.jobs = () => MISSIONS.length;
   startMk = markerMesh(0xffd23f); objMk = markerMesh(0xffd23f, 2.6, 3);
-  for (const k in PLACES) { if (k === 'safe' || k === 'gun') continue; // the safehouse and the gun shop have doors (safehouse.js, gunshop.js), not markers
+  for (const k in PLACES) { if (k === 'safe' || k === 'gun' || k === 'clothes') continue; // these have doors (safehouse.js, gunshop.js, clothes.js), not markers
     const p = PLACES[k], m = markerMesh(p.col, k === 'spray' ? 3.4 : 1.2, k === 'spray' ? 3 : 2); m.position.set(p.x, .02, p.z); m.visible = true; placeMk[k] = m; }
   const geo = new T.BoxGeometry(.7, .45, .4), mat = std(0x3fbf5a, { emissive: 0x2a8a3a, emissiveIntensity: .6 });
   cashMeshes = CASH.map(([x, z]) => { const m = new T.Mesh(geo, mat); m.position.set(x, 1, z); m.castShadow = true; scene.add(m); return m; });

@@ -57,7 +57,7 @@ quality level, `&hour=21` for night and `&weather=rain` or `&weather=fog`. Nothi
 | WASD | Move / drive |
 | Shift | Run |
 | Space | Jump / handbrake |
-| E or F | Enter or leave a car, go into or out of Bullseye Arms, a café, fish shop, mart or your safehouse, buy at a counter |
+| E or F | Enter or leave a car, go into or out of Bullseye Arms, Bay Threads, a café, fish shop, mart or your safehouse, buy at a counter |
 | 1 2 3 / Q | Pick or cycle weapons (once bought) |
 | Right mouse | Aim |
 | Left mouse | Punch / shoot |
@@ -90,6 +90,8 @@ Twelve missions in three acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, S
 **Your safehouse** is the flat above Coral Laundry on Strand Blvd (H on the map). Go in by its green street door. Sleep in the bed to save the game and wake at 8 in the morning with full health; watch the TV for the SBN local news, whose headlines follow the jobs you have done; raid the fridge for a snack. The cash you earn piles up on the coffee table. You can't go home with the police after you.
 
 **Bullseye Arms**, the gun shop (G on the map), is on Sunreach Ave among the Downtown towers: a black front with a red target sign and barred windows. Inside, Walt sells from behind a glass counter of pistols, with more guns on the pegboard behind him, ammo and armor on the side wall, and a window onto the firing range, where someone is always shooting. Press E at the counter to buy a pistol, an SMG, ammo or body armor. The door is shut to you while you are wanted.
+
+**Bay Threads**, the clothes shop (C on the map), is round the corner on Lantern Ave. Stand at the mirror and press E: the camera turns to face you and you pick a colour for your jacket, shirt, trousers and shoes, seen on you as you choose (arrow keys or the ‹ › buttons, Enter to buy). You pay only for the pieces you change, and your outfit is saved with the game.
 
 ## Side activities
 
@@ -136,6 +138,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/hud.js`, `js/fx.js`, `js/save.js` | HUD, minimap with GPS route, mission results card, effects, saving |
 | `js/safehouse.js` | The walk-in safehouse: street door, furnished flat, bed (save and sleep), TV news, fridge |
 | `js/gunshop.js` | Bullseye Arms, the walk-in gun shop: shop front, counter, clerk, gun wall, range window |
+| `js/clothes.js` | Bay Threads, the walk-in clothes shop: shop front, racks, mirror, recolouring the player's own garments, the outfit panel |
 | `js/menus.js`, `js/gps.js`, `js/phone.js` | Pause map with waypoints, weapon wheel, road route finder, phone |
 | `js/assets.js` | Optional texture and image slots in `assets/` |
 | `js/quality.js`, `js/post.js` | Graphics quality levels; post-processing (ambient occlusion, bloom, colour grade, anti-aliasing) |

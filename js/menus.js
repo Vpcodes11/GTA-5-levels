@@ -13,7 +13,7 @@ import { pauseAudio, sfx } from './audio.js';
 const MS = 2;
 const AREAS = [['Downtown', 0, -30], ['Midtown', -40, 60], ['Old Mission', -125, -10], ['Palm Grove', -180, 20], ['Palmera Heights', -10, -172],
   ['Ironworks', 240, -130], ['Port Sunreach', 240, 30], ['Sunreach Docks', 250, 200], ['Coral Strand', -40, 145]];
-const LEGEND = [['#ffd23f', '', 'Story mission'], ['#4aa3ff', 'G', 'Bullseye Arms'], ['#5ad17a', 'R', 'Fresh Coat respray'], ['#ffffff', 'H', 'Safehouse'],
+const LEGEND = [['#ffd23f', '', 'Story mission'], ['#4aa3ff', 'G', 'Bullseye Arms'], ['#e07bd0', 'C', 'Bay Threads clothes'], ['#5ad17a', 'R', 'Fresh Coat respray'], ['#ffffff', 'H', 'Safehouse'],
   ['#ff5fa2', 'S', 'Street race'], ['#7fd6ff', 'T', 'Taxi stand'], ['#b26bff', '', 'Your waypoint']];
 let el = null, cv, c, blipsOf = () => [], view = { x: 0, z: 0, s: 1 }, drag = null, raf = 0;
 export const mapOpen = () => !!(el && !el.hidden);

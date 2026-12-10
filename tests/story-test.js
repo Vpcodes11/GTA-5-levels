@@ -24,7 +24,7 @@ const H = require(process.env.HARNESS || './harness.js');
   const tail = await ev(() => {
     const S = __game.S, trail = [], seen = []; let frames = 0;
     while (!CS.cineOn() && frames++ < 6000 && S.missionIdx === 4) {
-      const r = C.cars.find(k => k.keep && k.race), c = S.myCar;
+      const r = C.cars.find(k => k.keep && k.race && !k.ems), c = S.myCar;
       // follow Rico's own path about 50 frames behind him, and stop once he is on his last stretch
       if (r && c && r.race.i < 5 && Math.abs(r.v) > 4) { trail.push([r.x, r.z, r.h, r.v]); if (trail.length > 90) { const q = trail[trail.length - 90]; c.x = q[0]; c.z = q[1]; c.h = q[2]; c.v = q[3]; c.hp = 100; } }
       else if (c) c.v = 0;
@@ -42,13 +42,13 @@ const H = require(process.env.HARNESS || './harness.js');
   L('Paper Trail', pt);
   // --- Cash Flow
   await ev(() => { walkTo(15.4, 118); run(10); walkTo(15.4, 103.4); run(4); }); await finishCine();
-  const cf = await ev(() => { const g = __game, S = g.S, v = C.cars.find(k => k.keep && k.race); run(60); const moved = v ? Math.hypot(v.x - 66, v.z - 22) : -1;
+  const cf = await ev(() => { const g = __game, S = g.S, v = C.cars.find(k => k.keep && k.race && !k.ems); run(60); const moved = v ? Math.hypot(v.x - 66, v.z - 22) : -1;
     if (!v) return { van: false, idx: S.missionIdx, keep: C.cars.filter(k => k.keep).length }; C.damageCar(v, 999, true); run(10); walkTo(v.x + Math.cos(v.h) * 2.6, v.z - Math.sin(v.h) * 2.6); run(10); P.clearWanted(); walkTo(-50, 103.4); run(10); return { van: !!v, style: v && v.style, moved: Math.round(moved), idx: S.missionIdx }; });
   L('Cash Flow', cf);
   // --- Last Light
   await ev(() => { walkTo(120, 90); run(10); walkTo(120, 103.4); run(4); }); await finishCine();
   const ll = await ev(() => { const g = __game, S = g.S; walkTo(140, 112); run(5); for (const a of g.agents.filter(a => a.team === 'gang')) { a.hp = 0; a.state = 'down'; } run(20);
-    const car = C.cars.find(k => k.keep && k.race); run(60); if (car) { car.hp = 40; } run(5); return { car: !!car, style: car && car.style, cine: CS.cineOn() }; });
+    const car = C.cars.find(k => k.keep && k.race && !k.ems); run(60); if (car) { car.hp = 40; } run(5); return { car: !!car, style: car && car.style, cine: CS.cineOn() }; });
   L('Last Light', ll);
   await ev(() => { run(30); skip(); run(10); skip(); run(10); skip(); run(60); }); await shot('story_finale');
   await ev(() => { let n = 0; while (CS.cineOn() && n++ < 5) { run(12); skip(); } run(110); }); await shot('story_sunset');

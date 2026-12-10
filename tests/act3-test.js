@@ -62,11 +62,11 @@ const H = require(process.env.HARNESS || './harness.js');
   L('harbor intro', await ev(() => { run(30); return meet(186, 128, 16); })); await finishCine();
   const hl = await ev(() => {
     const g = __game, S = g.S; const hour = S.hour; walkTo(230, 140); run(5); const crew = killGang(2); run(10);
-    const hc = C.cars.find(k => k.keep && k.race); run(90); const moved = hc ? Math.round(Math.hypot(hc.x - 276, hc.z - 112.9)) : -1;
+    const hc = C.cars.find(k => k.keep && k.race && !k.ems); run(90); const moved = hc ? Math.round(Math.hypot(hc.x - 276, hc.z - 112.9)) : -1;
     return { hour: +hour.toFixed(1), crew, car: !!hc, moved, police: hc && hc.police, o: objText() };
   });
   L('Harbor Lights', hl); await shot('act3_chase');
-  await ev(() => { const hc = C.cars.find(k => k.keep && k.race); if (hc) hc.hp = 40; run(5); });
+  await ev(() => { const hc = C.cars.find(k => k.keep && k.race && !k.ems); if (hc) hc.hp = 40; run(5); });
   L('ending cine', await ev(() => CS.cineOn()));
   await ev(() => { run(30); skip(); run(10); skip(); run(10); skip(); run(10); skip(); run(60); }); await shot('act3_ortega');
   await ev(() => { let n = 0; while (CS.cineOn() && n++ < 12 && !/quiet again/.test(document.getElementById('bs').textContent)) { run(12); skip(); } run(150); }); await shot('act3_end');

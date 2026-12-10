@@ -44,7 +44,7 @@ const M_ = {
   concrete: std(0xa9a49b, { roughness: .9 }), yellow: std(0xf2b51c, { roughness: .5, metalness: .3 }), red: std(0xc8312b, { roughness: .6 }),
   pole: std(0x3c3f44, { roughness: .5, metalness: .4 }), wood: std(0x8a6a48, { roughness: .9 }), green: std(0x2e5d3a, { roughness: .6 }),
   hydrant: std(0xd23a2a, { roughness: .5 }), glassP: std(0x9fc4d8, { roughness: .1, metalness: .2, transparent: true, opacity: .45 }),
-  white2: std(0xffffff, { roughness: .7 }), awning: std(0xffffff, { roughness: .8 }), hull: std(0x22304a, { roughness: .6, metalness: .3 }), hullRed: std(0x8a2a22, { roughness: .7 }),
+  white2: std(0xffffff, { roughness: .7 }), zebra: std(0xd6d3cb, { roughness: .9 }),   // road paint: worn off-white, not glowing awning: std(0xffffff, { roughness: .8 }), hull: std(0x22304a, { roughness: .6, metalness: .3 }), hullRed: std(0x8a2a22, { roughness: .7 }),
 };
 // traffic lights swap between these two lit materials, so the whole city changes in step
 export const litA = std(0x220000, { emissive: 0xff2a1a, emissiveIntensity: 1.5 }), litB = std(0x002200, { emissive: 0x2aff5a, emissiveIntensity: 1.5 });
@@ -270,7 +270,7 @@ export function makeDistricts(ctx) {
     }
     for (const [ax, az] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let k = -4; k <= 4; k++) {
       const along = 8.6, a = ax !== 0; // a: crossing on a road running along x
-      put(g, 'zebra', M_.white2, x + (a ? ax * along : k * 1.25), .012, z + (a ? k * 1.25 : az * along), a ? 2.4 : .55, .02, a ? .55 : 2.4);
+      put(g, 'zebra', M_.zebra, x + (a ? ax * along : k * 1.25), .012, z + (a ? k * 1.25 : az * along), a ? 2.4 : .55, .02, a ? .55 : 2.4);
     }
     stamp(g);
   }

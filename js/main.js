@@ -26,6 +26,7 @@ import { initSkids, skidTick, skidsFrame } from './skids.js';
 import { initWeather, weatherTick, cycleWeather } from './weather.js';
 import { streetEventsTick } from './streetEvents.js';
 import { taxiHailTick } from './taxiHail.js';
+import { initPigeons, pigeonsTick } from './pigeons.js';
 import { interiorTick, interiorPrompt } from './shops.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
@@ -34,7 +35,7 @@ import { initBoardwalk, boardwalkTick, boardwalkPrompt } from './boardwalk.js';
 
 $('app').appendChild(renderer.domElement);
 await loadVehicleModels();
-buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initWeather(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD(); initBoardwalk();
+buildWorld(); initPost(); initPeds(); initPigeons(); initCars(); initFx(); initSkids(); initWeather(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD(); initBoardwalk();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
 const qName = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
@@ -206,6 +207,7 @@ function step(dt) {
     if ((c.slip > .3 || c._sk?.on) && Math.abs(c.x - P0.x) < 120 && Math.abs(c.z - P0.z) < 120) skidTick(c, dt);
   }
   for (const p of peds) pedTick(p, dt);
+  pigeonsTick(dt);
   if (!cineOn()) agentsTick(dt);
   if (S.playing) {
     policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t); phoneTick(dt);

@@ -110,6 +110,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/shops.js` | Walk-in shops: Marea Café and Mission Fish Co. in Old Mission and a 24 HR MART Downtown (E at the door); rooms with a shopkeeper and a counter to buy food for health |
 | `js/streetEvents.js` | Small events on the finished streets outside missions: a bag snatch (knock the thief down for a reward) and a fender-bender at a red light |
 | `js/taxiHail.js` | Taxi hails: someone steps to the kerb with an arm up, a taxi pulls over with its hazards on, they get in at the kerb-side door and it drives off |
+| `js/pigeons.js` | Pigeons: flocks pecking on the pavements by benches and bus stops on the finished streets; they burst into the air when you walk or drive up and land together at another spot nearby (three instanced meshes) |
 | `js/bench.js` | The `?bench` benchmark drive |
 | `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
@@ -139,7 +140,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/props/kenney-food/` | Food props on the burger kiosk (Kenney Food Kit, CC0, source in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), umbrellas and wet-road traffic (`rain-streets-test.js`), taxi hails (`taxi-hail-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), Mission Cove before and after plus a walk out along the pier (`cove-test.js`), the benchmark (`bench-test.js`) |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), umbrellas and wet-road traffic (`rain-streets-test.js`), taxi hails (`taxi-hail-test.js`), pigeons (`pigeons-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), Mission Cove before and after plus a walk out along the pier (`cove-test.js`), the benchmark (`bench-test.js`) |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

@@ -479,7 +479,7 @@ export function buildWorld() {
   const detail = hasProps() ? (kind, x, z, ry) => { const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; part(g, kind); stamp(g); } : null;
   // own random stream for the building detail pass, so the seeded city plan is untouched
   const fr = (seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(9071);
-  const D = makeDistricts({ M, stamp, addBox, mapB, palm, tree, building, scene, lampMat, piers, detail });
+  const D = makeDistricts({ M, stamp, addBox, mapB, palm, tree, building, scene, lampMat, piers, detail, roadSouth: CITY.z1 });
   for (const i of IS) for (const j of JS) {
     const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
     if (i === 0 && j === -1) { blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB }); const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI); D.tower(cx, cz); D.furniture(cx, cz, 'core'); continue; }

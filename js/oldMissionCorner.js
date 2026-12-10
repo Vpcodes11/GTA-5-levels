@@ -89,7 +89,7 @@ export function buildStreetEdge(scene, buildings) {
   const x0 = -149, x1 = -110, bays = 20, spacing = (x1 - x0) / bays;
   for (let i = 0; i < bays; i++) for (let j = 0; j < 2; j++) {
     const cx = x0 + (i + .5) * spacing, cz = BEACH_EDGE + .6 + j * 1.1;
-    box(concrete, cx, 0, cz, spacing - .016, .044, 1.082, colours[(i * 3 + j * 2) % colours.length]);
+    box(concrete, cx, 0, cz, spacing - .016, .064, 1.082, colours[(i * 3 + j * 2) % colours.length]);
     streetEdgeStats.slabs++;
   }
   // An interrupted sand-side curb, with two broad, flush openings.

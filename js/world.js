@@ -561,7 +561,7 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rxMod = null, rxLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
+let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rxMod = null, rxLoading = false, cfMod = null, cfLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
@@ -572,6 +572,8 @@ export function worldTick(t) {
   if (rfMod) rfMod.rooftopsTick(dt);
   if (fwMod) fwMod.freewayTick(dt);
   if (rxMod) rxMod.reflectionsTick(dt);
+  if (cfMod) cfMod.cityFacadesTick(dt, camera.position);
+  else if (!cfLoading) { cfLoading = true; import('./cityFacades.js').then(m => { cfMod = m; }).catch(e => console.warn('City facades not loaded', e)); }
   else if (!rxLoading) { rxLoading = true; import('./reflections.js').then(m => { rxMod = m; }).catch(e => console.warn('Reflections not loaded', e)); }
   if (skMod) skMod.skyLifeTick(dt);
   else if (!skLoading) { skLoading = true; import('./skyLife.js').then(m => { m.buildSkyLife(); skMod = m; }).catch(e => console.warn('Sky life not loaded', e)); }

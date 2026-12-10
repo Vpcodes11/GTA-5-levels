@@ -278,7 +278,7 @@ export function posePed(p, dt, w, idle) {
       turnW(p, B.arm, AXX, -.35 * sit); turnW(p, B.lArm, AXX, -.35 * sit); turnW(p, B.fore, AXX, -.5 * sit); turnW(p, B.lFore, AXX, -.5 * sit);
     }
     // on a call: the phone at the right ear, head tipped towards it
-    if (call) { turnW(p, B.arm, AXX, -.35 * call); turnW(p, B.arm, AXY, -.5 * call); turnW(p, B.fore, AXX, -2.45 * call); turnW(p, B.head, AXX, .08 * call); }
+    if (call) { turnW(p, B.arm, AXX, -.85 * call); turnW(p, B.arm, AXY, .2 * call); turnW(p, B.fore, AXX, -2.5 * call); turnW(p, B.head, AXX, .08 * call); }
     // filming: the phone held up at eye height in the right hand
     if (film) { turnW(p, B.arm, AXX, -1.15 * film); turnW(p, B.arm, AXY, .35 * film); turnW(p, B.fore, AXX, -1.0 * film); }
     // ducking: knees bent, bent forward, both hands over the head

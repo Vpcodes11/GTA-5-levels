@@ -534,7 +534,7 @@ export function cullFar(cam) {
   const cx = cam.x, cz = cam.z, rc = DRAW.car * DRAW.car, rp = DRAW.ped * DRAW.ped, lo = (DRAW.lod - 3) ** 2, hi = (DRAW.lod + 3) ** 2;
   for (const c of cars) {
     const dx = c.x - cx, dz = c.z - cz, d2 = dx * dx + dz * dz; c.g.visible = c === S.myCar || d2 < rc;
-    if (!c.g.visible || c.style === 'bus') continue;
+    if (!c.g.visible || c.style === 'bus' || c.heavy) continue;
     if (c === S.myCar) { if (c.far) setFar(c, false); continue; }
     if (!c.far && d2 > hi) setFar(c, true); else if (c.far && d2 < lo) setFar(c, false);
   }

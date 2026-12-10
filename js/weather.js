@@ -90,7 +90,8 @@ export function weatherTick(dt) {
   scene.fog.color.lerp(fogNow > rn ? fogWhite : grey, Math.max(rn * .8, fogNow * .9));
   scene.fog.near = 140 - 125 * Math.max(rn * .7, fogNow); scene.fog.far = 560 - 450 * Math.max(rn * .55, fogNow);
   // wet surfaces: darker and glossy
-  if (!base && mats.road) base = { road: [mats.road.roughness, mats.road.color.clone()], walk: mats.walk ? [mats.walk.roughness, mats.walk.color.clone()] : null };
+  // the colours to return to when dry; taken again when the asphalt image lands on the road (it whitens the colour)
+  if (mats.road && (!base || base.rm !== mats.road.map)) base = { rm: mats.road.map, road: [mats.road.roughness, mats.road.color.clone()], walk: mats.walk ? [mats.walk.roughness, mats.walk.color.clone()] : null };
   if (base) {
     const w = S.wet; mats.road.roughness = base.road[0] - .62 * w; mats.road.color.copy(base.road[1]).multiplyScalar(1 - .35 * w);
     if (base.walk) { mats.walk.roughness = base.walk[0] - .45 * w; mats.walk.color.copy(base.walk[1]).multiplyScalar(1 - .25 * w); }

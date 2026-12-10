@@ -14,6 +14,7 @@
 import { S, plPos } from './state.js';
 import { clamp } from './util.js';
 import { parks, district } from './world.js';
+import { DJS, ADS, NEWS } from './radioScripts.js';
 
 let ctx = null, master, comp, lim, out, sfxBus, ambBus, engBus, radioBus, radioTone, musicBus, verb, verbSend, noiseBuf, brownBuf;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -255,11 +256,11 @@ function trafficTick(dt, cars, t) {
     if (c.wait > 1.4 && !c.police && Math.random() < dt * .6 && (c.hornT || 0) < S.t) { c.hornT = S.t + rnd(4, 9); sfx('horn', c.x, c.z); }
   }
   busTick2(dt, cars);
-  // the nearest police car with its lights on carries the siren: wail when far, yelp when close
-  let cop = null, cd = 1e9; if (S.wanted > 0) for (const c of cars) if (c.police && !c.dead && c.driver) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < cd) { cd = d; cop = c; } }
+  // the nearest police car with its lights on (or ambulance or fire engine on a call) carries the siren: wail when far, yelp when close
+  let cop = null, cd = 1e9; for (const c of cars) if (((S.wanted > 0 && c.police) || c.siren) && !c.dead && c.driver) { const d = Math.hypot(c.x - lx, c.z - lz); if (d < cd) { cd = d; cop = c; } }
   if (cop && cd < 220) {
     siren.p.positionX.value = cop.x; siren.p.positionY.value = 1.4; siren.p.positionZ.value = cop.z;
-    const yelp = cd < 35, f = yelp ? 700 + 500 * Math.abs(Math.sin(t * 9)) : 620 + 520 * (.5 - .5 * Math.cos(t * 1.6));
+    const fire = cop.siren === 'fire', yelp = cd < 35 && !fire, f = yelp ? 700 + 500 * Math.abs(Math.sin(t * 9)) : fire ? 330 + 460 * (.5 - .5 * Math.cos(t * .75)) : 620 + 520 * (.5 - .5 * Math.cos(t * 1.6));   // fire engines: a slow, deep mechanical wail
     siren.o.frequency.setTargetAtTime(f, n, .02); siren.g.gain.setTargetAtTime(S.freeze ? .015 : .05, n, .1);
   } else siren.g.gain.setTargetAtTime(0, n, .2);
 }
@@ -458,8 +459,55 @@ export function audioTick(t, copDist, cam, cars = []) {
   radioTick(); engineTick(dt); trafficTick(dt, cars, t); feetTick(dt); ambTick(dt, cars, t, cam ? cam.position.y : 2); scoreTick();
   // voices duck everything else
   ambBus.gain.setTargetAtTime(talk ? .45 : 1, n, .2); musicBus.gain.setTargetAtTime(M.on ? (talk ? .28 : .5) : 0, n, .4); engBus.gain.setTargetAtTime(talk ? .45 : .8, n, .2);
-  radioBus.gain.setTargetAtTime(S.myCar && S.station >= 0 && !S.freeze ? (talk ? .12 : .32) : 0, n, .3);
+  synthTalk(dt, cars); radioBus.gain.setTargetAtTime(S.myCar && S.station >= 0 && !S.freeze ? (talk || synthDJ ? .12 : .32) : 0, n, .3);
   if (S.myCar && S.station !== lastStation && lastStation !== null) sfx('static'); lastStation = S.myCar ? S.station : null;
+}
+
+// ---------- radio talk: the DJ between songs, adverts, news flashes ----------
+// After a recorded song ends the DJ may talk (back-announce, an advert or the news, then into the next song);
+// on the synthesized station the DJ talks over the music every few minutes, with the music ducked. A recorded
+// read in assets/voice/lines.json wins over the speech voice and plays through the car radio.
+const pickL = a => a[Math.floor(Math.random() * a.length)];
+const tod = () => { const h = S.hour ?? 12; return h < 5 || h >= 21 ? 'tonight' : h < 12 ? 'this morning' : h < 17 ? 'this afternoon' : 'this evening'; };
+const fill = t => t.replace('{time}', tod()).replace('{place}', here);
+let heat = 0, lastCars = [], synthDJ = null, synthT = 70;
+export const radioLog = [];
+export const radioBreak = (i, short) => !!djBreak(i, () => { }, short);
+function sayRadio(who, sex, pitch, rate, text, done) {
+  const h = { done: false, cancel() { if (h.done) return; h.done = true; if (h.el) h.el.pause(); else try { speechSynthesis.cancel(); } catch (e) { } } };
+  const fin = () => { if (!h.done) { h.done = true; done(); } }, file = lines[who + '|' + text];
+  radioLog.push(who + ': ' + text); if (radioLog.length > 30) radioLog.shift();
+  if (file && ctx) {
+    const el = new Audio(new URL('../assets/voice/' + file, import.meta.url).href); h.el = el; el.onended = el.onerror = fin;
+    try { ctx.createMediaElementSource(el).connect(radioBus); } catch (e) { } el.play().catch(fin); return h;
+  }
+  const v = 'speechSynthesis' in window && pickVoice('radio:' + who, sex);
+  if (!v) { setTimeout(fin, 0); return h; }
+  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.pitch = pitch; u.rate = rate; u.volume = .8; u.onend = u.onerror = fin;
+  speechSynthesis.speak(u); setTimeout(fin, 3000 + text.length * 110); return h;
+}
+// a break: a list of [who, sex, pitch, rate, text] said one after another; null when there is nothing to say
+function djBreak(i, then, short) {
+  const dj = DJS.find(d => d.station === STATIONS[i].name);
+  if (!dj || !voiceOn || speaking() || Math.random() < (short ? 0 : .3)) return null;
+  const me = [dj.who, dj.sex, dj.pitch, dj.rate], q = [[...me, fill(pickL(dj.intro))]];
+  if (!short) {
+    const news = heat > 0 ? pickL(NEWS.chase) : lastCars.some(c => c.dead && Math.hypot(c.x - lx, c.z - lz) < 150) ? pickL(NEWS.fire) : null;
+    if (news) q.push(['News', 'f', 1, 1.02, fill(news)]); else if (Math.random() < .55) q.push(['Ad', 'm', 1.12, 1.1, pickL(ADS)]); else if (Math.random() < .3) q.push(['News', 'f', 1, 1.02, fill(pickL(NEWS.calm))]);
+    q.push([...me, pickL(dj.outro)]);
+  }
+  const B = { cur: null, done: false, cancel() { B.done = true; B.cur?.cancel(); } };
+  const next = () => { if (B.done) return; if (!q.length || speaking()) { B.done = true; then(); return; } const [w, sx, p, r, t] = q.shift(); B.cur = sayRadio(w, sx, p, r, t, next); };
+  next(); return B;
+}
+// the station without recorded songs: the DJ over the beat now and then; also keeps track of police heat for the news
+function synthTalk(dt, cars) {
+  lastCars = cars; heat = S.wanted >= 2 ? 90 : Math.max(0, heat - dt);
+  const on = S.myCar && S.station >= 0 && !S.freeze && !STATIONS[S.station].tracks;
+  if (synthDJ && (!on || synthDJ.st !== S.station)) { synthDJ.cancel(); synthDJ = null; }
+  if (synthDJ && synthDJ.done) synthDJ = null;
+  if (!on || synthDJ) return;
+  if ((synthT -= dt) < 0) { synthT = rnd(110, 200); const b = djBreak(S.station, () => { }, Math.random() < .6); if (b) { b.st = S.station; synthDJ = b; } }
 }
 
 // ---------- radio sequencer ----------
@@ -485,21 +533,22 @@ function radioTick() {
   const want = S.myCar && S.station >= 0 && !S.freeze && STATIONS[S.station].tracks ? S.station : -1;
   for (let i = 0; i < STATIONS.length; i++) {
     const r = RADIO[i];
-    if (i !== want) { if (r && !r.el.paused) r.el.pause(); continue; }
+    if (i !== want) { if (r && r.talk) { r.talk.cancel(); r.talk = null; r.el.src = r.list[r.k]; } if (r && !r.el.paused) r.el.pause(); continue; }
     if (!r) {
       const el = new Audio(), list = STATIONS[i].tracks; el.preload = 'auto';
       // each station starts somewhere in its playlist, as if it had been on air all along
       const st = RADIO[i] = { el, list, k: Math.floor(Math.random() * list.length), failed: 0 };
-      el.onended = () => { st.k = (st.k + 1) % list.length; el.src = list[st.k]; el.play().catch(() => { }); };
+      const go = () => { st.talk = null; el.src = list[st.k]; el.play().catch(() => { }); };
+      el.onended = () => { st.k = (st.k + 1) % list.length; st.talk = djBreak(i, go) || null; if (!st.talk) go(); };
       el.onerror = () => { if (++st.failed < list.length) { st.k = (st.k + 1) % list.length; el.src = list[st.k]; el.play().catch(() => { }); } };
       try { ctx.createMediaElementSource(el).connect(radioBus); } catch (e) { st.failed = 99; }
       el.src = list[st.k]; el.addEventListener('loadedmetadata', () => { if (!st.started) { st.started = true; el.currentTime = Math.random() * Math.max(0, el.duration - 30); } }, { once: true });
     }
-    const st = RADIO[i]; if (st.failed < st.list.length && st.el.paused) st.el.play().catch(() => { });
+    const st = RADIO[i]; if (st.failed < st.list.length && st.el.paused && !st.talk) st.el.play().catch(() => { });
   }
 }
 // the recorded station is on air (so the sequencer stays quiet)
-const radioLive = () => { const r = RADIO[S.station]; return !!r && !r.el.paused && r.el.readyState >= 3 && r.failed < r.list.length; };
+const radioLive = () => { const r = RADIO[S.station]; return !!r && (!!r.talk || !r.el.paused && r.el.readyState >= 3 && r.failed < r.list.length); };
 function schedule() {
   if (!ctx || !S.myCar || S.station < 0 || radioLive()) { nextT = 0; return; }
   const st = STATIONS[S.station], sp = 60 / st.bpm / 4;

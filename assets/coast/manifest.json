@@ -1,0 +1,776 @@
+{
+ "source": "Poly Haven (polyhaven.com), CC0 1.0",
+ "units": "metres",
+ "files": {
+  "rocks.glb": {
+   "bytes": 3310116,
+   "nodes": [
+    {
+     "node": "coastal_cliff_02",
+     "triangles": 5817,
+     "size": [
+      40.928,
+      9.987,
+      8.598
+     ],
+     "alpha": false
+    },
+    {
+     "node": "coastal_cliff_04",
+     "triangles": 5819,
+     "size": [
+      86.772,
+      10.985,
+      24.133
+     ],
+     "alpha": false
+    },
+    {
+     "node": "coast_land_rocks_03",
+     "triangles": 5819,
+     "size": [
+      8.969,
+      1.519,
+      5.627
+     ],
+     "alpha": false
+    },
+    {
+     "node": "coast_land_rocks_04",
+     "triangles": 5814,
+     "size": [
+      9.947,
+      0.829,
+      11.489
+     ],
+     "alpha": false
+    },
+    {
+     "node": "coast_rocks_05",
+     "triangles": 5820,
+     "size": [
+      4.032,
+      1.327,
+      3.746
+     ],
+     "alpha": false
+    },
+    {
+     "node": "coast_line_01",
+     "triangles": 5817,
+     "size": [
+      54.607,
+      2.566,
+      42.968
+     ],
+     "alpha": false
+    },
+    {
+     "node": "sand_rocks_small_01",
+     "triangles": 5820,
+     "size": [
+      4.625,
+      0.533,
+      3.877
+     ],
+     "alpha": false
+    },
+    {
+     "node": "boulder_01",
+     "triangles": 5814,
+     "size": [
+      1.269,
+      1.003,
+      1.829
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "plants.glb": {
+   "bytes": 3591748,
+   "nodes": [
+    {
+     "node": "island_tree_01",
+     "triangles": 7753,
+     "size": [
+      4.694,
+      4.977,
+      4.597
+     ],
+     "alpha": true
+    },
+    {
+     "node": "island_tree_02",
+     "triangles": 7582,
+     "size": [
+      3.767,
+      3.398,
+      4.029
+     ],
+     "alpha": true
+    },
+    {
+     "node": "island_tree_03",
+     "triangles": 7706,
+     "size": [
+      2.911,
+      2.608,
+      2.876
+     ],
+     "alpha": true
+    },
+    {
+     "node": "pachira_aquatica_01",
+     "triangles": 7664,
+     "size": [
+      6.866,
+      1.904,
+      0.997
+     ],
+     "alpha": true
+    },
+    {
+     "node": "fern_02",
+     "triangles": 1937,
+     "size": [
+      1.973,
+      0.428,
+      1.724
+     ],
+     "alpha": true
+    },
+    {
+     "node": "grass_bermuda_01",
+     "triangles": 941,
+     "size": [
+      1.686,
+      0.158,
+      0.142
+     ],
+     "alpha": true
+    },
+    {
+     "node": "shrub_sorrel_01",
+     "triangles": 1932,
+     "size": [
+      0.352,
+      0.058,
+      0.146
+     ],
+     "alpha": true
+    },
+    {
+     "node": "anthurium_botany_01",
+     "triangles": 1936,
+     "size": [
+      2.791,
+      0.498,
+      1.797
+     ],
+     "alpha": true
+    },
+    {
+     "node": "calathea_orbifolia_01",
+     "triangles": 1934,
+     "size": [
+      2.491,
+      0.424,
+      1.193
+     ],
+     "alpha": true
+    }
+   ]
+  },
+  "pier.glb": {
+   "bytes": 1803192,
+   "nodes": [
+    {
+     "node": "modular_wooden_pier_poles",
+     "triangles": 2460,
+     "size": [
+      2.212,
+      3.849,
+      3.081
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_wooden_pier_planks",
+     "triangles": 2908,
+     "size": [
+      2.524,
+      0.08,
+      2.203
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_wooden_pier_section_01",
+     "triangles": 2908,
+     "size": [
+      2.484,
+      4.263,
+      3.514
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_wooden_pier_section_02",
+     "triangles": 2908,
+     "size": [
+      2.507,
+      3.836,
+      3.391
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_wooden_pier_section_03",
+     "triangles": 2907,
+     "size": [
+      2.507,
+      3.836,
+      3.392
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_wooden_pier_section_05",
+     "triangles": 2907,
+     "size": [
+      3.098,
+      6.999,
+      0.465
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_wooden_pier_section_04",
+     "triangles": 2909,
+     "size": [
+      2.456,
+      4.158,
+      3.158
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "fort.glb": {
+   "bytes": 3222808,
+   "nodes": [
+    {
+     "node": "modular_fort_01_wall_thick_corner_02",
+     "triangles": 836,
+     "size": [
+      7.073,
+      8.526,
+      5.721
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_tower_round",
+     "triangles": 2908,
+     "size": [
+      15.838,
+      13.499,
+      15.838
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thick_straight_01",
+     "triangles": 2340,
+     "size": [
+      4.173,
+      8.525,
+      14.563
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thick_end_02",
+     "triangles": 642,
+     "size": [
+      4.172,
+      8.526,
+      4.849
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thick_corner_01",
+     "triangles": 816,
+     "size": [
+      5.838,
+      8.526,
+      5.838
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thick_thin_transition_01",
+     "triangles": 434,
+     "size": [
+      4.172,
+      8.567,
+      3.556
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_straight_01",
+     "triangles": 1076,
+     "size": [
+      2.549,
+      8.605,
+      14.82
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_corner_01",
+     "triangles": 654,
+     "size": [
+      4.564,
+      8.605,
+      4.558
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_corner_02",
+     "triangles": 708,
+     "size": [
+      5.335,
+      8.606,
+      5.336
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_straight_02",
+     "triangles": 2376,
+     "size": [
+      2.551,
+      8.608,
+      14.819
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_straight_04",
+     "triangles": 622,
+     "size": [
+      2.55,
+      8.606,
+      7.41
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thick_end_01",
+     "triangles": 442,
+     "size": [
+      4.172,
+      7.794,
+      4.85
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_gate_01",
+     "triangles": 1368,
+     "size": [
+      2.672,
+      8.616,
+      7.411
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_corner_03",
+     "triangles": 494,
+     "size": [
+      6.456,
+      8.606,
+      4.989
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thin_straight_03",
+     "triangles": 406,
+     "size": [
+      2.55,
+      7.794,
+      7.41
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_walkway_straight_01",
+     "triangles": 2654,
+     "size": [
+      3.367,
+      7.702,
+      14.563
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_walkway_corner_01",
+     "triangles": 140,
+     "size": [
+      7.683,
+      7.532,
+      7.677
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_stairs_straight_01",
+     "triangles": 1196,
+     "size": [
+      3.539,
+      7.534,
+      14.819
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_walkway_corner_02",
+     "triangles": 94,
+     "size": [
+      2.785,
+      7.085,
+      2.785
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_thick_straight_02",
+     "triangles": 2908,
+     "size": [
+      4.228,
+      8.522,
+      14.563
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_walkway_straight_02",
+     "triangles": 76,
+     "size": [
+      3.12,
+      7.533,
+      14.563
+     ],
+     "alpha": false
+    },
+    {
+     "node": "modular_fort_01_wall_walkway_end_01",
+     "triangles": 76,
+     "size": [
+      3.12,
+      7.533,
+      4.849
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "lamp.glb": {
+   "bytes": 145812,
+   "nodes": [
+    {
+     "node": "street_lamp_01",
+     "triangles": 2907,
+     "size": [
+      0.704,
+      3.871,
+      0.386
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "ship_pinnace.glb": {
+   "bytes": 3682484,
+   "nodes": [
+    {
+     "node": "ship_pinnace",
+     "triangles": 14515,
+     "size": [
+      9.526,
+      32.506,
+      39.754
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "dutch_ship_medium.glb": {
+   "bytes": 2441676,
+   "nodes": [
+    {
+     "node": "dutch_ship_medium",
+     "triangles": 29007,
+     "size": [
+      24.066,
+      24.657,
+      6.808
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "dutch_ship_large_01.glb": {
+   "bytes": 2940232,
+   "nodes": [
+    {
+     "node": "dutch_ship_large_01",
+     "triangles": 43581,
+     "size": [
+      34.251,
+      32.078,
+      8.389
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "props.glb": {
+   "bytes": 3558520,
+   "nodes": [
+    {
+     "node": "wooden_crate_01",
+     "triangles": 1452,
+     "size": [
+      0.824,
+      0.345,
+      0.407
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_crate_02",
+     "triangles": 1453,
+     "size": [
+      0.529,
+      0.463,
+      1.163
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_barrels_01",
+     "triangles": 1442,
+     "size": [
+      4.368,
+      0.923,
+      3.327
+     ],
+     "alpha": false
+    },
+    {
+     "node": "Barrel_01",
+     "triangles": 1454,
+     "size": [
+      0.563,
+      0.88,
+      0.563
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_bucket_01",
+     "triangles": 1453,
+     "size": [
+      0.366,
+      0.549,
+      0.341
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_bucket_02",
+     "triangles": 1451,
+     "size": [
+      0.613,
+      0.35,
+      0.612
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_lantern_01",
+     "triangles": 1451,
+     "size": [
+      0.22,
+      0.528,
+      0.233
+     ],
+     "alpha": false
+    },
+    {
+     "node": "Lantern_01",
+     "triangles": 1408,
+     "size": [
+      0.122,
+      0.292,
+      0.095
+     ],
+     "alpha": false
+    },
+    {
+     "node": "treasure_chest",
+     "triangles": 1433,
+     "size": [
+      0.951,
+      0.616,
+      0.513
+     ],
+     "alpha": false
+    },
+    {
+     "node": "cannon_01",
+     "triangles": 1425,
+     "size": [
+      1.227,
+      0.754,
+      2.289
+     ],
+     "alpha": false
+    },
+    {
+     "node": "ocean_buoy",
+     "triangles": 1455,
+     "size": [
+      1.063,
+      2.65,
+      0.952
+     ],
+     "alpha": false
+    },
+    {
+     "node": "lateral_sea_marker",
+     "triangles": 1448,
+     "size": [
+      3.004,
+      6.801,
+      3.005
+     ],
+     "alpha": false
+    },
+    {
+     "node": "lifebuoy",
+     "triangles": 1454,
+     "size": [
+      0.783,
+      0.841,
+      0.153
+     ],
+     "alpha": false
+    },
+    {
+     "node": "life_jacket",
+     "triangles": 1444,
+     "size": [
+      0.693,
+      0.992,
+      0.184
+     ],
+     "alpha": false
+    },
+    {
+     "node": "fishermans_hat",
+     "triangles": 1455,
+     "size": [
+      0.324,
+      0.124,
+      0.35
+     ],
+     "alpha": false
+    },
+    {
+     "node": "seadogs_compass",
+     "triangles": 1452,
+     "size": [
+      0.081,
+      0.086,
+      0.144
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_ladder",
+     "triangles": 1452,
+     "size": [
+      0.959,
+      1.335,
+      0.499
+     ],
+     "alpha": false
+    }
+   ]
+  },
+  "beach.glb": {
+   "bytes": 957688,
+   "nodes": [
+    {
+     "node": "lambis_shell",
+     "triangles": 1454,
+     "size": [
+      0.139,
+      0.046,
+      0.074
+     ],
+     "alpha": false
+    },
+    {
+     "node": "wooden_picnic_table",
+     "triangles": 1453,
+     "size": [
+      2.236,
+      0.745,
+      3.021
+     ],
+     "alpha": false
+    },
+    {
+     "node": "outdoor_table_chair_set_01",
+     "triangles": 1453,
+     "size": [
+      0.742,
+      0.855,
+      1.716
+     ],
+     "alpha": false
+    },
+    {
+     "node": "painted_wooden_bench",
+     "triangles": 630,
+     "size": [
+      1.165,
+      0.889,
+      0.496
+     ],
+     "alpha": false
+    },
+    {
+     "node": "bronze_whale_statue",
+     "triangles": 1455,
+     "size": [
+      0.931,
+      1.073,
+      1.365
+     ],
+     "alpha": false
+    }
+   ]
+  }
+ }
+}

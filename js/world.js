@@ -1,5 +1,6 @@
 // The city: renderer, sky, light, time of day, buildings, props, collision grid and road grid.
 import { addInteriors, interiorU } from './interiors.js';
+import { buildHills, hillsTime } from './hills.js';
 import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
@@ -84,11 +85,38 @@ export const nearestNode = (x, z) => [clamp(Math.round(x / P + 3.5), GX0, GX1), 
 
 // ---------- sky and light ----------
 export const sunDir = new T.Vector3(), moonDir = new T.Vector3(.35, .62, -.7).normalize(), lightDir = new T.Vector3();
-const skyU = { sd: { value: sunDir }, md: { value: moonDir }, top: { value: new T.Color() }, hor: { value: new T.Color() }, glow: { value: 1 }, night: { value: 0 } };
+export const skyU = { sd: { value: sunDir }, md: { value: moonDir }, top: { value: new T.Color() }, hor: { value: new T.Color() }, glow: { value: 1 }, night: { value: 0 },
+  time: { value: 0 }, cover: { value: .38 }, haze: { value: new T.Color(0xd9c4a0) }, hazeK: { value: .5 }, sunc: { value: new T.Color(1, .95, .85) } };
 export const sky = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({
   side: T.BackSide, depthWrite: false, fog: false, uniforms: skyU,
   vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'varying vec3 v;uniform vec3 sd,md,top,hor;uniform float glow,night;float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}void main(){float h=v.y;vec3 c=h>0.?mix(hor,top,pow(h,.5)):hor*.92;float s=max(dot(v,sd),0.);c+=glow*(vec3(1.,.85,.6)*pow(s,300.)*1.5+vec3(1.,.7,.4)*pow(s,8.)*.3);if(h>0.)c+=step(.9975,hs(floor(v*260.)))*night*smoothstep(0.,.25,h)*.9;c+=night*vec3(.92,.94,1.)*smoothstep(.9993,.9996,dot(v,md));gl_FragColor=vec4(c*1.25,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'
+  // sky: zenith-to-horizon gradient, a warm smog band on the horizon, the sun's disc and glow, drifting clouds
+  // lit from the sun's side (pink and orange at dusk, grey at night), stars and the moon where the sky is clear
+  fragmentShader: `varying vec3 v;uniform vec3 sd,md,top,hor,haze,sunc;uniform float glow,night,time,cover,hazeK;
+    float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}
+    float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+    void main(){float h=v.y;vec3 c=h>0.?mix(hor,top,pow(h,.45)):hor*.92;
+      c=mix(c,haze,(1.-smoothstep(0.,.16,abs(h)))*hazeK);
+      float s=max(dot(v,sd),0.);
+      c+=glow*(sunc*pow(s,1200.)*6.+vec3(1.,.82,.58)*pow(s,40.)*.32+vec3(1.,.72,.45)*pow(s,6.)*.22);
+      float cl=0.;
+      if(h>0.){
+        vec2 uv=v.xz/(h+.1)*.75+vec2(time*.0035,time*.0012);
+        float d=fbm(uv),d2=fbm(uv*2.7+d*1.3+vec2(time*.002,0.));
+        cl=smoothstep(1.02-cover,1.32-cover,d*.8+d2*.42)*smoothstep(.015,.14,h);
+        float side=dot(normalize(v.xz+1e-4),normalize(sd.xz+1e-4))*.5+.5,lit=clamp(.35+.65*side*(.55+.45*d2)+pow(s,6.)*.6,0.,1.4);
+        vec3 shade=mix(top,hor,.6)*mix(.72,.35,night),litc=mix(sunc*1.15+vec3(.08),vec3(.55,.6,.75),night*.85);
+        vec3 cc=mix(shade,litc,lit*(1.-cl*.25));
+        c=mix(c,cc,cl*mix(.92,.75,night));
+        c+=step(.9975,hs(floor(v*260.)))*night*smoothstep(0.,.25,h)*.9*(1.-cl);
+      }
+      c+=night*vec3(.92,.94,1.)*smoothstep(.9993,.9996,dot(v,md))*(1.-cl*.8);
+      gl_FragColor=vec4(c*1.25,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
 }));
 scene.add(sky);
 const hemi = new T.HemisphereLight(0xc9dcff, 0x9a7350, 0.62); scene.add(hemi);
@@ -154,10 +182,12 @@ export function applyTime() {
   const an = (hour - 5.5) / 13.5 * Math.PI; sunDir.set(Math.cos(an), Math.sin(an) * .85, .55).normalize();
   lightDir.copy(sunDir.y > .04 ? sunDir : moonDir);
   skyU.glow.value = clamp(sunDir.y * 6 + .3, 0, 1);
+  skyU.sunc.value.copy(sun.color);
   nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
   skyU.night.value = nf;
   for (const m of facadeMats) m.emissiveIntensity = nf * .5;
   interiorU.uNight.value = nf;
+  hillsTime(nf, performance.now() / 1000);
   districtMats.house.emissiveIntensity = nf * .9;
   updateEnv(); scene.environmentIntensity = .75 - nf * .3;
   renderer.toneMappingExposure = .9 + nf * .2;
@@ -484,11 +514,7 @@ export function buildWorld() {
   smokeStacks.push(...D.smokeStacks);
   for (let x = CITY.x0 + 8; x <= 160; x += R(9, 14)) palm(x, 122 + R(0, 2), 0.02);
   for (let n = 0; n < 16; n++) palm(R(-320, 165), R(130, 165), 0);
-  const hillMat = std(0xa39058, { flatShading: true });
-  for (let n = 0; n < 26; n++) {
-    const a = R(-1, 1), ang = n < 18 ? -Math.PI / 2 + a * 1.1 : pick([0, Math.PI]) + a * .35, dd = n < 18 ? R(380, 600) : R(470, 640);
-    const h = new T.Mesh(new T.DodecahedronGeometry(1, 1), hillMat); h.scale.set(R(60, 140), R(35, 110), R(60, 120)); h.position.set(Math.cos(ang) * dd, -12, Math.sin(ang) * dd); h.rotation.y = R(0, 3); scene.add(h);
-  }
+  buildHills();
   bake();
 
   // rooftop billboards for made-up brands; image assets can replace the placeholder art
@@ -531,11 +557,24 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false;   // localStretches.js: small, builds each stretch on approach
+let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
   if (nlMod) nlMod.nightLightsTick(dt);
+  if (hvMod) hvMod.heavyTick(dt);
+  if (atMod) atMod.atmosphereTick(dt);
+  else if (!atLoading) { atLoading = true; import('./atmosphere.js').then(m => { atMod = m; }).catch(e => console.warn('Atmosphere not loaded', e)); }
+  if (rfMod) rfMod.rooftopsTick(dt);
+  if (fwMod) fwMod.freewayTick(dt);
+  if (skMod) skMod.skyLifeTick(dt);
+  else if (!skLoading) { skLoading = true; import('./skyLife.js').then(m => { m.buildSkyLife(); skMod = m; }).catch(e => console.warn('Sky life not loaded', e)); }
+  if (!plLoading) { plLoading = true; import('./powerLines.js').then(m => m.buildPowerLines()).catch(e => console.warn('Power lines not loaded', e)); }
+  if (!fxLoading) { fxLoading = true; import('./facadeExtras.js').then(m => m.buildFacadeExtras()).catch(e => console.warn('Facade extras not loaded', e)); }
+  else if (!fwLoading) { fwLoading = true; import('./freeway.js').then(m => { m.buildFreeway(); fwMod = m; }).catch(e => console.warn('Freeway not loaded', e)); }
+  else if (!rfLoading) { rfLoading = true; import('./rooftops.js').then(m => { m.buildRooftops(); rfMod = m; }).catch(e => console.warn('Rooftops not loaded', e)); }
+  if (!grLoading) { grLoading = true; import('./grime.js').then(m => m.buildGrime()).catch(e => console.warn('Grime not loaded', e)); }
+  else if (!hvLoading) { hvLoading = true; import('./heavyVehicles.js').then(m => { hvMod = m; }).catch(e => console.warn('Trucks, bikes and emergency services not loaded', e)); }
   else if (!nlLoading) { nlLoading = true; import('./nightLights.js').then(m => { nlMod = m; }).catch(e => console.warn('Night lighting not loaded', e)); }
   // Mission Cove (coast.js): the west beach dressed with Poly Haven coast models, loaded a couple of seconds in
   if (cvMod) cvMod.coveTick(dt, camera.position);

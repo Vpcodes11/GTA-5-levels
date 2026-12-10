@@ -87,7 +87,7 @@ function flush() {
   for (const [key, { group, prims, items }] of inst) for (const p of prims) {
     const im = new T.InstancedMesh(p.geo, p.mat, items.length), mm = new T.Matrix4();
     items.forEach((m, i) => im.setMatrixAt(i, mm.multiplyMatrices(m, p.local)));
-    im.computeBoundingSphere(); im.castShadow = !p.mat.transparent && !/fern|shell|sand_rocks|anthurium|calathea/.test(key); im.receiveShadow = true;
+    im.computeBoundingSphere(); im.castShadow = !p.mat.transparent && !/fern|shell|sand_rocks|anthurium|calathea|cliff|coast_line|coast_land|coast_rocks|buoy|marker/.test(key); im.receiveShadow = true;
     if (p.mat.transparent || p.mat.alphaTest > 0) { p.mat.alphaTest = Math.max(p.mat.alphaTest, .5); p.mat.transparent = false; p.mat.side = T.DoubleSide; }
     if (/glass/i.test(p.mat.name) && !glass.includes(p.mat)) glass.push(p.mat);
     scene.add(im); groups.push({ im, group });
@@ -164,7 +164,7 @@ function beachLife() {
 function ship(name, x, z, len, ry, draft) {
   const list = piece(name); if (!list) return;
   const q = size[name], s = len / Math.max(q[0], q[2]), g = new T.Group(), inner = new T.Group();
-  for (const p of list) { const m = new T.Mesh(p.geo, p.mat); m.applyMatrix4(p.local); m.castShadow = m.receiveShadow = true; inner.add(m); coveStats.tris += (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3; }
+  for (const p of list) { const m = new T.Mesh(p.geo, p.mat); m.applyMatrix4(p.local); m.castShadow = name === 'ship_pinnace'; m.receiveShadow = true; inner.add(m); coveStats.tris += (p.geo.index ? p.geo.index.count : p.geo.attributes.position.count) / 3; }
   inner.scale.setScalar(s); g.add(inner); g.position.set(x, -.25 - draft, z); g.rotation.y = ry; scene.add(g);
   ships.push({ g, y: -.25 - draft, ph: R(0, 6.28) }); groups.push({ im: g, group: 'far' });
 }

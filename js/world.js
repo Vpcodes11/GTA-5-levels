@@ -1,6 +1,7 @@
 // The city: renderer, sky, light, time of day, buildings, props, collision grid and road grid.
 import { addInteriors, interiorU } from './interiors.js';
 import { buildHills, hillsTime } from './hills.js';
+import { batchStaticBoxes } from './staticBatch.js';
 import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
@@ -555,6 +556,7 @@ export function buildWorld() {
   g.fillStyle = '#c9c2b5'; for (const b of blocks) g.fillRect(m(b.x0), m(b.z0), HB * 2 * MS, HB * 2 * MS);
   g.fillStyle = '#86ab5c'; for (const [x, z] of parks) g.fillRect(m(x - HB + 3), m(z - HB + 3), (HB * 2 - 6) * MS, (HB * 2 - 6) * MS);
   for (const [x, z, w, d, c] of mapB) { g.fillStyle = c; g.fillRect(m(x - w / 2), m(z - d / 2), w * MS, d * MS); }
+  batchStaticBoxes(scene);   // the city's plain boxes merged per material: far fewer draw calls (staticBatch.js)
 }
 
 export const smokeStacks = [];

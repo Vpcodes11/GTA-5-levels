@@ -27,7 +27,7 @@ const VIEWS = [   // name, standing at (x, z), looking at (x, z), camera pitch
         for (let i = 0; i < 40; i++) { S.pos.set(x, .2, z); S.yaw = Math.atan2(x - lx, z - lz); S.pitch = pitch; S.camDist = 1.2; S.lookIdle = 0; g.step(.033); }
         return true; }, [x, z, lx, lz, pitch, hour]);
       const t1 = Date.now(); await p.screenshot({ path: `${dir}/${hour < 15 ? 'day' : 'dusk'}_${name}.png`, timeout: 300000 });
-      stats.shots[(hour < 15 ? 'day_' : 'dusk_') + name] = await p.evaluate(async t => { const W = await import('/js/world.js'); const i = W.renderer.info.render; return { calls: i.calls, tris: i.triangles, ms: t }; }, Date.now() - t1);
+      stats.shots[(hour < 15 ? 'day_' : 'dusk_') + name] = await p.evaluate(async t => { const W = await import('/js/world.js'), PO = await import('/js/post.js'), R = W.renderer; R.info.autoReset = false; R.info.reset(); PO.render(); const i = R.info.render, r = { calls: i.calls, tris: i.triangles, ms: t }; R.info.autoReset = true; return r; }, Date.now() - t1);
     }
     if (tag === 'after') console.log('walk', JSON.stringify(await p.evaluate(() => { const g = __game, S = g.S; g.pl.g.visible = true; S.hour = 13;
       S.pos.set(-100, .2, 156); S.face = 0; S.yaw = Math.PI; const ys = []; S.keys.KeyW = true;

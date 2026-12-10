@@ -90,7 +90,7 @@ export function initPeds() {
   }
 }
 function dropCross(p) { const i = crossers.indexOf(p); if (i >= 0) crossers.splice(i, 1); p.cross = null; }
-function endIdle(p) { if (p.idle?.spot) p.idle.spot.who = null; p.idle = null; if (p.state === 'idle') p.state = 'walk'; }
+function endIdle(p) { if (p.idle?.spot) p.idle.spot.who = null; p.idle = null; p.standAt = null; if (p.state === 'idle') p.state = 'walk'; }
 // a chat between two people on the same block: they turn to face each other and take turns talking
 export function startChat(a, b) {
   const t = R(12, 30);
@@ -117,6 +117,13 @@ export function startHail(p, time) { if (p.idle) endIdle(p); if (p.cross) dropCr
 export function boardAt(p, x, z) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'board'; p.board = { x, z }; }
 // errands (deliveries.js): walk a list of points ({x, z, wait, carry}), a parcel in both hands where carry is set;
 // with done: 'board' they get into a vehicle at the last point, otherwise they rejoin the pavement where they are
+// hangouts.js: walk over to a spot (x, z) and stay there facing `face`, as a vendor, in a queue, watching a busker,
+// busking, or with a drink outside a late-night shop; `time` in seconds
+export function joinSpot(p, x, z, face, kind, time) {
+  startIdle(p, null, time); p.idle.kind = kind; const [lx, lz] = pedPos(p.s); p.standAt = [x - p.b.cx - lx, z - p.b.cz - lz, face]; p.gest = 0;
+}
+export function moveSpot(p, x, z, face) { const [lx, lz] = pedPos(p.s); p.standAt = [x - p.b.cx - lx, z - p.b.cz - lz, face]; }
+export function leaveSpot(p) { if (p.state === 'idle' && p.standAt) { p.idle.t = 0; } }
 export function startErrand(p, wps, done) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'errand'; p.errand = { wps, done, w: 0 }; p.ox = p.oz = 0; }
 const parcelGeo = new T.BoxGeometry(.46, .3, .36), parcelMat = new T.MeshStandardMaterial({ color: 0xb08a5a, roughness: .9 });
 function errandTick(p, dt) {
@@ -257,6 +264,7 @@ function idleTick(p, dt) {
     tx = I.spot.x + Math.sin(I.f) * back - p.b.cx - lx; tz = I.spot.z + Math.cos(I.f) * back - p.b.cz - lz; face = I.f;
   }
   if (I.kind === 'hail' && p.hailTo) { tx = p.hailTo[0]; tz = p.hailTo[1]; face = p.hailTo[2]; }   // at the kerb edge, looking up the road
+  if (p.standAt) { tx = p.standAt[0]; tz = p.standAt[1]; face = p.standAt[2]; }                         // a hangout spot (hangouts.js)
   if (I.kind === 'talk') {
     const o = I.partner; if (!o || o.state !== 'idle' || o.idle?.partner !== p) { I.t = 0; I.partner = null; }
     else { // stand about 1.2 m apart, facing each other
@@ -272,6 +280,7 @@ function idleTick(p, dt) {
   p.g.position.set(p.x, .18, p.z);
   animate(p, moving ? 1.3 : 0, false, dt); posePed(p, dt, p.pose, true);
   // in a chat they take turns: the one talking gestures, the other nods along a little
+  if ((I.kind === 'drink' || I.kind === 'vendor') && p.rig && !moving && p.gest > 0) rigTalk(p.rig, dt, p.gest * p.pose);
   if (I.kind === 'talk' && p.rig && !moving) { const turn = Math.floor((S.t + (I.first ? 0 : 3.5)) / 3.5) % 2 === 0; rigTalk(p.rig, dt, (turn ? 1 : .25) * p.pose); }
   if (I.t <= 0) { p.pose = 0; const o = I.partner; endIdle(p); if (o && o.idle?.partner === p) o.idle.t = Math.min(o.idle.t, .1); }
 }
@@ -311,14 +320,29 @@ function umbrellaTick(p) {
   }
   p.umbOn = want;
 }
+// hangout props: a guitar slung in front of a busker, a bottle in a drinker's right hand
+let guitarGeo = null; const guitarMat = new T.MeshStandardMaterial({ color: 0x8a5a2e, roughness: .5 }), neckMat = new T.MeshStandardMaterial({ color: 0x2a1c12, roughness: .6 });
+const bottleGeo = new T.CylinderGeometry(.032, .036, .22, 8).translate(0, .06, 0), bottleMat = new T.MeshStandardMaterial({ color: 0x3f5a2a, roughness: .2, metalness: .1, transparent: true, opacity: .85 });
+function guitar() {
+  if (!guitarGeo) guitarGeo = { body: new T.SphereGeometry(.2, 12, 8).scale(1, 1.25, .28), neck: new T.BoxGeometry(.05, .5, .03).translate(0, .45, 0) };
+  const g = new T.Group(), b = new T.Mesh(guitarGeo.body, guitarMat), n = new T.Mesh(guitarGeo.neck, neckMat); g.add(b, n); g.rotation.set(0, 0, 1.15); b.castShadow = true; return g;
+}
+function propTick(p) {
+  const kind = p.state === 'idle' ? p.idle?.kind : null, want = kind === 'busk' ? 'guitar' : kind === 'drink' ? 'bottle' : null;
+  if (p.prop && p.propKind !== want) { p.g.remove(p.prop); p.prop = null; p.propKind = null; }
+  if (!want) return;
+  if (!p.prop) { p.prop = want === 'guitar' ? guitar() : new T.Mesh(bottleGeo, bottleMat); p.propKind = want; p.g.add(p.prop); }
+  if (want === 'guitar') p.prop.position.set(.03, 1.08, .2);
+  else { const hb = p.rig?.bones.hand; if (hb) { p.g.updateMatrixWorld(true); uv.setFromMatrixPosition(hb.matrixWorld); p.g.worldToLocal(uv); p.prop.position.copy(uv); } else p.prop.position.set(-.25, 1.1, .2); }
+}
 export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
 export function posePed(p, dt, w, idle) {
   const kind = p.pk || (idle && p.idle ? p.idle.kind : null), sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
-  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0, hail = kind === 'hail' ? w : 0, carry = p.carryOn ? 1 : 0, umb = p.umbOn && !call && !film && !hail && !carry ? 1 : 0;
+  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0, hail = kind === 'hail' ? w : 0, carry = p.carryOn ? 1 : 0, busk = kind === 'busk' ? w : 0, drink = kind === 'drink' ? w : 0, umb = p.umbOn && !call && !film && !hail && !carry && !busk && !drink ? 1 : 0;
   p.sitW = sit;
   if (p.rig) {
     p.rig.obj.position.y = -.38 * sit - .5 * duck;
-    if (!sit && !phone && !film && !duck && !call && !umb && !hail && !carry) return;
+    if (!sit && !phone && !film && !duck && !call && !umb && !hail && !carry && !busk && !drink) return;
     p.turned = p.turned || new Map();
     const B = p.rig.bones; p.rig.obj.updateWorldMatrix(true, false); p.rig.obj.getWorldQuaternion(qa);
     AXX.set(1, 0, 0).applyQuaternion(qa); AXY.set(0, 1, 0).applyQuaternion(qa);
@@ -331,6 +355,10 @@ export function posePed(p, dt, w, idle) {
     if (umb) { turnW(p, B.arm, AXX, -.3); turnW(p, B.fore, AXX, -1.75); }
     // carrying a parcel in front of them: both upper arms forward, forearms bent up under it
     if (carry) { for (const [a, f] of [[B.arm, B.fore], [B.lArm, B.lFore]]) { turnW(p, a, AXX, -.55); turnW(p, f, AXX, -1.05); } }
+    // busking: the left hand up the guitar's neck, the right strumming across the body
+    if (busk) { turnW(p, B.lArm, AXX, -.75 * busk); turnW(p, B.lFore, AXX, -1.2 * busk); turnW(p, B.arm, AXX, -.35 * busk); turnW(p, B.fore, AXX, (-1.0 + Math.sin(S.t * 9.5) * .22) * busk); }
+    // a drink in the right hand at chest height, raised to the mouth now and then
+    if (drink) { const sip = Math.max(0, Math.sin(S.t * .9 + (p.ph || 0)) - .85) / .15; turnW(p, B.arm, AXX, (-.25 - .35 * sip) * drink); turnW(p, B.fore, AXX, (-1.45 - .9 * sip) * drink); }
     // hailing a taxi: the right arm up and out towards the road
     if (hail) { turnW(p, B.arm, AXX, -2.3 * hail); turnW(p, B.arm, AXY, .45 * hail); turnW(p, B.fore, AXX, -.35 * hail); }
     // on a call: the phone at the right ear, head tipped towards it
@@ -354,13 +382,15 @@ export function posePed(p, dt, w, idle) {
   if (umb) { p.arms[1].rotation.x = -1.25; p.arms[1].rotation.z = .2; }
   if (hail) { p.arms[1].rotation.x = -2.6 * hail; p.arms[1].rotation.z = .4 * hail; }
   if (carry) { p.arms[0].rotation.x = p.arms[1].rotation.x = -1.3; }
+  if (busk) { p.arms[0].rotation.x = -1.1; p.arms[1].rotation.x = -.8 + Math.sin(S.t * 9.5) * .25; }
+  if (drink) p.arms[1].rotation.x = -1.4;
   if (duck) { p.body.position.y -= .45 * duck; p.legs[0].rotation.x = p.legs[1].rotation.x = -1.2 * duck; p.body.rotation.x = .5 * duck; p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 * duck; }
 }
 
 // boardwalk.js borrows a few peds (state 'held') and moves them itself
 export const heldTick = { fn: null };
 export function pedTick(p, dt) {
-  umbrellaTick(p);
+  umbrellaTick(p); if (p.prop || p.state === 'idle') propTick(p);
   unposePed(p);
   const T0 = plPos(), dP = Math.hypot(p.x - T0.x, p.z - T0.z);
   if (p.rig) p.rig.obj.position.y = 0;

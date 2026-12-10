@@ -3,7 +3,6 @@
 // railings on the apartment walls. They start above the shopfront ledge, so shop signs and windows stay clear.
 // Static and merged into two meshes; its own random stream. Built once, on the first frame.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mergeTiled } from './instanceChunks.js';
 import { T, std } from './util.js';
 import { scene, bldgs, blocks, HB } from './world.js';
 
@@ -66,7 +65,7 @@ export function buildFacadeExtras() {
       else if (r < .6) { const cols = len > 12 ? 2 : 1; for (let c = 0; c < cols; c++) { const uu = cols > 1 ? (c ? 1 : -1) * len / 4 : u; place(conc, balconies(b.h, 0), b.x + nx * off + nz * uu, b.base ?? .18, b.z + nz * off - nx * uu, ry); extrasStats.balconies++; } did++; }
     }
   }
-  const add = (list, mat) => { if (list.length) mergeTiled(scene, list, mat, { castShadow: true, far: 240 }); };
+  const add = (list, mat) => { if (!list.length) return; const me = new T.Mesh(mergeGeometries(list), mat); me.castShadow = me.receiveShadow = true; me.matrixAutoUpdate = false; scene.add(me); };
   add(steel, std(0x1e1f22, { metalness: .6, roughness: .55 }));
   add(conc, std(0xd6d0c4, { roughness: .8 }));
 }

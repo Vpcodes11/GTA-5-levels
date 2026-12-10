@@ -6,7 +6,6 @@
 // Static and merged (one mesh per material) apart from the blinking lights; its own random stream, so the seeded
 // city plan is untouched. Built once, on the first frame.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mergeTiled } from './instanceChunks.js';
 import { T, std, srgb } from './util.js';
 import { scene, bldgs, nf } from './world.js';
 
@@ -97,8 +96,8 @@ export function buildRooftops() {
   };
   for (const [k, list] of Object.entries(L)) {
     if (!list.length) continue;
-    // tiled, so off-screen roofs are skipped; tower crowns stay visible from anywhere on the skyline
-    mergeTiled(scene, list.map(g => strip(g.index ? g.toNonIndexed() : g)), MAT[k], { castShadow: k !== 'membrane' && k !== 'heli', far: /fin|metal|dark|heli/.test(k) ? Infinity : 420 });
+    const mesh = new T.Mesh(mergeGeometries(list.map(g => strip(g.index ? g.toNonIndexed() : g))), MAT[k]);
+    mesh.castShadow = k !== 'membrane' && k !== 'heli'; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh);
   }
   // aviation lights
   lightMat = new T.MeshBasicMaterial({ color: 0xff2414 });

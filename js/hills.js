@@ -73,7 +73,7 @@ export function buildHills() {
   const bp = bushGeo.attributes.position; for (let i = 0; i < bp.count; i++) { const k = .8 + .35 * hash(bp.getX(i) * 3, bp.getZ(i) * 3 + bp.getY(i)); bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k); } bushGeo.computeVertexNormals();
   const trees = spots.filter(() => fr() < .16), bushes = spots.filter(s => !trees.includes(s));
   const o = new T.Object3D(), ic = new T.Color();
-  const inst = (list, geom, mat, fn) => { const m = new T.InstancedMesh(geom, mat, list.length); list.forEach((s, i) => { fn(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, ic); }); m.userData.far = Infinity; m.userData.cell = 460; m.receiveShadow = true; scene.add(m); return m; };   // tiled by instanceChunks.js, never hidden by distance
+  const inst = (list, geom, mat, fn) => { const m = new T.InstancedMesh(geom, mat, list.length); list.forEach((s, i) => { fn(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, ic); }); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; };
   inst(bushes, bushGeo, std(0xffffff, { roughness: .95, flatShading: false }), ([x, y, z]) => { const s = FR(1.4, 3.4); o.position.set(x, y + s * .15, z); o.scale.set(s * FR(.9, 1.4), s * FR(.45, .7), s * FR(.9, 1.4)); o.rotation.set(0, FR(0, 6.3), 0); ic.setRGB(FR(.2, .3), FR(.24, .32), FR(.12, .18), T.SRGBColorSpace); });
   inst(trees, treeGeo, std(0xffffff, { roughness: .9 }), ([x, y, z]) => { const s = FR(3.5, 6.5); o.position.set(x, y + s * .75, z); o.scale.set(s * FR(1, 1.3), s * FR(.7, .9), s * FR(1, 1.3)); o.rotation.set(0, FR(0, 6.3), 0); ic.setRGB(FR(.18, .26), FR(.25, .32), FR(.12, .17), T.SRGBColorSpace); });
 
@@ -101,7 +101,7 @@ export function buildHills() {
       const lit = fr() < .65; ic.setRGB(lit ? 1 : .03, lit ? .72 : .035, lit ? .4 : .04); wm.setColorAt(wn++, ic);
     }
   }
-  hm.count = n; wm.count = wn; hm.userData.far = wm.userData.far = Infinity; hm.userData.cell = wm.userData.cell = 460; hm.receiveShadow = true; scene.add(hm, wm);
+  hm.count = n; wm.count = wn; hm.frustumCulled = wm.frustumCulled = false; hm.receiveShadow = true; scene.add(hm, wm);
 
   // ---- the sign: SUNREACH BAY on a slope north of downtown, facing the city
   const word = 'SUNREACH BAY', sx = 40 - (word.length - 1) * 5.5, sz0 = -470, face = new T.Vector3(40, 0, -60);

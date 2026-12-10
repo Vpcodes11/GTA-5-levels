@@ -11,7 +11,7 @@ import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = QS().soft ? T.PCFSoftShadowMap : T.PCFShadowMap;
 // film-style tone curve: bright skies and lights roll off softly instead of clipping
 renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 export const scene = new T.Scene();
@@ -159,6 +159,7 @@ export function lampsTick(dt, x, z) {
 }
 onQuality(q => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr));
+  const st = q.soft ? T.PCFSoftShadowMap : T.PCFShadowMap; if (renderer.shadowMap.type !== st) { renderer.shadowMap.type = st; renderer.shadowMap.needsUpdate = true; }
   if (sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.setScalar(q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   lampT = 0;
 });
@@ -557,7 +558,7 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
+let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rxMod = null, rxLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
@@ -567,6 +568,8 @@ export function worldTick(t) {
   else if (!atLoading) { atLoading = true; import('./atmosphere.js').then(m => { atMod = m; }).catch(e => console.warn('Atmosphere not loaded', e)); }
   if (rfMod) rfMod.rooftopsTick(dt);
   if (fwMod) fwMod.freewayTick(dt);
+  if (rxMod) rxMod.reflectionsTick(dt);
+  else if (!rxLoading) { rxLoading = true; import('./reflections.js').then(m => { rxMod = m; }).catch(e => console.warn('Reflections not loaded', e)); }
   if (skMod) skMod.skyLifeTick(dt);
   else if (!skLoading) { skLoading = true; import('./skyLife.js').then(m => { m.buildSkyLife(); skMod = m; }).catch(e => console.warn('Sky life not loaded', e)); }
   if (!plLoading) { plLoading = true; import('./powerLines.js').then(m => m.buildPowerLines()).catch(e => console.warn('Power lines not loaded', e)); }

@@ -1,7 +1,7 @@
-// Post-processing: ambient occlusion, glow around bright lights, a colour grade and edge smoothing.
+// Post-processing: ambient occlusion, glow around bright lights, sun shafts, a colour grade and edge smoothing.
 // Low quality skips all of it and draws straight to the screen.
 import { T } from './util.js';
-import { renderer, scene, camera, nf } from './world.js';
+import { renderer, scene, camera, nf, sunDir } from './world.js';
 import { QS, onQuality } from './quality.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -30,10 +30,24 @@ const Grade = {
     gl_FragColor=vec4(c,t.a);}`,
 };
 
-let composer = null, ao, bloom, grade, aa, dof;
+// sun shafts (Medium and up): light streaming from the sun through gaps between buildings, trees and clouds. A
+// radial blur of the brightest pixels toward the sun's place on screen; dark silhouettes block it naturally.
+const Shafts = {
+  uniforms: { tDiffuse: { value: null }, sun: { value: new T.Vector2(.5, .5) }, str: { value: 0 }, thr: { value: 1.05 }, asp: { value: 1.7 }, tint: { value: new T.Color(1, .9, .75) } },
+  vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 sun;uniform float str,thr,asp;uniform vec3 tint;varying vec2 vUv;
+    void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=t.rgb;
+      if(str>0.001){vec2 d=sun-vUv;float dist=length(d*vec2(asp,1.));vec2 st=d/24.;vec2 p=vUv+st*fract(sin(dot(vUv,vec2(12.9,78.2)))*43758.5);float w=1.;vec3 acc=vec3(0.);
+        for(int i=0;i<24;i++){p+=st;vec3 s=texture2D(tDiffuse,clamp(p,0.,1.)).rgb;float l=dot(s,vec3(.2126,.7152,.0722));acc+=min(s,vec3(6.))*max(l-thr,0.)/max(l,1e-3)*w;w*=.93;}
+        c+=acc/24.*str*tint*smoothstep(1.3,.0,dist);}
+      gl_FragColor=vec4(c,t.a);}`,
+};
+const sunV = new T.Vector3(), camF = new T.Vector3();
+
+let composer = null, ao, bloom, grade, aa, dof, shafts;
 function build(q) {
   if (composer) { composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); for (const p of composer.passes) p.dispose && p.dispose(); composer = null; }
-  if (!q.bloom && !q.ao && q.aa === 'none') return;
+  if (!q.bloom && !q.ao && !q.shafts && q.aa === 'none') return;
   const w = innerWidth, h = innerHeight;
   composer = new EffectComposer(renderer); composer.setPixelRatio(Math.min(devicePixelRatio, q.pr)); composer.setSize(w, h);
   composer.addPass(new RenderPass(scene, camera));
@@ -46,6 +60,8 @@ function build(q) {
   }
   bloom = null;
   if (q.bloom) { bloom = new UnrealBloomPass(new T.Vector2(w, h), .3, .55, .92); composer.addPass(bloom); }
+  shafts = null;
+  if (q.shafts) { shafts = new ShaderPass(Shafts); composer.addPass(shafts); }
   // depth of field for cutscenes on High: the speaker sharp, the street behind them soft
   dof = null;
   if (q.ao) { dof = new BokehPass(scene, camera, { focus: 10, aperture: .00035, maxblur: .0055 }); dof.enabled = false; composer.addPass(dof); }
@@ -59,6 +75,13 @@ export function render(grey = 0) {
   if (!composer) { renderer.render(scene, camera); return; }
   if (bloom) { bloom.strength = .22 + nf * .55; bloom.threshold = .95 - nf * .25; }
   grade.uniforms.grey.value = grey;
+  if (shafts) {
+    // the sun's place on screen, and how much it should stream: daytime, in front of the camera, weaker overhead
+    sunV.copy(camera.position).addScaledVector(sunDir, 800).project(camera); camera.getWorldDirection(camF);
+    const facing = camF.dot(sunDir), day = Math.max(0, Math.min(1, sunDir.y * 4)) * (1 - nf), low = 1 - Math.max(0, sunDir.y - .35) * 1.2;
+    shafts.uniforms.sun.value.set(sunV.x * .5 + .5, sunV.y * .5 + .5); shafts.uniforms.asp.value = innerWidth / innerHeight;
+    shafts.uniforms.str.value = facing > 0 ? Math.min(1, facing * 1.6) * day * Math.max(.35, low) * 1.6 : 0;
+  }
   if (dof) { dof.enabled = cineOn(); if (dof.enabled) dof.uniforms.focus.value = cineFocus(); }
   composer.render();
 }

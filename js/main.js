@@ -36,7 +36,7 @@ await loadVehicleModels();
 buildWorld(); initPost(); initPeds(); initCars(); initFx(); initSkids(); initWeather(); initStreetDamage(); makeBus(0); makeBus(3); initMissions(); initActivities(); initHUD(); initBoardwalk();
 // graphics quality: the start screen menu, or G at any time
 const gfx = $('gfx'); gfx.value = Q.level; gfx.addEventListener('change', () => { setQuality(gfx.value); gfx.blur(); });
-const qName = { low: 'Low', medium: 'Medium', high: 'High' };
+const qName = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
 $('load').remove();
 loadAssets().then(f => { window.__assets = f; });
 loadCharacters().then(f => {

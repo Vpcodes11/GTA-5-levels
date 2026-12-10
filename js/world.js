@@ -557,7 +557,7 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false;   // localStretches.js: small, builds each stretch on approach
+let fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
@@ -567,6 +567,7 @@ export function worldTick(t) {
   else if (!atLoading) { atLoading = true; import('./atmosphere.js').then(m => { atMod = m; }).catch(e => console.warn('Atmosphere not loaded', e)); }
   if (rfMod) rfMod.rooftopsTick(dt);
   if (fwMod) fwMod.freewayTick(dt);
+  if (!plLoading) { plLoading = true; import('./powerLines.js').then(m => m.buildPowerLines()).catch(e => console.warn('Power lines not loaded', e)); }
   if (!fxLoading) { fxLoading = true; import('./facadeExtras.js').then(m => m.buildFacadeExtras()).catch(e => console.warn('Facade extras not loaded', e)); }
   else if (!fwLoading) { fwLoading = true; import('./freeway.js').then(m => { m.buildFreeway(); fwMod = m; }).catch(e => console.warn('Freeway not loaded', e)); }
   else if (!rfLoading) { rfLoading = true; import('./rooftops.js').then(m => { m.buildRooftops(); rfMod = m; }).catch(e => console.warn('Rooftops not loaded', e)); }

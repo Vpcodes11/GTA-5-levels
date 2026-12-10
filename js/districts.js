@@ -256,6 +256,17 @@ export function makeDistricts(ctx) {
         const lit = M(mat === litA ? 'tlLitA' : 'tlLitB', ub, mat, px + fx * .37, 4.3, pz + fz * .37); lit.scale.set(.22, .22, .04); lit.rotation.y = ry; g.add(lit);
       }
       solidBox(px, pz, .2, .2, 4.8, false);
+      // mast arms (the Southern California kind): the pole rises to 6.6 m and two arms reach out over the roads,
+      // each with a signal head over the lanes, lit with the head below it
+      put(g, 'tlPole', M_.pole, px, 5.7, pz, .12, 1.8, .12, null, 0, cyl8);
+      put(g, 'tlArm', M_.pole, px - sx * 2.7, 6.45, pz, 5.4, .12, .12);
+      put(g, 'tlArm', M_.pole, px, 6.3, pz - sz * 2.7, .12, .12, 5.4);
+      for (const [ax, az, ry, mat] of [[px - sx * 4.9, pz, sz > 0 ? 0 : Math.PI, litA], [px, pz - sz * 4.9, sx > 0 ? -Math.PI / 2 : Math.PI / 2, litB]]) {
+        const fx = Math.sin(ry), fz = Math.cos(ry);
+        put(g, 'tlHead', M_.dark, ax, 5.85, az, .36, .9, .3, null, ry);
+        put(g, 'tlBack', M_.dark, ax - fx * .17, 5.85, az - fz * .17, .62, 1.1, .03, null, ry);
+        const lit = M(mat === litA ? 'tlLitA' : 'tlLitB', ub, mat, ax + fx * .17, 5.85, az + fz * .17); lit.scale.set(.22, .22, .04); lit.rotation.y = ry; g.add(lit);
+      }
     }
     for (const [ax, az] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let k = -4; k <= 4; k++) {
       const along = 8.6, a = ax !== 0; // a: crossing on a road running along x

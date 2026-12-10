@@ -53,7 +53,7 @@ function carOf(style, x, z, h, color) {
 export const PLACES = {
   gun: { x: 44, z: -28.6, name: 'Bullseye Arms', col: 0x4aa3ff, css: '#4aa3ff', icon: 'G' },
   spray: { x: 66, z: 0, name: 'Fresh Coat respray', col: 0x5ad17a, css: '#5ad17a', icon: 'R' },
-  safe: { x: -50, z: 103.4, name: 'Safehouse', col: 0xffffff, css: '#ffffff', icon: 'H' },
+  safe: { x: -45.95, z: 103.4, name: 'Safehouse', col: 0xffffff, css: '#ffffff', icon: 'H' },
 };
 const CASH = [[-88, 0], [88, -88], [120, 150], [-190, 140], [0, -154], [154, 60], [-154, -100], [40, 135]];
 let cashMeshes = [];
@@ -499,7 +499,8 @@ export function initMissions() {
   phoneHooks.job = () => !cur && MISSIONS[S.missionIdx] ? MISSIONS[S.missionIdx] : null;
   phoneHooks.cashTotal = () => CASH.length; phoneHooks.jobs = () => MISSIONS.length;
   startMk = markerMesh(0xffd23f); objMk = markerMesh(0xffd23f, 2.6, 3);
-  for (const k in PLACES) { const p = PLACES[k], m = markerMesh(p.col, k === 'spray' ? 3.4 : 1.2, k === 'spray' ? 3 : 2); m.position.set(p.x, .02, p.z); m.visible = true; placeMk[k] = m; }
+  for (const k in PLACES) { if (k === 'safe') continue; // the safehouse has a door (safehouse.js), not a marker
+    const p = PLACES[k], m = markerMesh(p.col, k === 'spray' ? 3.4 : 1.2, k === 'spray' ? 3 : 2); m.position.set(p.x, .02, p.z); m.visible = true; placeMk[k] = m; }
   const geo = new T.BoxGeometry(.7, .45, .4), mat = std(0x3fbf5a, { emissive: 0x2a8a3a, emissiveIntensity: .6 });
   cashMeshes = CASH.map(([x, z]) => { const m = new T.Mesh(geo, mat); m.position.set(x, 1, z); m.castShadow = true; scene.add(m); return m; });
   $('shopClose').addEventListener('click', closeShop);
@@ -562,7 +563,6 @@ export function missionTick(dt, t) {
       else { S.money -= 100; money$(); clearWanted(); c.hp = 100; repaintCar(c, pick(CARC)); fade(); sfx('cash'); toast('Fresh Coat: new paint, no questions asked. −$100'); }
     }
   } else if (!(S.myCar && near(S.myCar, PLACES.spray, 7))) latch.spray = false;
-  if (foot && near(S.pos, PLACES.safe, 1.6)) { if (!latch.safe) { latch.safe = true; S.health = 100; toast(save() ? 'Game saved' : 'Could not save in this browser'); sfx('cash'); } } else if (!near(P0, PLACES.safe, 3)) latch.safe = false;
 
   // hidden cash
   cashMeshes.forEach((m, i) => {

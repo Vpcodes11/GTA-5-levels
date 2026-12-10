@@ -458,7 +458,7 @@ export function audioTick(t, copDist, cam, cars = []) {
   const n = now(), talk = speaking() ? 1 : 0;
   radioTick(); engineTick(dt); trafficTick(dt, cars, t); feetTick(dt); ambTick(dt, cars, t, cam ? cam.position.y : 2); scoreTick();
   // voices duck everything else
-  ambBus.gain.setTargetAtTime(talk ? .45 : 1, n, .2); musicBus.gain.setTargetAtTime(M.on ? (talk ? .28 : .5) : 0, n, .4); engBus.gain.setTargetAtTime(talk ? .45 : .8, n, .2);
+  ambBus.gain.setTargetAtTime((talk ? .45 : 1) * (S.inside ? .1 : 1), n, .2); // indoors the street is a murmur through the window musicBus.gain.setTargetAtTime(M.on ? (talk ? .28 : .5) : 0, n, .4); engBus.gain.setTargetAtTime(talk ? .45 : .8, n, .2);
   synthTalk(dt, cars); radioBus.gain.setTargetAtTime(S.myCar && S.station >= 0 && !S.freeze ? (talk || synthDJ ? .12 : .32) : 0, n, .3);
   if (S.myCar && S.station !== lastStation && lastStation !== null) sfx('static'); lastStation = S.myCar ? S.station : null;
 }

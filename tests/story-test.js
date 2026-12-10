@@ -43,7 +43,7 @@ const H = require(process.env.HARNESS || './harness.js');
   // --- Cash Flow
   await ev(() => { walkTo(15.4, 118); run(10); walkTo(15.4, 103.4); run(4); }); await finishCine();
   const cf = await ev(() => { const g = __game, S = g.S, v = C.cars.find(k => k.keep && k.race && !k.ems); run(60); const moved = v ? Math.hypot(v.x - 66, v.z - 22) : -1;
-    if (!v) return { van: false, idx: S.missionIdx, keep: C.cars.filter(k => k.keep).length }; C.damageCar(v, 999, true); run(10); walkTo(v.x + Math.cos(v.h) * 2.6, v.z - Math.sin(v.h) * 2.6); run(10); P.clearWanted(); walkTo(-50, 103.4); run(10); return { van: !!v, style: v && v.style, moved: Math.round(moved), idx: S.missionIdx }; });
+    if (!v) return { van: false, idx: S.missionIdx, keep: C.cars.filter(k => k.keep).length }; C.damageCar(v, 999, true); run(10); walkTo(v.x + Math.cos(v.h) * 2.6, v.z - Math.sin(v.h) * 2.6); run(10); P.clearWanted(); walkTo(M.PLACES.safe.x, M.PLACES.safe.z); run(10); return { van: !!v, style: v && v.style, moved: Math.round(moved), idx: S.missionIdx }; });
   L('Cash Flow', cf);
   // --- Last Light
   await ev(() => { walkTo(120, 90); run(10); walkTo(120, 103.4); run(4); }); await finishCine();

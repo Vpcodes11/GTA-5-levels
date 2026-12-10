@@ -29,7 +29,8 @@ import { taxiHailTick } from './taxiHail.js';
 import { deliveriesTick } from './deliveries.js';
 import { hangoutsTick } from './hangouts.js';
 import { initPigeons, pigeonsTick } from './pigeons.js';
-import { interiorTick, interiorPrompt } from './shops.js';
+import { interiorTick, interiorPrompt, doors } from './shops.js';
+import { safehouseTick, safehousePrompt } from './safehouse.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
@@ -190,11 +191,13 @@ function step(dt) {
   S.t += dt; const t = S.t;
   if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
   applyTime(); weatherTick(dt); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
-  if (S.playing && !S.dying && !cineOn() && interiorTick(dt)) S.useQ = false;
+  if (S.playing && !S.dying && !cineOn() && (interiorTick(dt) || safehouseTick(dt))) S.useQ = false;
+  // indoors, the city position is the door (state.js plPos)
+  if (!S.inside) S.outside = null; else if (!S.outside) S.outside = doors().find(d => d.name === S.insideName) || null;
   const onWheel = boardwalkTick(dt);
   if (S.dying > 0) dyingTick(dt); else if (S.myCar) inCar(dt); else if (!onWheel) onFoot(dt);
   boardwalkPrompt();
-  { const ip = interiorPrompt(); if (ip && !S.myCar) { $('prompt').hidden = false; $('prompt').textContent = ip; } }
+  { const ip = interiorPrompt() || safehousePrompt(); if (ip && !S.myCar) { $('prompt').hidden = false; $('prompt').textContent = ip; } }
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;

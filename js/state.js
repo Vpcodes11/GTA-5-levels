@@ -11,4 +11,6 @@ export const S = {
   pos: new T.Vector3(22, 0, 100), vel: new T.Vector3(),
   keys: {}, joy: { x: 0, y: 0 }, jumpQ: false, useQ: false, hand: false, touchRun: false,
 };
-export const plPos = () => S.myCar ? { x: S.myCar.x, z: S.myCar.z } : { x: S.pos.x, z: S.pos.z };
+// Where the player is in the city. Indoors (a room built outside the city) that is the door they came in by, so
+// the map, the GPS and the city around them stay where they are.
+export const plPos = () => S.myCar ? { x: S.myCar.x, z: S.myCar.z } : S.inside && S.outside ? { x: S.outside.x, z: S.outside.z } : { x: S.pos.x, z: S.pos.z };

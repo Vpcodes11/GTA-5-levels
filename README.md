@@ -102,6 +102,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/streets.js` | Kerbs and gutters on every block; in Downtown and Midtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |
 | `js/oldMissionFacades.js` | The Old Mission block's upper floors (Poly Haven façade kit), pavement relief, props and parked showcase sedan; loads with `oldMission.js` on approach, `?noblock` turns the block off |
+| `js/coast.js` | Mission Cove, the west beach: sea cliffs and rocks, a shore battery with cannons, island trees and ferns, a wooden fishing pier you can walk out on (lamps, crates, a moored pinnace), the bronze whale plaza, picnic tables and benches, two tall ships at anchor and channel buoys; pot plants and the fisherman's hat and compass inside the shops. Poly Haven models (CC0), placed by size, instanced, culled by distance; `?nocove` turns it off |
 | `js/bus.js` | The Downtown bus loop: two city buses that stop at the shelters, where people get on and off |
 | `js/streetDamage.js` | Lamp posts, hydrants (which then spray water), bins, meters, news boxes and mopeds that cars knock over |
 | `js/skids.js` | Skid marks (one instanced mesh that fades in its shader) and tyre smoke |
@@ -132,11 +133,12 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/facade-wall*.jpg` | Building wall textures: painted plaster (ambientCG, CC0) with the window layout; sources in `assets/README.md` |
 | `assets/vehicles/` | Car models (CC0, sources in its README) |
 | `assets/props/old-mission/` | Old Mission Storefront Kit: café and laundromat bays (original; README inside) |
+| `assets/coast/` | The coast set for Mission Cove: rocks, plants, pier and fort kits, lamp, ships, harbour props and beach furniture (Poly Haven, CC0; built by `tools/coast/build.mjs`, sizes in `manifest.json`, credits in its README) |
 | `assets/props/` | Street props (`street-props.glb`, original) and CC0 pieces for Downtown: a utility cabinet and sash window frames (sources in its README) |
 | `assets/props/kenney-food/` | Food props on the burger kiosk (Kenney Food Kit, CC0, source in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), the benchmark (`bench-test.js`) |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), Mission Cove before and after plus a walk out along the pier (`cove-test.js`), the benchmark (`bench-test.js`) |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.

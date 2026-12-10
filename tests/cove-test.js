@@ -17,7 +17,7 @@ const VIEWS = [   // name, standing at (x, z), looking at (x, z), camera pitch
     await p.evaluate(() => { const g = __game; g.begin(false); g.S.pos.set(-120, .2, 125); for (let i = 0; i < 90; i++) g.step(.033); document.getElementById('hud').style.display = 'none'; });
     let cove = null;
     if (tag === 'after') {
-      await p.waitForFunction(() => import('/js/coast.js').then(m => m.coveStats.loaded), null, { timeout: 300000, polling: 2000 }).catch(() => {});
+      for (let i = 0; i < 150 && !(await p.evaluate(() => import('/js/coast.js').then(m => m.coveStats.loaded))); i++) await p.waitForTimeout(2000);
       cove = await p.evaluate(() => import('/js/coast.js').then(m => ({ ...m.coveStats, tris: Math.round(m.coveStats.tris) })));
       console.log('cove', JSON.stringify(cove), 'game', tGame, 'ms');
     }

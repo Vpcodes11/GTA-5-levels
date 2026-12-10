@@ -10,9 +10,9 @@ let hdr = null, state = null;
 export async function initDaylightFidelity({ renderer, scene, sky, mats, roadSize }) {
   const loader = new T.TextureLoader();
   const tiers = [
-    [mats.road, 'road', roadSize[0] / 4.5, roadSize[1] / 4.5, .7, 1.0, 0xc2c6c8],
+    [mats.road, 'road', roadSize[0] / 4.5, roadSize[1] / 4.5, .53, 1.0, 0x9fa4a8],
     [mats.sand, 'sand', 2400 / 20, 64 / 20, .46, 1.0, 0xf9e8cc],
-    [mats.promenade, 'paving', roadSize[0] / 1.8, 6 / 1.8, .7, 1.0, 0xd6d0c3],
+    [mats.promenade, 'paving', roadSize[0] / 1.8, 6 / 1.8, .7, 1.0, 0xe5e2da],
   ];
   // Never leave the view half swapped on a failed download.
   const staged = [];
@@ -54,7 +54,7 @@ export function daylightFidelityTick(hour, clear) {
   daylightStats.sky = on;
   state.sky.visible = !on;
   state.scene.background = on ? hdr : null;
-  state.scene.backgroundIntensity = on ? .57 : state.exposure;
+  state.scene.backgroundIntensity = on ? 1.6 : state.exposure;
   // Reuse the game's directional sun, not a second sun from the panorama.
   if (on) state.scene.backgroundRotation.set(0, -1.55, 0);
   else state.scene.backgroundRotation.copy(state.rotation);

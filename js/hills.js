@@ -69,7 +69,7 @@ export function buildHills() {
     const p = fbm(x / 60, z / 60, 4); if (fr() > .08 + smoothstep(.42, .58, p) * .9) continue;
     spots.push([x, y - .6, z, p]);
   }
-  const bushGeo = new T.IcosahedronGeometry(1, 1), treeGeo = new T.IcosahedronGeometry(1, 1);
+  const bushGeo = new T.IcosahedronGeometry(1, 0), treeGeo = new T.IcosahedronGeometry(1, 1);   // bushes are far off: 20 triangles each
   const bp = bushGeo.attributes.position; for (let i = 0; i < bp.count; i++) { const k = .8 + .35 * hash(bp.getX(i) * 3, bp.getZ(i) * 3 + bp.getY(i)); bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k); } bushGeo.computeVertexNormals();
   const trees = spots.filter(() => fr() < .16), bushes = spots.filter(s => !trees.includes(s));
   const o = new T.Object3D(), ic = new T.Color();

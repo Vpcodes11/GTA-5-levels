@@ -192,8 +192,8 @@ export function applyTime() {
   districtMats.house.emissiveIntensity = nf * .9;
   // daylight contrast: a harder sun and less fill in the middle of the day, so shadows read dark and crisp
   const day = clamp(sunDir.y * 3, 0, 1) * (1 - nf);
-  sun.intensity *= 1 + .32 * day; hemi.intensity *= 1 - .32 * day;
-  updateEnv(); scene.environmentIntensity = .75 - nf * .3 - .22 * day;
+  sun.intensity *= 1 + .3 * day; hemi.intensity *= 1 - .18 * day;
+  updateEnv(); scene.environmentIntensity = .75 - nf * .3 - .1 * day;
   renderer.toneMappingExposure = .9 + nf * .2 - .05 * day;
   if (shopGlowMat) shopGlowMat.opacity = nf * .9;
   lampMat.emissiveIntensity = .1 + nf * 3; for (const m of mats.ads) m.emissiveIntensity = .05 + nf * .7; headMat.emissiveIntensity = .12 + nf * 1.3;

@@ -5,8 +5,8 @@ const H = require(process.env.HARNESS || './harness.js'), fs = require('fs');
 const VIEWS = [   // name, standing at (x, z), looking at (x, z), camera pitch
   ['promenade', -132, 121, -100, 190, .12],
   ['pierhead', -92, 152, -104, 147, .02],
-  ['pierend', -100, 230, -110, 150, .16],
-  ['fort', -196, 128, -222, 150, .06],
+  ['pierend', -100, 230, -110, 150, .16, 1.05],
+  ['fort', -199, 160, -222, 144, .08],
   ['bay', -60, 168, -150, 280, .05],
 ];
 (async () => {
@@ -22,10 +22,10 @@ const VIEWS = [   // name, standing at (x, z), looking at (x, z), camera pitch
       console.log('cove', JSON.stringify(cove), 'game', tGame, 'ms');
     }
     const stats = { load: { game: tGame }, cove, shots: {} };
-    for (const hour of [13, 19.3]) for (const [name, x, z, lx, lz, pitch] of VIEWS) {
-      const st = await p.evaluate(([x, z, lx, lz, pitch, hour]) => { const g = __game, S = g.S; S.hour = hour; g.pl.g.visible = false;
-        for (let i = 0; i < 40; i++) { S.pos.set(x, .2, z); S.yaw = Math.atan2(x - lx, z - lz); S.pitch = pitch; S.camDist = 1.2; S.lookIdle = 0; g.step(.033); }
-        return true; }, [x, z, lx, lz, pitch, hour]);
+    for (const hour of [13, 19.3]) for (const [name, x, z, lx, lz, pitch, y = .2] of VIEWS) {
+      const st = await p.evaluate(([x, z, lx, lz, pitch, hour, y]) => { const g = __game, S = g.S; S.hour = hour; g.pl.g.visible = false;
+        for (let i = 0; i < 40; i++) { S.pos.set(x, y, z); S.yaw = Math.atan2(x - lx, z - lz); S.pitch = pitch; S.camDist = 1.2; S.lookIdle = 0; g.step(.033); }
+        return true; }, [x, z, lx, lz, pitch, hour, y]);
       const t1 = Date.now(); await p.screenshot({ path: `${dir}/${hour < 15 ? 'day' : 'dusk'}_${name}.png`, timeout: 300000 });
       stats.shots[(hour < 15 ? 'day_' : 'dusk_') + name] = await p.evaluate(async t => { const W = await import('/js/world.js'), PO = await import('/js/post.js'), R = W.renderer; R.info.autoReset = false; R.info.reset(); PO.render(); const i = R.info.render, r = { calls: i.calls, tris: i.triangles, ms: t }; R.info.autoReset = true; return r; }, Date.now() - t1);
     }

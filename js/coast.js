@@ -115,7 +115,7 @@ function shoreline() {
   // sea cliffs closing off the west end of the bay, beyond the walkable edge, and a rock islet off the point
   put('far', 'coastal_cliff_04', -266, 150, { s: 1.25, ry: Math.PI / 2, y: -.6 });
   put('far', 'coastal_cliff_04', -268, 246, { s: 1.15, ry: Math.PI / 2 + .25, y: -.8 });
-  put('far', 'coastal_cliff_02', -214, 272, { s: 1.1, ry: 1.1, y: -.8 });
+  put('far', 'coastal_cliff_02', -214, 272, { s: 1.1, ry: 1.1, y: -3.2 });
   // rock shelves at the waterline under the cliffs
   put('far', 'coast_line_01', -236, 186, { s: .75, ry: .3, y: -.9 }); put('far', 'coast_line_01', -196, 196, { s: .5, ry: 2.1, y: -1.1 });
   // rocks heaped at the foot of the cliffs and round the point
@@ -136,9 +136,9 @@ function greenery() {
     addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: 4 });
     for (let j = 0; j < 4; j++) put('near', vary('fern_02'), x + R(-2.4, 2.4), z + R(-2.4, 2.4), { h: R(.55, .9), ry: R(0, 6.28) });
   }
-  // dune grass and low sorrel along the back of the sand
-  for (let k = 0; k < 140; k++) { const x = R(-238, -34), z = R(117.5, 140); if (!clear(x, z) || (Math.abs(x - PIER.x) < 8 && z > 142) || Math.abs(x - FORT.x) < 14 && z > 134) continue;
-    put('near', vary(rnd() < .75 ? 'grass_bermuda_01' : 'shrub_sorrel_01'), x, z, { s: R(5, 8.5), ry: R(0, 6.28) }); }
+  // low ferns in drifts along the back of the sand
+  for (let k = 0; k < 46; k++) { const x = R(-236, -36), z = R(118, 136); if (!clear(x, z) || Math.abs(x - PIER.x) < 9 || Math.abs(x - FORT.x) < 15) continue;
+    for (let j = 0; j < 3; j++) put('near', vary('fern_02'), x + R(-1.6, 1.6), z + R(-1.2, 1.2), { h: R(.45, .8), ry: R(0, 6.28) }); }
   // potted pachira trees at the corners of the pier-head plaza
   const pots = (variants.pachira_aquatica_01 || []).filter(n => size[n][1] > 1.2);
   for (const [dx, dz] of [[-7.5, -5.5], [7.5, -5.5], [-7.5, 4.5], [7.5, 4.5]]) put('near', pots.length ? pick(pots) : vary('pachira_aquatica_01'), PIER.x + dx, 150 + dz, { h: R(2.2, 2.8), ry: R(0, 6.28) });
@@ -149,9 +149,9 @@ function beachLife() {
   plinth.position.set(PIER.x, .4, 147); plinth.castShadow = plinth.receiveShadow = true; scene.add(plinth); groups.push({ im: plinth, group: 'far' });
   addBox({ x0: PIER.x - 1.3, x1: PIER.x + 1.3, z0: 145.2, z1: 148.8, top: .8 });
   put('far', 'bronze_whale_statue', PIER.x, 147, { h: 2.6, ry: 0, y: .8 });
-  for (const [dx, ry] of [[-4.2, Math.PI / 2], [4.2, -Math.PI / 2]]) { const s = put('near', 'painted_wooden_bench', PIER.x + dx, 147, { w: 1.9, ry }); solid('painted_wooden_bench', PIER.x + dx, 147, s, ry, .5); }
+  for (const [dx, ry] of [[-4.2, Math.PI / 2], [4.2, -Math.PI / 2]]) { const s = put('near', 'painted_wooden_bench', PIER.x + dx, 147, { s: 1.25, ry }); solid('painted_wooden_bench', PIER.x + dx, 147, s, ry, .5); }
   // benches along the promenade, looking out to sea
-  for (let x = -226; x < -40; x += R(22, 30)) { if (Math.abs(x - PIER.x) < 10) continue; const s = put('near', 'painted_wooden_bench', x, 118.8, { w: 1.9, ry: 0 }); solid('painted_wooden_bench', x, 118.8, s, 0, .5); }
+  for (let x = -226; x < -40; x += R(22, 30)) { if (Math.abs(x - PIER.x) < 10) continue; const s = put('near', 'painted_wooden_bench', x, 118.8, { s: 1.25, ry: 0 }); solid('painted_wooden_bench', x, 118.8, s, 0, .5); }
   // a picnic area on the sand below the café, with the barrels from the fish shop's deliveries
   for (const [x, z, ry] of [[-138, 128, .1], [-130, 132, -.2], [-122, 127.5, 1.4]]) { const s = put('near', 'wooden_picnic_table', x, z, { s: 1, ry }); solid('wooden_picnic_table', x, z, s, ry, .8); }
   for (const [x, z, ry] of [[-145, 135, .4], [-116, 136, -.3]]) { const s = put('near', 'outdoor_table_chair_set_01', x, z, { s: 1.1, ry }); solid('outdoor_table_chair_set_01', x, z, s, ry, .8); }

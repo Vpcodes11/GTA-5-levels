@@ -270,7 +270,10 @@ export function makeDistricts(ctx) {
     }
     for (const [ax, az] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let k = -4; k <= 4; k++) {
       const along = 8.6, a = ax !== 0; // a: crossing on a road running along x
-      put(g, 'zebra', M_.zebra, x + (a ? ax * along : k * 1.25), .012, z + (a ? k * 1.25 : az * along), a ? 2.4 : .55, .02, a ? .55 : 2.4);
+      const stripeZ = z + (a ? k * 1.25 : az * along), stripeDepth = a ? .55 : 2.4;
+      // On Strand the south leg is a promenade, not a continuation of the road onto sand.
+      if (stripeZ - stripeDepth / 2 >= (ctx.roadSouth ?? Infinity)) continue;
+      put(g, 'zebra', M_.zebra, x + (a ? ax * along : k * 1.25), .012, stripeZ, a ? 2.4 : .55, .02, stripeDepth);
     }
     stamp(g);
   }

@@ -16,6 +16,7 @@ import { S, plPos } from './state.js';
 import { peds, upgrade } from './people.js';
 import { cars, makeCar } from './cars.js';
 import { sfx } from './audio.js';
+import { buildStreetEdge, streetEdgeTick } from './oldMissionCorner.js';
 
 export const BLOCK = { x: -132, z: 88 };
 export const omStats = { bays: 0, props: 0, decals: 0, tris: 0, locals: 0 };
@@ -242,11 +243,13 @@ export const shopLights = () => { const h = S.hour; return Math.max(nf, h > 17.4
 let ready = false;
 export async function initOldMission() {
   decals(); serviceSide(); landmark(); parkedPickup();
+  buildStreetEdge(scene, bldgs);
   await storefronts();
   ready = true;
 }
 export function oldMissionTick(dt) {
   if (!ready) return;
   const l = shopLights(); for (const [m, night, day] of glow) m.emissiveIntensity = day + (night - day) * l;
+  streetEdgeTick(camera.position, l);
   locals(dt); sounds(dt);
 }

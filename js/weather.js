@@ -85,6 +85,7 @@ export function weatherTick(dt) {
   // fog thins as the morning warms up
   const fogNow = W.fog * (S.hour > 4 && S.hour < 11 ? 1 : .45), rn = W.rain;
   S.wet = Math.min(1, (S.wet || 0) + (rn > .3 ? dt / 40 : -dt / 160)); S.wet = Math.max(0, S.wet);
+  S.raining = rn;   // people.js: umbrellas up and a quicker step; cars.js: drivers ease off in the wet
   // light and air
   const dim = 1 - .55 * rn - .35 * fogNow; sun.intensity *= dim;
   scene.fog.color.lerp(fogNow > rn ? fogWhite : grey, Math.max(rn * .8, fogNow * .9));

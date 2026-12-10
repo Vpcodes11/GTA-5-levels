@@ -195,7 +195,7 @@ function crossTick(p, dt) {
     if (c.u >= L) {
       dropCross(p); p.state = 'walk'; p.b = c.nb;
       p.s = pathS(c.x1 - p.b.cx, c.z1 - p.b.cz); p.ox = p.oz = 0; p.dir = Math.random() < .5 ? 1 : -1;
-      return pathTick(p, dt, 1.3);
+      return pathTick(p, dt, 1.3 * (1 + .4 * (S.raining || 0)));
     }
   }
   const px = c.x0 + ux * c.u + (p.state === 'wait' ? p.ox : 0), pz = c.z0 + uz * c.u + (p.state === 'wait' ? p.oz : 0);
@@ -261,14 +261,39 @@ function turnW(p, b, ax, ang) {
   b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(qa);
   qb.setFromAxisAngle(ax, ang); qw.copy(qa).invert().multiply(qb).multiply(qa); b.quaternion.premultiply(qw);
 }
+// Umbrellas: about four in ten people put one up when it rains (held in the right hand, canopy over the head).
+// Shared geometry; six canopy colours. Down again when the rain stops, or when they run, fall or sit.
+const UMB_COL = [0x1d1f24, 0x8c1f28, 0x214f8a, 0x2f6b3a, 0xd9b23a, 0x6b4a8a];
+let umbGeo = null; const umbMats = UMB_COL.map(c => new T.MeshStandardMaterial({ color: c, roughness: .55, side: T.DoubleSide }));
+const shaftMat = new T.MeshStandardMaterial({ color: 0x2a2a2a, metalness: .6, roughness: .35 });
+function makeUmbrella(col) {
+  if (!umbGeo) umbGeo = { can: new T.ConeGeometry(.6, .26, 10, 1, true).translate(0, -.12, 0), shaft: new T.CylinderGeometry(.011, .011, 1.0, 5).translate(0, -.5, 0) };
+  const g = new T.Group(), can = new T.Mesh(umbGeo.can, umbMats[col]), sh = new T.Mesh(umbGeo.shaft, shaftMat);
+  can.position.y = .1; can.castShadow = true; g.add(can, sh); g.visible = false; return g;
+}
+const uv = new T.Vector3();
+function umbrellaTick(p) {
+  // chosen from the person's place in the crowd, not Math.random, so the game's random sequence is untouched
+  if (p.umb === undefined) { const h = (peds.indexOf(p) * 2654435761 >>> 0) % 1000; p.umb = h < 420 ? h % UMB_COL.length : -1; }
+  const want = p.umb >= 0 && (S.raining || 0) > .25 && (p.state === 'walk' || p.state === 'wait' || p.state === 'cross' || (p.state === 'idle' && p.idle?.kind !== 'sit'));
+  if (want && !p.umbG) { p.umbG = makeUmbrella(p.umb); p.g.add(p.umbG); }
+  if (p.umbG) {
+    p.umbG.visible = want;
+    // the shaft rises from the right hand (last frame's pose), the canopy just over the head
+    const hb = p.rig?.bones.hand;
+    if (want && hb) { p.g.updateMatrixWorld(true); uv.setFromMatrixPosition(hb.matrixWorld); p.g.worldToLocal(uv); p.umbG.position.set(uv.x * .6, Math.max(uv.y + .85, 1.95), uv.z * .6); }
+    else p.umbG.position.set(.1, 2.0, .1);
+  }
+  p.umbOn = want;
+}
 export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
 export function posePed(p, dt, w, idle) {
   const kind = p.pk || (idle && p.idle ? p.idle.kind : null), sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
-  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0;
+  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0, umb = p.umbOn && !call && !film ? 1 : 0;
   p.sitW = sit;
   if (p.rig) {
     p.rig.obj.position.y = -.38 * sit - .5 * duck;
-    if (!sit && !phone && !film && !duck && !call) return;
+    if (!sit && !phone && !film && !duck && !call && !umb) return;
     p.turned = p.turned || new Map();
     const B = p.rig.bones; p.rig.obj.updateWorldMatrix(true, false); p.rig.obj.getWorldQuaternion(qa);
     AXX.set(1, 0, 0).applyQuaternion(qa); AXY.set(0, 1, 0).applyQuaternion(qa);
@@ -277,6 +302,8 @@ export function posePed(p, dt, w, idle) {
       turnW(p, B.spine, AXX, -.06 * sit);
       turnW(p, B.arm, AXX, -.35 * sit); turnW(p, B.lArm, AXX, -.35 * sit); turnW(p, B.fore, AXX, -.5 * sit); turnW(p, B.lFore, AXX, -.5 * sit);
     }
+    // under an umbrella: right upper arm forward, forearm up, the hand at chest height holding the shaft
+    if (umb) { turnW(p, B.arm, AXX, -.3); turnW(p, B.fore, AXX, -1.75); }
     // on a call: the phone at the right ear, head tipped towards it
     if (call) { turnW(p, B.arm, AXX, -.85 * call); turnW(p, B.arm, AXY, .2 * call); turnW(p, B.fore, AXX, -2.5 * call); turnW(p, B.head, AXX, .08 * call); }
     // filming: the phone held up at eye height in the right hand
@@ -295,12 +322,14 @@ export function posePed(p, dt, w, idle) {
   if (phone) { p.arms[1].rotation.x = -1.3 * phone; p.arms[1].rotation.z = .35 * phone; }
   if (film) { p.arms[1].rotation.x = -2.2 * film; p.arms[1].rotation.z = .3 * film; }
   if (call) { p.arms[1].rotation.x = -2.7 * call; p.arms[1].rotation.z = .55 * call; }
+  if (umb) { p.arms[1].rotation.x = -1.25; p.arms[1].rotation.z = .2; }
   if (duck) { p.body.position.y -= .45 * duck; p.legs[0].rotation.x = p.legs[1].rotation.x = -1.2 * duck; p.body.rotation.x = .5 * duck; p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 * duck; }
 }
 
 // boardwalk.js borrows a few peds (state 'held') and moves them itself
 export const heldTick = { fn: null };
 export function pedTick(p, dt) {
+  umbrellaTick(p);
   unposePed(p);
   const T0 = plPos(), dP = Math.hypot(p.x - T0.x, p.z - T0.z);
   if (p.rig) p.rig.obj.position.y = 0;
@@ -319,5 +348,5 @@ export function pedTick(p, dt) {
   if (p.state === 'look') return lookTick(p, dt);
   if (p.state === 'board') return boardTick(p, dt);
   if (p.state === 'duck') return duckTick(p, dt);
-  pathTick(p, dt, p.state === 'flee' ? 4.2 : 1.3);
+  pathTick(p, dt, p.state === 'flee' ? 4.2 : 1.3 * (1 + .4 * (S.raining || 0)));   // a quicker step in the rain
 }

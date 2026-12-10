@@ -256,7 +256,7 @@ export function aiCar(c, dt) {
   if (c.daze > 0) { c.daze -= dt; drive(c, 0, 0, true, dt, 0); return; }
   if (c.dp > 0) { c.dp -= dt; hazards(c); drive(c, 0, 0, true, dt, 0); if (c.dp <= 0) hazards(c, true); return; }
   const T0 = plPos(), ai = c.ai, chase = c.police && S.wanted > 0 && (S.escape < 3 || Math.hypot(T0.x - c.x, T0.z - c.z) < 60);
-  let desired = chase ? 22 : 11, tx, tz;
+  let desired = chase ? 22 : 11 * (1 - .15 * (S.wet || 0)), tx, tz;   // a little slower on wet roads
   if (c.race) {
     const cp = c.race.cps[c.race.i]; if (!cp) { drive(c, 0, 0, true, dt, 10); return; }
     tx = cp.x; tz = cp.z;

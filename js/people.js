@@ -115,6 +115,27 @@ export function panic(x, z, r) {
 // streetEvents-style helpers for taxis (taxiHail.js): stand at the kerb with an arm up, then walk to a door and get in
 export function startHail(p, time) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); startIdle(p, null, time); p.idle.kind = 'hail'; }
 export function boardAt(p, x, z) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'board'; p.board = { x, z }; }
+// errands (deliveries.js): walk a list of points ({x, z, wait, carry}), a parcel in both hands where carry is set;
+// with done: 'board' they get into a vehicle at the last point, otherwise they rejoin the pavement where they are
+export function startErrand(p, wps, done) { if (p.idle) endIdle(p); if (p.cross) dropCross(p); p.state = 'errand'; p.errand = { wps, done, w: 0 }; p.ox = p.oz = 0; }
+const parcelGeo = new T.BoxGeometry(.46, .3, .36), parcelMat = new T.MeshStandardMaterial({ color: 0xb08a5a, roughness: .9 });
+function errandTick(p, dt) {
+  const E = p.errand, w = E.wps[0];
+  if (!w) {
+    p.errand = null; p.carryOn = false; if (p.parcel) p.parcel.visible = false;
+    if (E.done === 'board') { spawnPed(p, true); return; }
+    let b = p.b, best = 1e9; for (const k of blocks) { const d = Math.hypot(k.cx - p.x, k.cz - p.z); if (d < best) { best = d; b = k; } }
+    p.b = b; p.s = pathS(p.x - b.cx, p.z - b.cz); const [lx, lz] = pedPos(p.s); p.ox = p.x - b.cx - lx; p.oz = p.z - b.cz - lz; p.state = 'walk'; return;
+  }
+  const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz), moving = d > .3;
+  if (moving) { const st = Math.min(d, 1.4 * dt); p.x += dx / d * st; p.z += dz / d * st; p.g.rotation.y = Math.atan2(dx, dz); }
+  else if ((E.w += dt) >= (w.wait || 0)) { E.wps.shift(); E.w = 0; if (w.carry !== undefined) p.carryOn = w.carry; }
+  p.y = ground(p.x, p.z, .5); p.g.position.set(p.x, p.y, p.z);
+  if (p.carryOn && !p.parcel) { p.parcel = new T.Mesh(parcelGeo, parcelMat); p.parcel.castShadow = true; p.g.add(p.parcel); }
+  if (p.parcel) p.parcel.visible = !!p.carryOn;
+  animate(p, moving ? 1.4 : 0, false, dt); posePed(p, dt, 0, false);
+  if (p.carryOn && p.parcel) { const hb = p.rig?.bones.hand; if (hb) { p.g.updateMatrixWorld(true); uv.setFromMatrixPosition(hb.matrixWorld); p.g.worldToLocal(uv); p.parcel.position.set(0, uv.y + .05, Math.max(.28, uv.z)); } else p.parcel.position.set(0, 1.05, .35); }
+}
 export function boardBus(stopSpots, x, z) {
   for (const sp of stopSpots) { const p = sp.who; if (!p || p.state !== 'idle') continue; endIdle(p); p.state = 'board'; p.board = { x, z }; }
 }
@@ -293,11 +314,11 @@ function umbrellaTick(p) {
 export function unposePed(p) { if (p.turned) { for (const [b, q] of p.turned) b.quaternion.copy(q); p.turned.clear(); } }
 export function posePed(p, dt, w, idle) {
   const kind = p.pk || (idle && p.idle ? p.idle.kind : null), sit = kind === 'sit' ? w : 0, phone = kind === 'phone' || (kind === 'stop' && p.phoneStop) ? w : 0;
-  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0, hail = kind === 'hail' ? w : 0, umb = p.umbOn && !call && !film && !hail ? 1 : 0;
+  const film = kind === 'film' ? w : 0, duck = kind === 'duck' ? w : 0, call = kind === 'call' ? w : 0, hail = kind === 'hail' ? w : 0, carry = p.carryOn ? 1 : 0, umb = p.umbOn && !call && !film && !hail && !carry ? 1 : 0;
   p.sitW = sit;
   if (p.rig) {
     p.rig.obj.position.y = -.38 * sit - .5 * duck;
-    if (!sit && !phone && !film && !duck && !call && !umb && !hail) return;
+    if (!sit && !phone && !film && !duck && !call && !umb && !hail && !carry) return;
     p.turned = p.turned || new Map();
     const B = p.rig.bones; p.rig.obj.updateWorldMatrix(true, false); p.rig.obj.getWorldQuaternion(qa);
     AXX.set(1, 0, 0).applyQuaternion(qa); AXY.set(0, 1, 0).applyQuaternion(qa);
@@ -308,6 +329,8 @@ export function posePed(p, dt, w, idle) {
     }
     // under an umbrella: right upper arm forward, forearm up, the hand at chest height holding the shaft
     if (umb) { turnW(p, B.arm, AXX, -.3); turnW(p, B.fore, AXX, -1.75); }
+    // carrying a parcel in front of them: both upper arms forward, forearms bent up under it
+    if (carry) { for (const [a, f] of [[B.arm, B.fore], [B.lArm, B.lFore]]) { turnW(p, a, AXX, -.55); turnW(p, f, AXX, -1.05); } }
     // hailing a taxi: the right arm up and out towards the road
     if (hail) { turnW(p, B.arm, AXX, -2.3 * hail); turnW(p, B.arm, AXY, .45 * hail); turnW(p, B.fore, AXX, -.35 * hail); }
     // on a call: the phone at the right ear, head tipped towards it
@@ -330,6 +353,7 @@ export function posePed(p, dt, w, idle) {
   if (call) { p.arms[1].rotation.x = -2.7 * call; p.arms[1].rotation.z = .55 * call; }
   if (umb) { p.arms[1].rotation.x = -1.25; p.arms[1].rotation.z = .2; }
   if (hail) { p.arms[1].rotation.x = -2.6 * hail; p.arms[1].rotation.z = .4 * hail; }
+  if (carry) { p.arms[0].rotation.x = p.arms[1].rotation.x = -1.3; }
   if (duck) { p.body.position.y -= .45 * duck; p.legs[0].rotation.x = p.legs[1].rotation.x = -1.2 * duck; p.body.rotation.x = .5 * duck; p.arms[0].rotation.x = p.arms[1].rotation.x = -2.8 * duck; }
 }
 
@@ -354,6 +378,7 @@ export function pedTick(p, dt) {
   if (p.state === 'idle') return idleTick(p, dt);
   if (p.state === 'look') return lookTick(p, dt);
   if (p.state === 'board') return boardTick(p, dt);
+  if (p.state === 'errand') return errandTick(p, dt);
   if (p.state === 'duck') return duckTick(p, dt);
   pathTick(p, dt, p.state === 'flee' ? 4.2 : 1.3 * (1 + .4 * (S.raining || 0)));   // a quicker step in the rain
 }

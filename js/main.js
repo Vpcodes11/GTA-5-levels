@@ -26,6 +26,7 @@ import { initSkids, skidTick, skidsFrame } from './skids.js';
 import { initWeather, weatherTick, cycleWeather } from './weather.js';
 import { streetEventsTick } from './streetEvents.js';
 import { taxiHailTick } from './taxiHail.js';
+import { deliveriesTick } from './deliveries.js';
 import { initPigeons, pigeonsTick } from './pigeons.js';
 import { interiorTick, interiorPrompt } from './shops.js';
 import { makeBus, busTick } from './bus.js';
@@ -212,7 +213,7 @@ function step(dt) {
   if (S.playing) {
     policeTick(dt, t); missionTick(dt, t); activitiesTick(dt, t); phoneTick(dt);
     if ((topT -= dt) < 0) { topT = 2; trafficTop(); }
-    doubleParkTick(dt); trafficCrimes(dt); streetEventsTick(dt); taxiHailTick(dt);
+    doubleParkTick(dt); trafficCrimes(dt); streetEventsTick(dt); taxiHailTick(dt); deliveriesTick(dt);
     if (S.health <= 0) { if (!(S.dying > 0)) startDying(); }
     else S.health = Math.min(S.health < 60 ? 60 : S.health, S.health + dt);
   }

@@ -84,6 +84,8 @@ function build() {
   const m = marts[0], mart = SHOPS[2];
   if (m) { const t = m.tiles, u = (t % 2 ? 0 : .5) * m.len / t; mart.door = { x: m.x + m.nx * 1.1 + m.nz * u, z: m.z + m.nz * 1.1 - m.nx * u, out: [m.nx, m.nz] }; }
   SHOPS.forEach((s, i) => { if (s.door) buildRoom(s, i); });
+  // pot plants, and the fisherman's hat and compass on the fish counter (coast.js, Poly Haven models)
+  import('./coast.js').then(m => m.decorateShops(SHOPS.filter(s => s.O))).catch(() => {});
 }
 export const doors = () => SHOPS.filter(s => s.door).map(s => ({ name: s.name, x: s.door.x, z: s.door.z }));
 

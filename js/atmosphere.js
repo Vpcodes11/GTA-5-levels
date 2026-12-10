@@ -23,10 +23,10 @@ export function atmosphereTick(dt) {
   skyU.cover.value += (Math.max(base, W.rain * .97, W.fog * .75) - skyU.cover.value) * Math.min(1, dt * .5);
   // aerial perspective (the weather has already set this frame's fog; scale from there)
   const clear = 1 - Math.max(W.rain, W.fog);
-  scene.fog.near *= 1 - .45 * clear; scene.fog.far *= 1 + .55 * clear;      // clear air: haze from ~80 m, the hills still read at 900
+  scene.fog.near *= 1 - .2 * clear; scene.fog.far *= 1 + .55 * clear;      // clear air: haze from ~110 m, the hills still read at 900
   camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
   const sx = sunDir.x, sz = sunDir.z, sl = Math.hypot(sx, sz) || 1, toward = fwd.x * sx / sl + fwd.z * sz / sl, day = Math.max(0, Math.min(1, sunDir.y * 5)) * (1 - nf) * clear;
-  tmp.copy(scene.fog.color).lerp(skyU.haze.value, .3 * clear);
+  tmp.copy(scene.fog.color).lerp(skyU.haze.value, .18 * clear);
   warm.copy(skyU.sunc.value).multiplyScalar(1.05);
   if (toward > 0) tmp.lerp(warm, toward * toward * .3 * day); else tmp.lerp(cool, -toward * .12 * day);
   scene.fog.color.copy(tmp);

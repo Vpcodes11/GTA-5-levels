@@ -1,5 +1,5 @@
 // Downloads the Sunreach Bay set of CC0 Poly Haven models as glTF with 2K textures: the .gltf, its .bin and every
-// texture, in Poly Haven's own folder layout, into Sunreach_Bay_3D_Assets/<group>/<model id>/.
+// texture (plus the plants' separate alpha maps), in Poly Haven's own folder layout, into Sunreach_Bay_3D_Assets/<group>/<model id>/.
 // Uses https://api.polyhaven.com/files/<id> (a User-Agent header is required, or the API answers 403).
 // Skips files already downloaded with the right size; checks each file's MD5; retries; ends with a report.
 // Needs Node 18+ and no packages. Run: node tools/polyhaven/fetch.mjs [outdir] [res]   (defaults: Sunreach_Bay_3D_Assets 2k)
@@ -35,6 +35,10 @@ async function model(group, id) {
   const g = files.gltf?.[RES]?.gltf; if (!g) throw new Error(`${id}: no ${RES} glTF (has: ${Object.keys(files.gltf || {}).join(', ') || 'no glTF at all'})`);
   const dir = path.join(OUT, group, id), jobs = [[g.url, path.join(dir, path.basename(new URL(g.url).pathname)), g.size, g.md5]];
   for (const [rel, f] of Object.entries(g.include || {})) jobs.push([f.url, path.join(dir, rel), f.size, f.md5]);
+  // plants: the glTF's colour maps carry no alpha, so also fetch the separate alpha maps (Alpha, leaves_alpha) for cutout
+  if (group === '02_Vegetation') for (const [k, m] of Object.entries(files)) {
+    const f = /alpha$/i.test(k) && m[RES]?.jpg; if (f) jobs.push([f.url, path.join(dir, 'textures', path.basename(new URL(f.url).pathname)), f.size, f.md5]);
+  }
   let bytes = 0; for (const j of jobs) bytes += await file(...j);
   return { files: jobs.length, bytes, total: jobs.reduce((s, j) => s + (j[2] || 0), 0) };
 }

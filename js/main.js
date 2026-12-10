@@ -31,6 +31,7 @@ import { hangoutsTick } from './hangouts.js';
 import { initPigeons, pigeonsTick } from './pigeons.js';
 import { interiorTick, interiorPrompt, doors } from './shops.js';
 import { safehouseTick, safehousePrompt } from './safehouse.js';
+import { gunshopTick, gunshopPrompt } from './gunshop.js';
 import { makeBus, busTick } from './bus.js';
 import { initStreetDamage, carHitsProps, streetDamageTick } from './streetDamage.js';
 import { togglePhone, phoneKey, phoneOpen, phoneTick, text } from './phone.js';
@@ -191,13 +192,13 @@ function step(dt) {
   S.t += dt; const t = S.t;
   if (S.playing && !S.shopOpen) S.hour = (S.hour + dt / 20 * (K.KeyT ? 30 : 1)) % 24;
   applyTime(); weatherTick(dt); S.crimeCD -= dt; S.lookIdle += dt; S.hurt = Math.max(0, S.hurt - dt);
-  if (S.playing && !S.dying && !cineOn() && (interiorTick(dt) || safehouseTick(dt))) S.useQ = false;
+  if (S.playing && !S.dying && !cineOn() && (interiorTick(dt) || safehouseTick(dt) || gunshopTick(dt))) S.useQ = false;
   // indoors, the city position is the door (state.js plPos)
   if (!S.inside) S.outside = null; else if (!S.outside) S.outside = doors().find(d => d.name === S.insideName) || null;
   const onWheel = boardwalkTick(dt);
   if (S.dying > 0) dyingTick(dt); else if (S.myCar) inCar(dt); else if (!onWheel) onFoot(dt);
   boardwalkPrompt();
-  { const ip = interiorPrompt() || safehousePrompt(); if (ip && !S.myCar) { $('prompt').hidden = false; $('prompt').textContent = ip; } }
+  { const ip = interiorPrompt() || safehousePrompt() || gunshopPrompt(); if (ip && !S.myCar) { $('prompt').hidden = false; $('prompt').textContent = ip; } }
   S.useQ = false; S.jumpQ = false; trigger = false;
   for (const c of cars) {
     if (c === S.myCar) continue;
@@ -244,7 +245,8 @@ function step(dt) {
   cineTick(dt, camera);
   cullFar(camera.position);
   sky.position.copy(camera.position);
-  const F = plPos(); sun.position.set(F.x, 0, F.z).addScaledVector(lightDir, 160); sun.target.position.set(F.x, 0, F.z); lampsTick(dt, F.x, F.z);
+  const F = plPos(), Sh = S.inside ? S.pos : F; // the shadow map covers the room you are in, so its walls keep the sun out
+  sun.position.set(Sh.x, 0, Sh.z).addScaledVector(lightDir, 160); sun.target.position.set(Sh.x, 0, Sh.z); lampsTick(dt, F.x, F.z);
   if (c && nf > .05) { const fx = Math.sin(c.h), fz = Math.cos(c.h); headlight.position.set(c.x + fx * 2.2, 1, c.z + fz * 2.2); headlight.target.position.set(c.x + fx * 22, 0, c.z + fz * 22); headlight.intensity = nf * 70; } else headlight.intensity = 0;
   seaTick(t); worldTick(t);
   for (const k of smokeStacks) if (Math.random() < dt * 5 && Math.hypot(k.x - F.x, k.z - F.z) < 260) smoke(k.x, k.y, k.z, false);

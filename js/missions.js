@@ -51,13 +51,13 @@ function carOf(style, x, z, h, color) {
 
 // ---------- places ----------
 export const PLACES = {
-  gun: { x: 44, z: -28.6, name: 'Bullseye Arms', col: 0x4aa3ff, css: '#4aa3ff', icon: 'G' },
+  gun: { x: 44, z: -31.2, name: 'Bullseye Arms', col: 0x4aa3ff, css: '#4aa3ff', icon: 'G' },
   spray: { x: 66, z: 0, name: 'Fresh Coat respray', col: 0x5ad17a, css: '#5ad17a', icon: 'R' },
   safe: { x: -45.95, z: 103.4, name: 'Safehouse', col: 0xffffff, css: '#ffffff', icon: 'H' },
 };
 const CASH = [[-88, 0], [88, -88], [120, 150], [-190, 140], [0, -154], [154, 60], [-154, -100], [40, 135]];
 let cashMeshes = [];
-const latch = { gun: false, spray: false, safe: false };
+const latch = { spray: false, safe: false };
 
 // ---------- missions ----------
 const GARAGE = { x: 110 + LO, z: -44 }, BANK = { x: -22 + LO, z: 0 }, HIDEOUT = { x: -110 + LO, z: 44 }, GANG = { x: -132, z: -40 };
@@ -499,7 +499,7 @@ export function initMissions() {
   phoneHooks.job = () => !cur && MISSIONS[S.missionIdx] ? MISSIONS[S.missionIdx] : null;
   phoneHooks.cashTotal = () => CASH.length; phoneHooks.jobs = () => MISSIONS.length;
   startMk = markerMesh(0xffd23f); objMk = markerMesh(0xffd23f, 2.6, 3);
-  for (const k in PLACES) { if (k === 'safe') continue; // the safehouse has a door (safehouse.js), not a marker
+  for (const k in PLACES) { if (k === 'safe' || k === 'gun') continue; // the safehouse and the gun shop have doors (safehouse.js, gunshop.js), not markers
     const p = PLACES[k], m = markerMesh(p.col, k === 'spray' ? 3.4 : 1.2, k === 'spray' ? 3 : 2); m.position.set(p.x, .02, p.z); m.visible = true; placeMk[k] = m; }
   const geo = new T.BoxGeometry(.7, .45, .4), mat = std(0x3fbf5a, { emissive: 0x2a8a3a, emissiveIntensity: .6 });
   cashMeshes = CASH.map(([x, z]) => { const m = new T.Mesh(geo, mat); m.position.set(x, 1, z); m.castShadow = true; scene.add(m); return m; });
@@ -553,8 +553,6 @@ export function missionTick(dt, t) {
   if (!S.activity) setObjective(objText, objTarget);
 
   // places
-  const foot = !S.myCar;
-  if (foot && near(S.pos, PLACES.gun, 1.6)) { if (!latch.gun && !S.shopOpen) { latch.gun = true; openShop(); } } else if (!near(P0, PLACES.gun, 3)) latch.gun = false;
   if (S.myCar && near(S.myCar, PLACES.spray, 4.5) && Math.abs(S.myCar.v) < 8) {
     if (!latch.spray) {
       latch.spray = true; const c = S.myCar;

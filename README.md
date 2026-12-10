@@ -57,7 +57,7 @@ quality level, `&hour=21` for night and `&weather=rain` or `&weather=fog`. Nothi
 | WASD | Move / drive |
 | Shift | Run |
 | Space | Jump / handbrake |
-| E or F | Enter or leave a car, use the shop, go into or out of a café, fish shop, mart or your safehouse |
+| E or F | Enter or leave a car, go into or out of Bullseye Arms, a café, fish shop, mart or your safehouse, buy at a counter |
 | 1 2 3 / Q | Pick or cycle weapons (once bought) |
 | Right mouse | Aim |
 | Left mouse | Punch / shoot |
@@ -88,6 +88,8 @@ The beach runs along the whole south shore, with a Ferris wheel on the sand. Str
 Twelve missions in three acts. Act 1 (Rico's jobs): The Setup, Getaway Driver, Saltdogs, Harbor Run. Act 2 (Dee's jobs, after the crew learns Rico is working with the police): Loose Ends (tail Rico without being seen), Paper Trail (take his ledger from the guarded office), Cash Flow (wreck the armored van and steal the money) and Last Light (the showdown on the beach). Act 3 (Officer Hale wants Rico's place, and the ledger pages that name him): New Management (deliver Hale's van from the docks to Ironworks against the clock, then survive his double-cross), The Informant (chase Hale's bagman on foot from the Ferris wheel), Hill Money (raid Hale's villa in Palmera Heights) and Harbor Lights (the night fight at the docks and the ending). Mission givers wait at the yellow markers and every job opens with a short cutscene. A passed job shows your time, accuracy and damage taken; a failed one can be retried from its start. Between jobs the next giver texts you, and calling them on the phone marks the job on your map.
 
 **Your safehouse** is the flat above Coral Laundry on Strand Blvd (H on the map). Go in by its green street door. Sleep in the bed to save the game and wake at 8 in the morning with full health; watch the TV for the SBN local news, whose headlines follow the jobs you have done; raid the fridge for a snack. The cash you earn piles up on the coffee table. You can't go home with the police after you.
+
+**Bullseye Arms**, the gun shop (G on the map), is on Sunreach Ave among the Downtown towers: a black front with a red target sign and barred windows. Inside, Walt sells from behind a glass counter of pistols, with more guns on the pegboard behind him, ammo and armor on the side wall, and a window onto the firing range, where someone is always shooting. Press E at the counter to buy a pistol, an SMG, ammo or body armor. The door is shut to you while you are wanted.
 
 ## Side activities
 
@@ -126,13 +128,14 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/characters.js` | Rigged 3D characters (Mixamo .glb/.fbx) and animation blending |
 | `js/combat.js` | Weapons, shooting, gang members and police on foot |
 | `js/police.js` | Wanted level, chases, roadblocks, busted / wasted |
-| `js/missions.js` | Missions, mission givers and their cutscenes, cash pickups, gun shop, respray |
+| `js/missions.js` | Missions, mission givers and their cutscenes, cash pickups, the gun shop's list, respray |
 | `js/activities.js` | Side activities: street races and taxi fares |
 | `js/cutscene.js` | Letterboxed cutscenes: camera shots, subtitles, dialogue framing |
 | `js/audio.js` | All sound, made live: 3D positional effects with city echo, engines, traffic, sirens, tyres, footsteps, ambience by district and time, cutscene score, radio, and character voices |
 | `assets/voice/` | Optional recorded voice lines, listed in `lines.json` as `"Who|Line text": "file.mp3"`; without them the browser's speech voices read the lines |
 | `js/hud.js`, `js/fx.js`, `js/save.js` | HUD, minimap with GPS route, mission results card, effects, saving |
 | `js/safehouse.js` | The walk-in safehouse: street door, furnished flat, bed (save and sleep), TV news, fridge |
+| `js/gunshop.js` | Bullseye Arms, the walk-in gun shop: shop front, counter, clerk, gun wall, range window |
 | `js/menus.js`, `js/gps.js`, `js/phone.js` | Pause map with waypoints, weapon wheel, road route finder, phone |
 | `js/assets.js` | Optional texture and image slots in `assets/` |
 | `js/quality.js`, `js/post.js` | Graphics quality levels; post-processing (ambient occlusion, bloom, colour grade, anti-aliasing) |

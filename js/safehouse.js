@@ -78,7 +78,8 @@ function build() {
   const plaster = std(0xe9e1d3, { roughness: .92, side: T.BackSide }), brickW = std(0xffffff, { map: brick(), roughness: .95, side: T.BackSide });
   const room = new T.Mesh(new T.BoxGeometry(W, H, D), [plaster, brickW, std(0xf3f0ea, { side: T.BackSide }), std(0xffffff, { map: planks(), side: T.BackSide, roughness: .65 }), plaster, plaster]);
   room.position.y = H / 2; room.receiveShadow = room.castShadow = true; g.add(room); // casting keeps the sun out
-  for (const [x0, x1, z0, z1] of [[-W / 2 - .5, -W / 2, -D / 2, D / 2], [W / 2, W / 2 + .5, -D / 2, D / 2], [-W / 2, W / 2, -D / 2 - .5, -D / 2], [-W / 2, W / 2, D / 2, D / 2 + .5]]) solid(x0, x1, z0, z1, H + .5);
+  // (the walls reach .25 m into the room, so the camera stops short of them and never sees past)
+  const P = .25; for (const [x0, x1, z0, z1] of [[-W / 2 - .5, -W / 2 + P, -D / 2, D / 2], [W / 2 - P, W / 2 + .5, -D / 2, D / 2], [-W / 2, W / 2, -D / 2 - .5, -D / 2 + P], [-W / 2, W / 2, D / 2 - P, D / 2 + .5]]) solid(x0, x1, z0, z1, H + .5);
   // skirting
   const skirt = col(0x3b3530); for (const [sx, sz, x, z] of [[W, .04, 0, -D / 2 + .02], [W, .04, 0, D / 2 - .02], [.04, D, -W / 2 + .02, 0], [.04, D, W / 2 - .02, 0]]) box(sx, .12, sz, x, .06, z, skirt);
   // the door you came in by, with the stairwell light under it

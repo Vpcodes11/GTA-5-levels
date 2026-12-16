@@ -5,7 +5,7 @@ import { mats, renderer, scene, SHORE } from './world.js';
 export const ASSETS = {
   // wall facades: ambientCG painted plaster (CC0) with the city's window layout, built by tools/facade/build_facade.py
   facadeWall: 'facade-wall.jpg', facadeWall2: 'facade-wall-2.jpg', facadeWallN: 'facade-wall-normal.jpg', facadeWall2N: 'facade-wall-2-normal.jpg',
-  facadeGlass: 'facade-glass.png',
+  // facade-glass.png is no longer loaded: the towers' curtain wall is drawn by js/curtainWall.js (bays, spandrels, mullions, a normal map)
   road: 'asphalt.jpg', sidewalk: 'sidewalk.jpg', sand: 'sand.jpg', sandDamp: 'sand-damp.jpg', grass: 'dry-grass.jpg', park: 'lawn.jpg',   // road, grass, lawn: tools/textures/make_ground.py
   ad1: 'billboard-1.png', ad2: 'billboard-2.png', ad3: 'billboard-3.png', ad4: 'billboard-4.png',
   rico: 'portrait-rico.png', dee: 'portrait-dee.png',
@@ -53,11 +53,11 @@ function apply(key, img, have) {
     const t = tex(img); t.colorSpace = T.NoColorSpace;
     for (const m of wallSet(key, have)) { m.normalMap = t; m.normalScale.set(.9, .9); m.needsUpdate = true; }
   }
-  else if (key === 'facadeWall' || key === 'facadeWall2' || key === 'facadeGlass') {
-    const t = tex(img), e = nightMap(img), f = finishMap(img), wall = key !== 'facadeGlass';
-    for (const m of wall ? wallSet(key, have) : mats.glass) { m.map = t; m.emissiveMap = e; m.roughnessMap = m.metalnessMap = f; m.color.lerp(new T.Color(0xffffff), wall ? .12 : .75); m.needsUpdate = true; }
+  else if (key === 'facadeWall' || key === 'facadeWall2') {
+    const t = tex(img), e = nightMap(img), f = finishMap(img);
+    for (const m of wallSet(key, have)) { m.map = t; m.emissiveMap = e; m.roughnessMap = m.metalnessMap = f; m.color.lerp(new T.Color(0xffffff), .12); m.needsUpdate = true; }
   }
-  else if (key === 'road') setMap(mats.road, tex(img, 40, 34.5));
+  else if (key === 'road') { setMap(mats.road, tex(img, 40, 34.5)); mats.road.color.setRGB(2.2, 2.1, 1.9); }   // the image is dark and cool: sun-bleached, warm grey asphalt
   else if (key === 'sidewalk') setMap(mats.walk, tex(img, 8, 8));
   else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 10.7)); mats.sand.color.set(0xf4dfb4); } // the photo sand is grey-beige: warm it to the coast's colour
   else if (key === 'sandDamp') dampBand(img);

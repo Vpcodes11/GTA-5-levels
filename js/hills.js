@@ -5,6 +5,7 @@
 // ridge with blinking red lights. Static apart from the night switch; no shadows cast; its own random stream.
 import { T, std, srgb } from './util.js';
 import { scene, WORLD } from './world.js';
+import { lumpyCrown } from './foliage.js';
 
 let seed = 51721;
 const fr = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -44,38 +45,65 @@ export function buildHills() {
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, hillH(pos.getX(i), pos.getZ(i)) - .6);
   geo.computeVertexNormals();
-  const nrm = geo.attributes.normal, col = new Float32Array(pos.count * 3), c = new T.Color();
-  const grass = sc(.6, .49, .29), dry = sc(.7, .59, .38), scrub = sc(.27, .29, .16), rock = sc(.5, .45, .4), dark = sc(.24, .23, .15);
+  const nrm = geo.attributes.normal, col = new Float32Array(pos.count * 3), sk = new Float32Array(pos.count), c = new T.Color();
+  const grass = sc(.62, .5, .27), dry = sc(.78, .63, .34), scrub = sc(.19, .23, .1), rock = sc(.55, .48, .4), dark = sc(.17, .19, .09);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i), ny = nrm.getY(i), p = fbm(x / 60, z / 60, 4), q = fbm(x / 18 + 3, z / 18, 3);
+    // curvature: gullies (concave) hold water and grow thick green chaparral, ridges (convex) dry to gold
+    const e = 9, lap = (hillH(x + e, z) + hillH(x - e, z) + hillH(x, z + e) + hillH(x, z - e) - 4 * hillH(x, z)) / (e * e);
     c.copy(grass).lerp(dry, smoothstep(.45, .7, q));
-    c.lerp(scrub, smoothstep(.42, .58, p) * (y > 2 ? 1 : 0) * .9);
+    c.lerp(dry, smoothstep(.02, .12, -lap) * .5);
+    const k = Math.max(smoothstep(.34, .52, p) * .85, smoothstep(.0, .1, lap) * .95) * (y > 2 ? 1 : 0);
+    c.lerp(scrub, k * .35); sk[i] = k;   // the rest of the chaparral is drawn per pixel, in clumps (below)
     c.lerp(rock, smoothstep(.86, .7, ny) * .8);
     c.lerp(dark, smoothstep(.55, .3, fbm(x / 35 + 11, z / 35)) * .25);
     col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  geo.setAttribute('aScrub', new T.BufferAttribute(sk, 1));
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'); g.fillStyle = '#d0d0d0'; g.fillRect(0, 0, 256, 256);
   for (let k = 0; k < 5000; k++) { const v = 150 + Math.floor(fr() * 105); g.fillStyle = `rgb(${v},${v},${v - 8})`; g.fillRect(fr() * 256, fr() * 256, 1 + fr() * 2, 1 + fr() * 4); }
   const grain = srgb(new T.CanvasTexture(cv)); grain.wrapS = grain.wrapT = T.RepeatWrapping; grain.repeat.set((X1 - X0) / 22, (Z1 - Z0) / 22); grain.anisotropy = 8;
-  const land = new T.Mesh(geo, std(0xffffff, { vertexColors: true, map: grain, roughness: .97 }));
+  const landMat = std(0xffffff, { vertexColors: true, map: grain, roughness: .97 });
+  // Chaparral clumps: the vertices are 10 m apart, too coarse for bushes, so the scrub is laid on per pixel from
+  // world-space noise with a hard-ish edge: dark olive clumps a few metres across over the gold grass, thick in the
+  // gullies, thin on the ridges, with darker gaps and sunlit tops inside each clump.
+  landMat.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute float aScrub;\nvarying float vScrub;\nvarying vec3 vWp;\n' + sh.vertexShader
+      .replace('#include <project_vertex>', '#include <project_vertex>\n vScrub = aScrub; vWp = transformed;');
+    sh.fragmentShader = `varying float vScrub; varying vec3 vWp;
+      float hH(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float hN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+        return mix(mix(hH(i), hH(i + vec2(1, 0)), f.x), mix(hH(i + vec2(0, 1)), hH(i + vec2(1, 1)), f.x), f.y); }
+      ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 w = vWp.xz;
+        float n = hN(w / 11.) * .55 + hN(w / 4.3 + 17.) * .3 + hN(w / 1.7 + 5.) * .15;
+        float d = length(fwidth(w)), edge = .03 + clamp(d * .02, 0., .2);   // softer far away, so it doesn't shimmer
+        float th = .58 - vScrub * .34, m = smoothstep(th - edge, th + edge, n);   // some clumps everywhere, thick where the scrub is
+        float t = hN(w / .9 + 3.);
+        vec3 bush = mix(vec3(.045, .055, .022), vec3(.12, .13, .055), smoothstep(.3, .8, t)) * mix(.8, 1.2, hN(w / 30.));
+        diffuseColor.rgb = mix(diffuseColor.rgb, bush, m * .92);
+        diffuseColor.rgb *= mix(1., .82, smoothstep(.0, .2, m) * smoothstep(1., .5, m));   // shade where the clump meets the grass
+        diffuseColor.rgb *= .9 + .2 * hN(w / 2.2 + 9.); }`);
+  };
+  const land = new T.Mesh(geo, landMat);
   land.receiveShadow = true; land.castShadow = false; land.matrixAutoUpdate = false; scene.add(land);
 
   // ---- scrub and oaks
   const spots = [];
   const nearSign = (x, z) => Math.abs(z + 470) < 45 && x > -50 && x < 135;
-  for (let k = 0; k < 60000 && spots.length < 9000; k++) {
+  for (let k = 0; k < 150000 && spots.length < 20000; k++) {
     const x = FR(X0 + 40, X1 - 40), z = FR(Z0 + 40, 160), y = hillH(x, z); if (y < 4 || nearSign(x, z)) continue;
-    const p = fbm(x / 60, z / 60, 4); if (fr() > .08 + smoothstep(.42, .58, p) * .9) continue;
+    const p = fbm(x / 60, z / 60, 4); if (fr() > .06 + smoothstep(.36, .54, p) * .94) continue;
     spots.push([x, y - .6, z, p]);
   }
-  const bushGeo = new T.IcosahedronGeometry(1, 0), treeGeo = new T.IcosahedronGeometry(1, 1);   // bushes are far off: 20 triangles each
+  const bushGeo = new T.OctahedronGeometry(1, 0), treeGeo = lumpyCrown(1, 11);   // bushes are far off: 8 triangles each, low and lumpy
   const bp = bushGeo.attributes.position; for (let i = 0; i < bp.count; i++) { const k = .8 + .35 * hash(bp.getX(i) * 3, bp.getZ(i) * 3 + bp.getY(i)); bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k); } bushGeo.computeVertexNormals();
-  const trees = spots.filter(() => fr() < .16), bushes = spots.filter(s => !trees.includes(s));
+  const trees = spots.filter(() => fr() < .07), bushes = spots.filter(s => !trees.includes(s));
   const o = new T.Object3D(), ic = new T.Color();
   const inst = (list, geom, mat, fn) => { const m = new T.InstancedMesh(geom, mat, list.length); list.forEach((s, i) => { fn(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, ic); }); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; };
-  inst(bushes, bushGeo, std(0xffffff, { roughness: .95, flatShading: false }), ([x, y, z]) => { const s = FR(1.4, 3.4); o.position.set(x, y + s * .15, z); o.scale.set(s * FR(.9, 1.4), s * FR(.45, .7), s * FR(.9, 1.4)); o.rotation.set(0, FR(0, 6.3), 0); ic.setRGB(FR(.2, .3), FR(.24, .32), FR(.12, .18), T.SRGBColorSpace); });
-  inst(trees, treeGeo, std(0xffffff, { roughness: .9 }), ([x, y, z]) => { const s = FR(3.5, 6.5); o.position.set(x, y + s * .75, z); o.scale.set(s * FR(1, 1.3), s * FR(.7, .9), s * FR(1, 1.3)); o.rotation.set(0, FR(0, 6.3), 0); ic.setRGB(FR(.18, .26), FR(.25, .32), FR(.12, .17), T.SRGBColorSpace); });
+  inst(bushes, bushGeo, std(0xffffff, { roughness: .95, flatShading: false }), ([x, y, z]) => { const s = FR(.9, 2.3); o.position.set(x, y - s * .08, z); o.scale.set(s * FR(1, 1.6), s * FR(.32, .55), s * FR(1, 1.6)); o.rotation.set(0, FR(0, 6.3), 0); { const k = fr(); ic.setRGB(FR(.14, .22) + k * .1, FR(.18, .26) + k * .06, FR(.09, .13) + k * .04, T.SRGBColorSpace); } });
+  inst(trees, treeGeo, std(0xffffff, { roughness: .9 }), ([x, y, z]) => { const s = FR(2.2, 4); o.position.set(x, y + s * .45, z); o.scale.set(s * FR(1.1, 1.5), s * FR(.55, .75), s * FR(1.1, 1.5)); o.rotation.set(0, FR(0, 6.3), 0); ic.setRGB(FR(.18, .26), FR(.25, .32), FR(.12, .17), T.SRGBColorSpace); });
 
   // ---- houses on the lower slopes, facing the city; windows dark by day, lit at night
   const homes = [];

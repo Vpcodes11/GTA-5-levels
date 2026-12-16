@@ -60,7 +60,7 @@ export function addInteriors(m, tower = false) {
     if (abs(N.y) < .5) {
       vec3 tx = texture2D(map, vMapUv).rgb;
       float lum = dot(tx, vec3(.299, .587, .114));
-      float glass = ${tower ? 'step(lum, .86)' : 'step(lum, .62) * step(tx.r + .02, tx.b)'};
+      float glass = ${tower ? 'step(texture2D(roughnessMap, vRoughnessMapUv).g, .15)' : 'step(lum, .62) * step(tx.r + .02, tx.b)'}; // towers: the glass is what is smooth
       if (glass > .5) {
         vec2 c4 = vMapUv * 4.0, cell = floor(c4), o = fract(c4);
         vec3 Tg = normalize(vec3(N.z, 0.0, -N.x)), V = normalize(vIwPos - cameraPosition);
@@ -72,11 +72,11 @@ export function addInteriors(m, tower = false) {
         #endif
         vec3 seed = vec3(cell, floor(dot(vIwPos, N) * .37))${tower ? ' + vec3(floor(fract(c4.x) * 2.0) * 17.0)' : ''};
         vec3 inside = room(o, d, seed, lit, ${tower ? '1.0' : '0.0'});
-        // some rooms have their blinds down: slats on the glass, catching the light from inside at night
-        if (ih(seed + 3.3) > .72) { float sl = step(.5, fract(o.y * 26.0)); vec3 bl = mix(vec3(.78, .76, .7) * mix(.5, 1.0, uNight * lit), inside, .35); inside = mix(inside, bl, (.75 + .25 * sl) * step(1.0 - ih(seed + 5.1) * .7, 1.0 - o.y)); }
+        // some rooms have their blinds down: slats on the glass, catching the light from inside at night (dark when the office is)
+        if (ih(seed + 3.3) > .72) { float sl = step(.5, fract(o.y * 26.0)); vec3 bl = mix(vec3(.78, .76, .7) * mix(.5, mix(.03, 1.0, lit), uNight), inside, .35); inside = mix(inside, bl, (.75 + .25 * sl) * step(1.0 - ih(seed + 5.1) * .7, 1.0 - o.y)); }
         // glass: reflection at grazing angles, the room straight on
         float fres = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);
-        float see = (1.0 - fres) * ${tower ? 'mix(.55, .9, uNight)' : '.9'};
+        float see = (1.0 - fres) * ${tower ? 'mix(.3 * mix(1.0, .35, smoothstep(60.0, 220.0, length(vIwPos - cameraPosition))), .9, uNight)' : '.9'};   // tinted office glass: by day mostly reflection, more so from afar
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .35, see);
         totalEmissiveRadiance = mix(totalEmissiveRadiance, inside, see);
       }

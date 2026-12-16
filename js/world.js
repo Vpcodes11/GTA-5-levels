@@ -8,6 +8,8 @@ import { QS, onQuality } from './quality.js';
 import { makeDistricts, districtsTick, districtMats } from './districts.js';
 import { buildStreets } from './streets.js';
 import { props, hasProps, PROP, dressStreets } from './streetProps.js';
+import { curtainWall } from './curtainWall.js';
+import { leafy, lumpyCrown } from './foliage.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
@@ -188,6 +190,7 @@ export function applyTime() {
   nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
   skyU.night.value = nf;
   for (const m of facadeMats) m.emissiveIntensity = nf * .5;
+  for (const m of mats.glass || []) m.envMapIntensity = 1.7 - nf * 1.35;   // dark glass at night: the lit offices show, not the street in the panes
   interiorU.uNight.value = nf;
   hillsTime(nf, performance.now() / 1000);
   districtMats.house.emissiveIntensity = nf * .9;
@@ -216,6 +219,19 @@ function stamp(g) { g.updateMatrixWorld(true); g.traverse(o => { if (!o.isMesh) 
 function bake() { for (const k in inst) { const { geo, mat, list } = inst[k]; const im = new T.InstancedMesh(geo, mat, list.length); list.forEach(([m, c], i) => { im.setMatrixAt(i, m); if (c) im.setColorAt(i, c); }); im.castShadow = im.receiveShadow = true; scene.add(im); } }
 function plane(w, d, mat, x, y, z) { const m = new T.Mesh(new T.PlaneGeometry(w, d), mat); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); return m; }
 
+// Far towers reflect the sky over downtown, not the street. The reflection probe sits at the player, so seen from a
+// distance (above the low roofs) a tower's glass would mirror the ground round the player and turn near black. Past
+// ~50 m the reflection is bent upward, toward the sky the real glass would see over the lower blocks.
+function skyGlass(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace(
+      'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
+      `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+      reflectVec = normalize( vec3( reflectVec.x, mix( reflectVec.y, abs( reflectVec.y ) * .7 + .12, smoothstep( 50., 220., length( vViewPosition ) ) ), reflectVec.z ) );`));
+  };
+}
 function facade(glass) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = 256; return c; };
   // c: colour, e: night window glow, r: surface finish (green = roughness, blue = metalness; glass is smooth and mirror-like)
@@ -425,12 +441,13 @@ export function buildWorld() {
   for (let k = GZ0; k <= GZ1; k++) { const z = nodeZ(k); for (let x = CITY.x0 + 3; x < CITY.x1 - 3; x += 5) if (!nearX(x)) dash.push([x, z, 1]); }
   { const im = new T.InstancedMesh(new T.BoxGeometry(0.22, 0.02, 2.6), std(0xf2c230), dash.length), o = new T.Object3D(); dash.forEach(([x, z, r], i) => { o.position.set(x, 0.01, z); o.rotation.y = r ? Math.PI / 2 : 0; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.receiveShadow = true; scene.add(im); }
 
-  const [texW, emW, rmW] = facade(0), [texG, emG, rmG] = facade(1);
+  const [texW, emW, rmW] = facade(0), [texG, emG, rmG, nmG] = curtainWall(renderer);   // towers: js/curtainWall.js
   const fin = rm => ({ roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1 });
   const wallMats = [0xf1e3c8, 0xe9b48f, 0xf2c6c2, 0xcfe3d4, 0xfaf6ee, 0xd9d4cc, 0xe8d08f].map(c => std(c, { map: texW, emissiveMap: emW, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmW) }));
-  const glassMats = [0xbcd4ea, 0x9fd0cf, 0xe6d3a8, 0xb8bfd6].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmG) }));
+  // tinted coated glass: blue-grey, sea green, bronze and silver
+  const glassMats = [0x9db4c6, 0x92b4ac, 0xc2aa84, 0xaab2bc].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, normalMap: nmG, normalScale: new T.Vector2(.8, .8), envMapIntensity: 1.7, ...fin(rmG) }));
   facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
-  for (const m of wallMats) addInteriors(m); for (const m of glassMats) addInteriors(m, true);   // rooms behind the windows
+  for (const m of wallMats) addInteriors(m); for (const m of glassMats) { addInteriors(m, true); skyGlass(m); }   // rooms behind the windows
   const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
   function building(x, z, w, d, h, glass, base = 0.18) {
     const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, su = [d, d, 0, 0, w, w];
@@ -442,8 +459,8 @@ export function buildWorld() {
     bldgs.push({ x, z, w, d, h, top: base + h, glass, base });
     return base + h;
   }
-  const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 6), trunkMat = std(0x8a6a48), leafGeo = new T.BoxGeometry(0.9, 0.06, 3.4), leafMat = std(0x4d8a3c);
-  const canopyGeo = new T.IcosahedronGeometry(1, 0), canopyMat = std(0x5c8f40, { flatShading: true });
+  const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 6), trunkMat = std(0x8a6a48), leafGeo = new T.BoxGeometry(0.9, 0.06, 3.4), leafMat = leafy(std(0x4f7f38, { roughness: .8 }), 5, .7);
+  const canopyGeo = lumpyCrown(2), canopyMat = leafy(std(0x557c38, { roughness: .85 }), 2.6);   // js/foliage.js
   // detailed props from streetProps.js; they draw the same random numbers as the built-in shapes, so the city
   // layout (which follows one seeded sequence) stays exactly the same
   const part = (g, kind, x = 0, y = 0, z = 0) => { for (const k of PROP[kind]) g.add(M('sp_' + k, props[k].geo, props[k].mat, x, y, z)); };

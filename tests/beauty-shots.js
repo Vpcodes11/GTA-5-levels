@@ -1,0 +1,29 @@
+// Fixed views for judging the look of the city, with no HUD: the same camera, time and seed every run, so two runs
+// can be compared shot for shot (tests/compare-shots.js). Run: node tests/beauty-shots.js <outdir> [names,...]
+const H = require(process.env.HARNESS || './harness.js');
+const VIEWS = [ // name, hour, camera, look-at
+  ['street', 15.2, [-4, 1.7, 30], [-2, 4, -30]],          // Downtown at street level, looking up the avenue
+  ['towers', 16.4, [30, 1.8, -18], [52, 40, -60]],        // the glass towers from the pavement, looking up
+  ['skyline', 17.6, [-60, 38, 150], [30, 25, -40]],       // the skyline from above the beach, hills behind
+  ['hills', 14, [60, 6, -120], [120, 40, -330]],          // north towards the hills
+  ['oldmission', 17.8, [-100, 2.2, 112], [-140, 4, 86]],  // the Old Mission corner
+  ['night', 21.5, [22, 1.8, 40], [22, 5, -40]],           // a Downtown street at night
+];
+(async () => {
+  const out = process.argv[2] || '.', only = process.argv[3] ? process.argv[3].split(',') : null;
+  const { b, p, errs } = await H.open({ seed: 777 }); p.setDefaultTimeout(300000);
+  await p.waitForFunction(() => window.__chars && window.__assets, null, { timeout: 240000 }).catch(() => {});
+  await p.evaluate(() => {
+    const g = __game, base = g.camera.constructor.prototype.lookAt; window.__view = null;
+    g.camera.lookAt = function (...a) { const v = __view; if (!v) return base.apply(this, a); this.position.set(...v[0]); return base.call(this, ...v[1]); };
+    g.begin(false); g.pl.g.visible = false; for (let i = 0; i < 10; i++) g.step(.033);
+    for (const id of ['hud', 'say', 'toast', 'obj', 'prompt']) { const e = document.getElementById(id); if (e) e.style.visibility = 'hidden'; }
+  });
+  for (const [name, hour, cam, look] of VIEWS) {
+    if (only && !only.includes(name)) continue;
+    await p.evaluate(([hour, cam, look]) => { const g = __game; __view = [cam, look]; g.S.hour = hour; g.S.pos.set(cam[0], .2, cam[2]); for (let i = 0; i < 30; i++) { g.S.hour = hour; g.step(.033); } }, [hour, cam, look]);
+    await p.waitForTimeout(800); await p.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name);
+  }
+  console.log('errors', JSON.stringify(errs.filter(e => !/404|ERR_FAILED/.test(e)).slice(0, 5)));
+  await b.close();
+})();

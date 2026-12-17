@@ -55,7 +55,7 @@ export function buildHills() {
     c.lerp(dry, smoothstep(.02, .12, -lap) * .5);
     const k = Math.max(smoothstep(.34, .52, p) * .85, smoothstep(.0, .1, lap) * .95) * (y > 2 ? 1 : 0);
     c.lerp(scrub, k * .35); sk[i] = k;   // the rest of the chaparral is drawn per pixel, in clumps (below)
-    c.lerp(rock, smoothstep(.86, .7, ny) * .8);
+    c.lerp(rock, smoothstep(.74, .5, ny) * .75);   // bare rock only in the steepest cuts; chaparral clings to the rest
     c.lerp(dark, smoothstep(.55, .3, fbm(x / 35 + 11, z / 35)) * .25);
     col.set([c.r, c.g, c.b], i * 3);
   }

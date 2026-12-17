@@ -19,7 +19,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;   /
 // film-style tone curve: bright skies and lights roll off softly instead of clipping
 renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 export const scene = new T.Scene();
-scene.fog = new T.Fog(0xf7c28c, 140, 560);
+scene.fog = new T.Fog(0xf7c28c, 170, 820);
 export const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1600);
 
 // ---------- layout ----------
@@ -551,7 +551,18 @@ export function buildWorld() {
     g.fillStyle = fg; g.textAlign = 'center'; g.font = '900 120px Impact, Anton, sans-serif'; g.fillText(a, 384, 190); g.font = '700 44px Archivo, sans-serif'; g.fillText(b, 384, 270);
     const t = srgb(new T.CanvasTexture(c)); mats.ads.push(std(0xffffff, { map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0 }));
   });
-  const postMat = std(0x55585e), backMat = std(0x3a3c40), postGeo = new T.BoxGeometry(.3, 3, .3), panelGeo = new T.PlaneGeometry(12, 6), backGeo = new T.BoxGeometry(12.4, 6.4, .3);
+  // the back of a rooftop billboard: a galvanised steel frame with cross-bracing and rust runs, not a dark slab
+  const backTex = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = '#6f7276'; g.fillRect(0, 0, 512, 256);
+    for (let k = 0; k < 600; k++) { const v = 95 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v + 3},.25)`; g.fillRect(Math.random() * 512, Math.random() * 256, 2 + Math.random() * 18, 1 + Math.random() * 3); }
+    g.strokeStyle = '#3e4246'; g.lineWidth = 9;
+    for (let x = 0; x <= 512; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
+    for (const y of [6, 128, 250]) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
+    g.lineWidth = 5; g.strokeStyle = '#4a4e52';
+    for (let x = 0; x < 512; x += 64) for (const [y0, y1] of [[6, 128], [128, 250]]) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x + 64, y1); g.moveTo(x + 64, y0); g.lineTo(x, y1); g.stroke(); }
+    for (let k = 0; k < 40; k++) { const x = Math.random() * 512, y = Math.random() * 200, gr = g.createLinearGradient(0, y, 0, y + 60); gr.addColorStop(0, 'rgba(120,62,30,.45)'); gr.addColorStop(1, 'rgba(120,62,30,0)'); g.fillStyle = gr; g.fillRect(x, y, 2 + Math.random() * 3, 60); }
+    const t = srgb(new T.CanvasTexture(c)); t.anisotropy = 8; return t; })();
+  const postMat = std(0x55585e), backMat = std(0xffffff, { map: backTex, roughness: .6, metalness: .45 }), postGeo = new T.BoxGeometry(.3, 3, .3), panelGeo = new T.PlaneGeometry(12, 6), backGeo = new T.BoxGeometry(12.4, 6.4, .3); const walkGeo = new T.BoxGeometry(12.4, .08, 1.1), railGeo = new T.BoxGeometry(12.4, .05, .05), lampArmGeo = new T.BoxGeometry(.12, .12, 1.4);
   let n = 0;
   for (const b of bldgs) {
     if (n >= 14 || b.top < 10 || b.top > 50 || b.w < 9 || rnd() > .35) continue;
@@ -560,6 +571,10 @@ export function buildWorld() {
     for (const px of [-4, 4]) { const p = new T.Mesh(postGeo, postMat); p.position.set(px, 1.5, 0); g.add(p); }
     const back = new T.Mesh(backGeo, backMat); back.position.set(0, 5.6, -.2); back.castShadow = true; g.add(back);
     const pan = new T.Mesh(panelGeo, mats.ads[n % mats.ads.length]); pan.position.set(0, 5.6, 0); g.add(pan);
+    // catwalk along the foot of the board, with a rail and two lamps leaning out over the face
+    const walk = new T.Mesh(walkGeo, postMat); walk.position.set(0, 2.3, .55); g.add(walk);
+    const rail = new T.Mesh(railGeo, postMat); rail.position.set(0, 3.2, 1.15); g.add(rail);
+    for (const lx of [-3.5, 3.5]) { const l = new T.Mesh(lampArmGeo, postMat); l.position.set(lx, 2.6, 1.3); l.rotation.x = -.5; g.add(l); }
     scene.add(g); n++;
   }
 

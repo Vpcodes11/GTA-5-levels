@@ -16,9 +16,12 @@ export function curtainWall(renderer, size = 1024) {
   e.fillStyle = '#000'; e.fillRect(0, 0, size, size);
   h.fillStyle = '#808080'; h.fillRect(0, 0, size, size);
   const SP = px(46), MU = px(5), TR = px(4);   // spandrel height, mullion and transom widths
+  // how busy each of the tile's four floors is at night, a fixed spread in shuffled order: with only four floors to a
+  // tile, independent rolls could leave a whole tower lit (or dark); this way about a third of the panes are lit
+  const busy = [.03, .18, .42, .72]; for (let i = 3; i > 0; i--) { const j = rnd() * (i + 1) | 0; [busy[i], busy[j]] = [busy[j], busy[i]]; }
   for (let by = 0; by < 4; by++) {
     // whole floors light up together at night: offices, a few dark floors, the odd lone light
-    const floorLit = rnd(), warm = rnd() < .35;
+    const floorLit = busy[by], warm = rnd() < .35;
     for (let bx = 0; bx < 4; bx++) {
       const X = bx * B, Y = by * B;
       // spandrel: the opaque panel in front of the floor slab, at the bottom of each floor
@@ -38,7 +41,7 @@ export function curtainWall(renderer, size = 1024) {
         const s = rnd() * w; g.beginPath(); g.moveTo(x0 + s, y0); g.lineTo(x0 + s + w * .35, y0); g.lineTo(x0 + s - w * .25, y0 + hh); g.lineTo(x0 + s - w * .6, y0 + hh); g.fill(); g.restore();
         f.fillStyle = `rgb(0,${10 + rnd() * 12 | 0},150)`; f.fillRect(x0, y0, w, hh);   // glass: very smooth, mirror-like
         // night: lit offices (cool white or warm), lights off, a few with the blinds down
-        if (rnd() < (floorLit < .45 ? .04 : floorLit < .8 ? .4 : .75)) { e.fillStyle = warm ? ['#ffd59a', '#ffe2b8'][k] : ['#dfeaff', '#f2f6ff'][k]; e.fillRect(x0 + 2, y0 + 2, w - 4, hh - 4); }
+        if (rnd() < floorLit) { e.fillStyle = warm ? ['#ffd59a', '#ffe2b8'][k] : ['#dfeaff', '#f2f6ff'][k]; e.fillRect(x0 + 2, y0 + 2, w - 4, hh - 4); }
       }
       // mullions (vertical) and transoms (horizontal): light aluminium, a little raised
       g.fillStyle = '#8a9298'; f.fillStyle = 'rgb(0,110,200)'; h.fillStyle = '#e0e0e0';

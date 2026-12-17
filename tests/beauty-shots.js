@@ -10,6 +10,7 @@ const VIEWS = [ // name, hour, camera, look-at
   ['night', 21.5, [22, 1.8, 40], [22, 5, -40]],           // a Downtown street at night
   ['noon', 12.5, [19, 2.4, 70], [24, 3, -20]],            // the same street at midday, from a player's height
   ['aerial', 11, [150, 70, 160], [0, 0, 0]],              // a low aerial over Downtown and Midtown
+  ['boardwalk', 17.5, [-34, 1.8, 117], [-12, 1, 121]],     // along the boardwalk at Rico's meeting place
 ];
 (async () => {
   const out = process.argv[2] || '.', only = process.argv[3] ? process.argv[3].split(',') : null;

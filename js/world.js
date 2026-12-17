@@ -438,7 +438,17 @@ export function buildWorld() {
   plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
   mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]);   // broad patches: no flat sheet of one colour from the air
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
-  plane(CITY.x1 - CITY.x0, 6, std(0xa47b52), (CITY.x0 + CITY.x1) / 2, 0.02, 119);
+  // the boardwalk: weathered timber planks laid across the walk (texture: 4 m of boardwalk, 26 planks)
+  { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), pw = 1024 / 26;
+    for (let i = 0; i < 26; i++) { const v = .8 + Math.random() * .3, gr = Math.random() * .35;
+      g.fillStyle = `rgb(${(172 - gr * 30) * v | 0},${(150 - gr * 8) * v | 0},${(122 + gr * 14) * v | 0})`; g.fillRect(i * pw, 0, pw, 256);   // sun-bleached: grey-brown, greyer on some boards
+      for (let k = 0; k < 14; k++) { g.fillStyle = `rgba(${Math.random() < .5 ? '60,40,25' : '210,190,160'},${.05 + Math.random() * .08})`; g.fillRect(i * pw + 2, Math.random() * 256, pw - 4, 1 + Math.random() * 30); }
+      g.fillStyle = 'rgba(25,18,12,.85)'; g.fillRect(i * pw, 0, 3, 256);                                // the gap between planks
+      g.fillStyle = 'rgba(40,40,40,.7)'; for (const y of [28, 228]) { g.fillRect(i * pw + pw * .3, y, 3, 3); g.fillRect(i * pw + pw * .65, y, 3, 3); }   // nail heads over the joists
+      if (Math.random() < .2) { g.fillStyle = 'rgba(30,22,14,.25)'; g.fillRect(i * pw, Math.random() * 200, pw, 40 + Math.random() * 60); }   // a darker, newer board end
+    }
+    const t = srgb(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set((CITY.x1 - CITY.x0) / 4, 6 / 1.5); t.anisotropy = 8;
+    plane(CITY.x1 - CITY.x0, 6, mottled(std(0xffffff, { map: t, roughness: .88 }), 14, .12, [.85, .85, .85]), (CITY.x0 + CITY.x1) / 2, 0.02, 119); }
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
   const sea = new T.Mesh(seaGeo, new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 }));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);

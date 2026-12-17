@@ -3,6 +3,7 @@
 // someone gets off), then rejoins traffic. It is an ordinary car underneath (aiCar drives it, it obeys the
 // lights and can be hijacked); only the body, length and the stops are its own.
 import { T, std, srgb } from './util.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { S } from './state.js';
 import { makeCar, cars } from './cars.js';
 import { lanePt, node } from './world.js';
@@ -18,26 +19,68 @@ const L = 10.6, W = 2.5, HL = L / 2, DWELL = 6;
 let geo = null;
 function busParts() {
   if (geo) return geo;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = '#f2efe6'; g.fillRect(0, 0, 1024, 256);
-  g.fillStyle = '#16807a'; g.fillRect(0, 150, 1024, 46); g.fillStyle = '#f0b429'; g.fillRect(0, 196, 1024, 10);
-  g.fillStyle = '#0f5f5a'; g.font = 'bold 40px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('SUNREACH TRANSIT', 600, 186);
-  const side = srgb(new T.CanvasTexture(c));
+  // the body's faces are drawn: 193 px a metre along the sides (10.6 m), the body box is 2.6 m high (y .45 to 3.05)
+  const PX = 1024 / L, PY = 512 / 2.6, cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  const glassFill = (g, x, y, w, h) => {   // tinted glass with a soft sky reflection, darker at the bottom
+    const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#8696a3'); gr.addColorStop(.3, '#46525d'); gr.addColorStop(1, '#1e262d');
+    g.fillStyle = gr; g.fillRect(x, y, w, h); g.save(); g.globalAlpha = .12; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x + w * .2, y); g.lineTo(x + w * .45, y); g.lineTo(x + w * .25, y + h); g.lineTo(x, y + h); g.fill(); g.restore();
+  };
+  // side: u runs from the front (u = 0) to the back on the right side, the other way on the left
+  const side = kerb => {
+    const [c, g] = cv(1024 * 2, 512), [f, fg] = cv(1024 * 2, 512);   // colour, finish (green: roughness)
+    g.scale(2, 1); fg.scale(2, 1);
+    g.fillStyle = '#f2efe6'; g.fillRect(0, 0, 1024, 512); fg.fillStyle = 'rgb(0,110,0)'; fg.fillRect(0, 0, 1024, 512);
+    const U = m => m * PX, V = y => (3.05 - y) * PY;                    // metres from the front / height above ground to pixels
+    // the window band, y 1.95-2.92, pillars between the panes
+    g.fillStyle = '#16191c'; g.fillRect(U(.25), V(2.95), U(10.1), V(1.92) - V(2.95));
+    for (let m = .3; m < 10.3; m += 1.28) { const w = Math.min(1.08, 10.3 - m); glassFill(g, U(m), V(2.88), U(w), V(2.0) - V(2.88)); fg.fillStyle = 'rgb(0,18,0)'; fg.fillRect(U(m), V(2.88), U(w), V(2.0) - V(2.88)); }
+    // livery: a teal band and a yellow pinstripe, the name, the fleet number
+    g.fillStyle = '#16807a'; g.fillRect(0, V(1.62), 1024, V(1.22) - V(1.62)); g.fillStyle = '#f0b429'; g.fillRect(0, V(1.22), 1024, 9);
+    g.fillStyle = '#f2efe6'; g.font = 'bold 44px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('SUNREACH TRANSIT', U(6.2), V(1.3));
+    g.fillStyle = '#2a2c30'; g.font = 'bold 26px "Archivo", sans-serif'; g.fillText('2 1 7', U(9.6), V(1.75));
+    // doors on the kerb side: front (behind the front wheel) and middle, glazed nearly to the floor
+    if (kerb) for (const [m, w] of [[.35, 1.15], [5.3, 1.25]]) {
+      g.fillStyle = '#1b1e21'; g.fillRect(U(m), V(2.95), U(w), V(.5) - V(2.95));
+      for (const k of [0, 1]) { glassFill(g, U(m + .06 + k * w / 2), V(2.88), U(w / 2 - .1), V(.62) - V(2.88)); fg.fillStyle = 'rgb(0,18,0)'; fg.fillRect(U(m + .06 + k * w / 2), V(2.88), U(w / 2 - .1), V(.62) - V(2.88)); }
+    }
+    // wheel arches, a skirt line and road grime low on the body
+    g.fillStyle = '#141516'; for (const m of [2.1, L - 2.4]) { g.beginPath(); g.arc(U(m), V(.45) + 4, .62 * PY, Math.PI, 0); g.fill(); }
+    g.fillStyle = 'rgba(40,36,30,.18)'; g.fillRect(0, V(.95), 1024, V(.45) - V(.95));
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, V(.95), 1024, 3);
+    const t = srgb(new T.CanvasTexture(c)), r = new T.CanvasTexture(f); t.anisotropy = r.anisotropy = 8; return [t, r];
+  };
+  // front: the big windscreen, the route sign above it, a grille and the plate; back: a small window, the engine grille
+  const end = front => {
+    const [c, g] = cv(512, 512), [f, fg] = cv(512, 512), U = m => m * 512 / W, V = y => (3.05 - y) * PY;
+    g.fillStyle = '#f2efe6'; g.fillRect(0, 0, 512, 512); fg.fillStyle = 'rgb(0,110,0)'; fg.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#16807a'; g.fillRect(0, V(1.62), 512, V(1.22) - V(1.62));
+    if (front) {
+      g.fillStyle = '#16191c'; g.fillRect(U(.06), V(3.0), U(2.38), V(1.25) - V(3.0)); glassFill(g, U(.12), V(2.68), U(2.26), V(1.32) - V(2.68));
+      fg.fillStyle = 'rgb(0,15,0)'; fg.fillRect(U(.12), V(2.68), U(2.26), V(1.32) - V(2.68)); g.fillStyle = '#2a2c30'; g.fillRect(U(1.24), V(2.68), 4, V(1.32) - V(2.68));
+      g.fillStyle = '#26282b'; g.fillRect(U(.5), V(.95), U(1.5), V(.62) - V(.95)); g.fillStyle = '#ddd'; g.fillRect(U(.95), V(.58), U(.6), 22);
+    } else {
+      g.fillStyle = '#16191c'; g.fillRect(U(.3), V(2.9), U(1.9), V(2.25) - V(2.9)); glassFill(g, U(.36), V(2.85), U(1.78), V(2.3) - V(2.85));
+      g.fillStyle = '#2b2d30'; for (let k = 0; k < 7; k++) g.fillRect(U(.55), V(1.05) + k * 9, U(1.4), 4);
+      g.fillStyle = '#ddd'; g.fillRect(U(.95), V(.6), U(.6), 22);
+    }
+    const t = srgb(new T.CanvasTexture(c)), r = new T.CanvasTexture(f); t.anisotropy = r.anisotropy = 8; return [t, r];
+  };
   const s = document.createElement('canvas'); s.width = 256; s.height = 64; const sg = s.getContext('2d');
   sg.fillStyle = '#111'; sg.fillRect(0, 0, 256, 64); sg.fillStyle = '#ffb22e'; sg.font = 'bold 34px monospace'; sg.textAlign = 'center'; sg.fillText('12 LOOP', 128, 44);
   const sign = srgb(new T.CanvasTexture(s));
+  const paint = ([map, rough]) => std(0xffffff, { map, roughnessMap: rough, roughness: 1, metalness: 0, envMapIntensity: 1.2 });
+  const [R, Lf, F, B] = [side(true), side(false), end(true), end(false)], roof = std(0xe6e2d8, { roughness: .55 });
   geo = {
-    body: new T.BoxGeometry(W, 2.6, L).translate(0, 1.75, 0),
-    roof: new T.BoxGeometry(W - .3, .18, L - 1.2).translate(0, 3.12, -.2),
-    glass: new T.BoxGeometry(W + .04, .95, L - 1.6).translate(0, 2.35, -.35),
-    screen: new T.BoxGeometry(W - .2, 1.2, .06).translate(0, 2.2, HL + .01),
-    sign: new T.BoxGeometry(1.4, .28, .05).translate(0, 2.92, HL + .03),
-    bump: new T.BoxGeometry(W + .04, .3, L + .1).translate(0, .55, 0),
-    lamps: new T.BoxGeometry(.3, .16, .05),
+    body: new RoundedBoxGeometry(W, 2.6, L, 3, .16).translate(0, 1.75, 0),
+    pod: new RoundedBoxGeometry(1.7, .32, 3.2, 2, .1).translate(0, 3.18, -1.2),
+    sign: new T.BoxGeometry(1.4, .24, .05).translate(0, 2.84, HL + .02),
+    bump: new RoundedBoxGeometry(W + .02, .24, .14, 2, .05),
+    mirror: new T.BoxGeometry(.08, .34, .16), arm: new T.BoxGeometry(.4, .04, .04),
+    lamps: new RoundedBoxGeometry(.26, .12, .05, 2, .02),
     tyre: new T.TorusGeometry(.36, .14, 8, 22).rotateY(Math.PI / 2),
     hub: new T.CylinderGeometry(.24, .24, .3, 12).rotateZ(Math.PI / 2),
     mats: {
-      body: std(0xffffff, { map: side, roughness: .45 }), roof: std(0xdedad0, { roughness: .6 }), glass: std(0x0d141a, { roughness: .08, metalness: .4 }),
+      body: [paint(R), paint(Lf), roof, roof, paint(F), paint(B)], roof,
       trim: std(0x2a2c30, { roughness: .6 }), sign: std(0xffffff, { map: sign, emissiveMap: sign, emissive: 0xffffff, emissiveIntensity: .8 }),
       head: std(0xfff6d8, { emissive: 0xfff2c8, emissiveIntensity: .6 }), tail: std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .5 }),
       tyre: std(0x1b1c20, { roughness: .92 }), hub: std(0xb9bec4, { metalness: .8, roughness: .3 })
@@ -52,7 +95,9 @@ export function makeBus(k) {
   // swap the car body for the bus body
   c.model?.dispose?.(); while (c.g.children.length) c.g.remove(c.g.children[0]);
   const G = busParts(), add = (gm, m, sh) => { const o = new T.Mesh(gm, m); o.castShadow = !!sh; o.receiveShadow = true; c.g.add(o); return o; };
-  c.body = add(G.body, G.mats.body, true); add(G.roof, G.mats.roof, true); add(G.glass, G.mats.glass); add(G.screen, G.mats.glass); add(G.sign, G.mats.sign); add(G.bump, G.mats.trim);
+  c.body = add(G.body, G.mats.body, true); add(G.pod, G.mats.roof, true); add(G.sign, G.mats.sign);
+  add(G.bump, G.mats.trim).position.set(0, .55, HL + .08); add(G.bump, G.mats.trim).position.set(0, .55, -HL - .08);
+  for (const sx of [-1, 1]) { add(G.arm, G.mats.trim).position.set(sx * (W / 2 + .18), 2.75, HL - .25); add(G.mirror, G.mats.trim).position.set(sx * (W / 2 + .38), 2.6, HL - .25); }
   for (const sx of [-.85, .85]) { add(G.lamps, G.mats.head).position.set(sx, .9, HL + .03); add(G.lamps, G.mats.tail).position.set(sx, 1.0, -HL - .03); }
   c.wheels = [];
   for (const sx of [-1.12, 1.12]) for (const sz of [HL - 2.1, -HL + 2.4]) {

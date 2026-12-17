@@ -10,6 +10,7 @@ import { buildStreets } from './streets.js';
 import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 import { curtainWall } from './curtainWall.js';
 import { leafy, lumpyCrown } from './foliage.js';
+import { weathered } from './weathering.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
@@ -143,7 +144,7 @@ const envCity = new T.MeshBasicMaterial({ color: 0x333333 });
 let envRT = null, envHour = -99;
 function updateEnv() {
   const d = Math.abs(S.hour - envHour), dh = Math.min(d, 24 - d); if (dh < .25 && envRT) return;
-  envHour = S.hour; envGround.material.color.copy(hemi.groundColor).multiplyScalar(.5); envCity.color.copy(skyU.hor.value).multiplyScalar(.28 + .1 * (1 - nf));
+  envHour = S.hour; envGround.material.color.copy(hemi.groundColor).multiplyScalar(.5); envCity.color.copy(skyU.hor.value).multiplyScalar(.28 + .1 * (1 - nf)).lerp(BOUNCE.clone().multiplyScalar(.5), .5 * (1 - nf));   // sunlit city round the horizon: warm bounce
   const rt = pmrem.fromScene(envScene, 0, 1, 1000); if (envRT) envRT.dispose(); envRT = rt; scene.environment = rt.texture;
 }
 // street lamps near the player cast real light at night (how many depends on the quality setting)
@@ -176,6 +177,7 @@ const KF = [[0, 0x0a1230, 0x1a2546, 0x3a4c80, 0x2c2824, .6, 0x9fb4e8, .32], [5, 
   .map(k => [k[0], ...[1, 2, 3, 4].map(i => new T.Color(k[i])), k[5], new T.Color(k[6]), k[7]]);
 export let nf = 0;
 let facadeMats = [];
+const BOUNCE = new T.Color(0xeee2d0);
 // materials that image assets can replace (see assets.js)
 export const mats = { ads: [] }, bldgs = [];
 export function applyTime() {
@@ -197,6 +199,8 @@ export function applyTime() {
   // daylight contrast: a harder sun and less fill in the middle of the day, so shadows read dark and crisp
   const day = clamp(sunDir.y * 3, 0, 1) * (1 - nf);
   sun.intensity *= 1 + .3 * day; hemi.intensity *= 1 - .18 * day;
+  // shade in a sunlit city is lit by warm bounce off walls and pavement as much as by the blue sky: keep it near neutral
+  hemi.color.lerp(BOUNCE, .45 * day); hemi.intensity *= 1 + .12 * day;
   updateEnv(); scene.environmentIntensity = .75 - nf * .3 - .1 * day;
   renderer.toneMappingExposure = .9 + nf * .2 - .05 * day;
   if (shopGlowMat) shopGlowMat.opacity = nf * .9;
@@ -427,7 +431,7 @@ function detailBuildings(roofMat, fr) {
 export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
   plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
-  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
+  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
   plane(CITY.x1 - CITY.x0, 6, std(0xa47b52), (CITY.x0 + CITY.x1) / 2, 0.02, 119);
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
   const sea = new T.Mesh(seaGeo, new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 }));
@@ -447,7 +451,7 @@ export function buildWorld() {
   // tinted coated glass: blue-grey, sea green, bronze and silver
   const glassMats = [0x9db4c6, 0x92b4ac, 0xc2aa84, 0xaab2bc].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, normalMap: nmG, normalScale: new T.Vector2(.8, .8), envMapIntensity: 1.7, ...fin(rmG) }));
   facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
-  for (const m of wallMats) addInteriors(m); for (const m of glassMats) { addInteriors(m, true); skyGlass(m); }   // rooms behind the windows
+  for (const m of wallMats) { addInteriors(m); weathered(m); } for (const m of glassMats) { addInteriors(m, true); skyGlass(m); }   // rooms behind the windows
   const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
   function building(x, z, w, d, h, glass, base = 0.18) {
     const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, su = [d, d, 0, 0, w, w];

@@ -9,6 +9,7 @@ import { T } from './util.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { scene, bldgs, blocks, parks, HB, P } from './world.js';
 import { Q, onQuality } from './quality.js';
+import { weathered } from './weathering.js';
 import { BLOCKS as OM_ROW } from './oldMissionFacades.js';
 
 const RANGE = { low: 0, medium: 90, high: 150, ultra: 240 };
@@ -36,7 +37,7 @@ async function load() {
   try {
     const { scene: root } = await new GLTFLoader().loadAsync(new URL('../assets/oldmission/facade-kit.glb', import.meta.url).href);
     root.updateMatrixWorld(true);
-    root.traverse(m => { if (!m.isMesh || m.material.userData.done) return; const mt = m.material; mt.userData.done = true; if (/plaster/.test(mt.name) && mt.map) mt.map = greyPlaster(mt.map); else if (/trim/.test(mt.name)) mt.color.setScalar(1.3); });
+    root.traverse(m => { if (!m.isMesh || m.material.userData.done) return; const mt = m.material; mt.userData.done = true; if (/plaster/.test(mt.name) && mt.map) { mt.map = greyPlaster(mt.map); weathered(mt, .8); } else if (/trim/.test(mt.name)) mt.color.setScalar(1.3); });
     const pc = n => piece(root, n);
     W = { win: pc('wall_window_centered_small_01'), win2: pc('wall_window_centered_double_01'), plain: pc('wall_standard_standard_01') };
     I = { win: pc('window_centered_small_01'), win2: pc('window_centered_double_01') };

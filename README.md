@@ -105,6 +105,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/main.js` | Start-up, input, player movement, camera, game loop |
 | `js/world.js` | City layout, roads, buildings, sky, day/night, collisions |
 | `js/curtainWall.js` | The towers' curtain wall, drawn at start-up: floors of glass bays with spandrel panels and aluminium mullions, panes that differ a little in tint, a normal map, and night lights where whole floors of offices come on together |
+| `js/weathering.js` | Weathering for painted facades and the facade kit's plaster: duller paint than the chip, broad sun-fading, rain streaks down from the ledges, and dirt at the foot of each wall, in world space so no two walls match |
 | `js/foliage.js` | `leafy()`: a world-space leaf pattern for tree crowns, palms and hedges (clumps, dark gaps, sun-bleached tips, a bumpy normal); `lumpyCrown()`: smooth, lumpy tree crowns instead of faceted balls |
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |

@@ -8,6 +8,8 @@ const VIEWS = [ // name, hour, camera, look-at
   ['hills', 14, [60, 6, -120], [120, 40, -330]],          // north towards the hills
   ['oldmission', 17.8, [-100, 2.2, 112], [-140, 4, 86]],  // the Old Mission corner
   ['night', 21.5, [22, 1.8, 40], [22, 5, -40]],           // a Downtown street at night
+  ['noon', 12.5, [19, 2.4, 70], [24, 3, -20]],            // the same street at midday, from a player's height
+  ['aerial', 11, [150, 70, 160], [0, 0, 0]],              // a low aerial over Downtown and Midtown
 ];
 (async () => {
   const out = process.argv[2] || '.', only = process.argv[3] ? process.argv[3].split(',') : null;

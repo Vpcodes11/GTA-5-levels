@@ -42,3 +42,29 @@ export function weathered(m, amount = 1) {
   m.needsUpdate = true;
   return m;
 }
+
+// Large-scale mottling for big flat ground (beach sand, dry fields): a repeating photo texture reads as one flat
+// colour from any height, real ground never does. Broad patches, lighter and darker, slightly shifted in hue, in
+// world space. scale: metres per patch; amount: how strong; tint: the colour the darker patches lean towards.
+export function mottled(m, scale = 30, amount = .18, tint = [.85, .8, .7]) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev && prev(sh, r);
+    sh.vertexShader = 'varying vec3 vMtPos;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 wp = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        wp = instanceMatrix * wp;
+        #endif
+        vMtPos = (modelMatrix * wp).xyz; }`);
+    sh.fragmentShader = 'varying vec3 vMtPos;\n' + GLSL.replace(/varying vec3 vWtPos; varying vec3 vWtN;\n/, '') + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 w = vMtPos.xz / ${scale.toFixed(1)};
+        float n = wtN(w) * .55 + wtN(w * 2.7 + 5.0) * .3 + wtN(w * 8.1 + 9.0) * .15;
+        float k = (n - .5) * 2.0 * ${amount.toFixed(3)};
+        diffuseColor.rgb *= 1.0 + k;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(${tint.map(v => v.toFixed(3)).join(', ')}), smoothstep(.45, .2, n) * ${(amount * 2.5).toFixed(3)}); }`);
+  };
+  const key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+  m.customProgramCacheKey = () => key() + 'mt' + scale + amount;
+  m.needsUpdate = true;
+  return m;
+}

@@ -10,7 +10,7 @@ import { buildStreets } from './streets.js';
 import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 import { curtainWall } from './curtainWall.js';
 import { leafy, lumpyCrown } from './foliage.js';
-import { weathered } from './weathering.js';
+import { weathered, mottled } from './weathering.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, QS().pr));
@@ -436,6 +436,7 @@ function detailBuildings(roofMat, fr) {
 export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
   plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
+  mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]);   // broad patches: no flat sheet of one colour from the air
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
   plane(CITY.x1 - CITY.x0, 6, std(0xa47b52), (CITY.x0 + CITY.x1) / 2, 0.02, 119);
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
@@ -457,7 +458,7 @@ export function buildWorld() {
   const glassMats = [0x9db4c6, 0x92b4ac, 0xc2aa84, 0xaab2bc].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, normalMap: nmG, normalScale: new T.Vector2(.8, .8), envMapIntensity: 2.6, ...fin(rmG) }));
   facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
   for (const m of wallMats) { addInteriors(m); weathered(m); } for (const m of glassMats) { addInteriors(m, true); skyGlass(m); }   // rooms behind the windows
-  const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
+  const roofMat = mottled(std(0x8c8780), 4.5, .14, [.8, .78, .74]), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);
   function building(x, z, w, d, h, glass, base = 0.18) {
     const g = new T.BoxGeometry(w, h, d), uv = g.attributes.uv, su = [d, d, 0, 0, w, w];
     for (let f = 0; f < 6; f++) { const sx = Math.max(1, Math.round(su[f] / 4)) / 4, sy = Math.max(1, Math.round(h / 4)) / 4; for (let v = 0; v < 4; v++) { const k = f * 4 + v; uv.setXY(k, uv.getX(k) * sx, uv.getY(k) * sy); } }

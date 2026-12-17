@@ -117,18 +117,40 @@ export function buildHills() {
   // a row of four windows with frames between them; the lit/unlit colour comes per house
   const wc = document.createElement('canvas'); wc.width = 128; wc.height = 32; const wg = wc.getContext('2d'); for (let k = 0; k < 4; k++) { wg.fillStyle = '#fff'; wg.fillRect(6 + k * 31, 5, 22, 22); wg.fillStyle = 'rgba(0,0,0,.35)'; wg.fillRect(16 + k * 31, 5, 2, 22); }
   const wtex = srgb(new T.CanvasTexture(wc));
+  // terracotta hip roofs (a four-sided cone turned square to the walls) and pools on the downhill side
+  const roofGeo = new T.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, .5, 0), poolGeo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const rm = new T.InstancedMesh(roofGeo, std(0xffffff, { roughness: .75 }), homes.length * 2), pm = new T.InstancedMesh(poolGeo, std(0x2fa3c4, { roughness: .08, metalness: .1, envMapIntensity: 1.4 }), homes.length);
+  const deckM = new T.InstancedMesh(poolGeo, std(0xd9cdb6, { roughness: .85 }), homes.length);
+  let rn = 0, pn = 0;
   const hm = new T.InstancedMesh(houseGeo, std(0xffffff, { roughness: .8 }), homes.length * 2), wm = new T.InstancedMesh(winGeo, winMat = new T.MeshBasicMaterial({ color: 0x2a2c30, map: wtex, alphaTest: .5 }), homes.length * 2);
   let n = 0, wn = 0;
   for (const [x, y, z, ry] of homes) {
-    const w = FR(12, 22), d = FR(9, 15), h = FR(4.5, 7.5), tint = [[.95, .93, .88], [.92, .86, .76], [.86, .62, .5], [.8, .82, .8]][Math.floor(fr() * 4)];
+    const w = FR(12, 22), d = FR(9, 15), h = FR(4.5, 7.5), tint = [[.95, .93, .88], [.92, .86, .76], [.86, .62, .5], [.8, .82, .8], [.93, .84, .66], [.7, .66, .6]][Math.floor(fr() * 6)], tiled = fr() < .62;
     const parts = [[0, 0, 0, w, h, d], [FR(-w / 3, w / 3), h, FR(-1.5, 1.5), w * FR(.45, .65), h * .75, d * .8]];
     for (const [ox, oy, oz, pw, ph, pd] of parts) {
       o.position.set(x + Math.cos(ry) * ox + Math.sin(ry) * oz, y - .5 + oy, z - Math.sin(ry) * ox + Math.cos(ry) * oz); o.rotation.set(0, ry, 0); o.scale.set(pw, ph, pd); o.updateMatrix(); hm.setMatrixAt(n, o.matrix); ic.setRGB(...tint, T.SRGBColorSpace); hm.setColorAt(n++, ic);
+      if (tiled) { const top = o.position.y + ph; o.position.y = top; o.scale.set(pw * 1.08, Math.min(pw, pd) * .32, pd * 1.1); o.updateMatrix(); rm.setMatrixAt(rn, o.matrix);
+        const v = FR(.8, 1.05); ic.setRGB(.72 * v, .36 * v, .24 * v, T.SRGBColorSpace); rm.setColorAt(rn++, ic); o.position.y = top - ph; }
       const fx = Math.sin(ry), fz = Math.cos(ry);
       o.position.set(o.position.x + fx * (pd / 2 + .05), y - .5 + oy + ph * .55, o.position.z + fz * (pd / 2 + .05)); o.scale.set(pw * .8, ph * .32, 1); o.updateMatrix(); wm.setMatrixAt(wn, o.matrix);
       const lit = fr() < .65; ic.setRGB(lit ? 1 : .03, lit ? .72 : .035, lit ? .4 : .04); wm.setColorAt(wn++, ic);
     }
   }
+  // pools: a terrace and a pool on the downhill side of about half the houses
+  for (const [x, y, z, ry] of homes) { if (fr() > .5) continue; const fx = Math.sin(ry), fz = Math.cos(ry), dd = FR(9, 12), px = x + fx * dd, pz = z + fz * dd;
+    o.rotation.set(0, ry, 0); o.position.set(px, y - .35, pz); o.scale.set(FR(9, 13), 1, FR(5, 7)); o.updateMatrix(); deckM.setMatrixAt(pn, o.matrix);
+    o.position.y += .03; o.scale.set(o.scale.x * .6, 1, o.scale.z * .55); o.updateMatrix(); pm.setMatrixAt(pn++, o.matrix); }
+  // gardens: a few broad trees round each house, and the odd tall, narrow cypress
+  const garden = [];
+  for (const [x, , z, ry] of homes) for (let k = 0, m = 3 + (fr() * 3 | 0); k < m; k++) {
+    const a = ry + Math.PI * .35 + fr() * Math.PI * 1.3, r = FR(10, 17), gx = x + Math.sin(a) * r, gz = z + Math.cos(a) * r;
+    garden.push([gx, hillH(gx, gz) - .6, gz, fr() < .25]);
+  }
+  inst(garden, treeGeo, std(0xffffff, { roughness: .9 }), ([x, y, z, tall]) => {
+    const s = tall ? FR(1.1, 1.5) : FR(2.4, 3.8); o.position.set(x, y + (tall ? s * 3.2 : s * .5), z);
+    o.scale.set(s * (tall ? 1 : FR(1.1, 1.4)), tall ? s * 3.6 : s * FR(.6, .8), s * (tall ? 1 : FR(1.1, 1.4))); o.rotation.set(0, FR(0, 6.3), 0);
+    ic.setRGB(FR(.13, .2), FR(.22, .3), FR(.09, .14), T.SRGBColorSpace); });
+  rm.count = rn; pm.count = deckM.count = pn; rm.frustumCulled = pm.frustumCulled = deckM.frustumCulled = false; rm.receiveShadow = deckM.receiveShadow = true; scene.add(rm, pm, deckM);
   hm.count = n; wm.count = wn; hm.frustumCulled = wm.frustumCulled = false; hm.receiveShadow = true; scene.add(hm, wm);
 
   // ---- the sign: SUNREACH BAY on a slope north of downtown, facing the city

@@ -35,14 +35,18 @@ vec3 room(vec2 o, vec3 d, vec3 seed, float lit, float tower) {
       if (abs(fx - .3 - r2 * .4) < .1 && abs(fy - .62) < .08) c = mix(vec3(.85, .65, .35), vec3(.25, .45, .55), r1);   // a picture
     }
   } else if (t == tw.y) c = d.y > 0.0 ? wallC * 1.08 : floorC * (.8 + .2 * fract(h.x * 3.0));   // ceiling / floor
-  else c = wallC * .78;                                     // side walls
+  else c = wallC * mix(.78, .55, uNight);                                     // side walls
   float depth = clamp(t * d.z / D, 0.0, 1.0);
   // light: by day, what comes through the window (falling off inside); at night, a warm ceiling light or nothing
   vec3 day = c * mix(.42, .16, depth) * (tower > .5 ? .55 : 1.0);
-  vec3 lamp = vec3(1.0, .78, .5) * (tower > .5 ? vec3(.85, .95, 1.1) : vec3(1.0));
-  float pool = 1.0 - .55 * length(vec2(h.x - .5, h.z / D - .5));
+  vec3 lamp = tower > .5 ? vec3(1.0, .88, .7) : vec3(1.0, .74, .45);   // offices: warm-white panels; homes: tungsten
+  float zr = h.z / D, pool = 1.0 - .6 * length(vec2(h.x - .5, zr - .45));
   lit *= step(ih(seed + 9.2), tower > .5 ? .55 : .8);   // not every window the night map marks is a lit room
-  vec3 night = c * lamp * mix(.04, (tower > .5 ? .75 : .95) * pool, lit) * (t == tw.y && d.y > 0.0 ? 1.2 : 1.0);
+  // light falls off from the ceiling down, and the fittings themselves glow: rows of panels in offices, one shade at home
+  float fall = mix(.45, 1.0, clamp(h.y, 0.0, 1.0)), fit = 0.0;
+  if (t == tw.y && d.y > 0.0) fit = tower > .5 ? step(.78, fract(zr * 3.0 + .1)) * step(.12, fract(h.x * 2.0)) * step(fract(h.x * 2.0), .88)
+                                              : smoothstep(.12, .06, length(vec2(h.x - .5, zr - .45)));
+  vec3 night = (c * mix(.035, (tower > .5 ? .34 : .5) * pool * fall, lit) + lamp * fit * lit * 1.6) * lamp;
   return mix(day, night, uNight);
 }
 `;
@@ -74,17 +78,17 @@ export function addInteriors(m, tower = false) {
         vec3 inside = room(o, d, seed, lit, ${tower ? '1.0' : '0.0'});
         #ifdef USE_EMISSIVEMAP
         // lit rooms at night take the colour of their light (warm lamps, cool office tubes) and differ in brightness
-        { float on = lit * uNight; vec3 hue = emissiveColor.rgb / max(max(emissiveColor.r, emissiveColor.g), max(emissiveColor.b, .01));
-          inside *= mix(vec3(1.0), pow(hue, vec3(2.5)) * mix(.9, 2.1, ih(seed + 11.3)), on); }
+        { float on = lit * uNight; vec3 hue = mix(emissiveColor.rgb / max(max(emissiveColor.r, emissiveColor.g), max(emissiveColor.b, .01)), vec3(1.0, .82, .6), .45);
+          inside *= mix(vec3(1.0), pow(hue, vec3(1.5)) * mix(.7, 1.5, ih(seed + 11.3)), on); }
         #endif
         // some rooms have their blinds down: slats on the glass, catching the light from inside at night (dark when the office is)
-        if (ih(seed + 3.3) > .72) { float sl = step(.5, fract(o.y * 26.0)); vec3 bl = mix(vec3(.78, .76, .7) * mix(.5, mix(.03, 1.0, lit), uNight), inside, .35); inside = mix(inside, bl, (.75 + .25 * sl) * step(1.0 - ih(seed + 5.1) * .7, 1.0 - o.y)); }
+        if (ih(seed + 3.3) > .72) { float sl = step(.5, fract(o.y * 26.0)); vec3 bl = mix(mix(vec3(.78, .76, .7) * .5, vec3(.9, .72, .5) * mix(.03, .55, lit), uNight), inside, .35); inside = mix(inside, bl, (.75 + .25 * sl) * step(1.0 - ih(seed + 5.1) * .7, 1.0 - o.y)); }
         // glass: reflection at grazing angles, the room straight on
         float fres = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);
         float see = (1.0 - fres) * ${tower ? 'mix(.3 * mix(1.0, .35, smoothstep(60.0, 220.0, length(vIwPos - cameraPosition))), .9, uNight)' : '.9'};   // tinted office glass: by day mostly reflection, more so from afar
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .35, see);
-        totalEmissiveRadiance = mix(totalEmissiveRadiance, inside, see);
-      }
+        totalEmissiveRadiance = mix(totalEmissiveRadiance * mix(1.0, .25, uNight), inside, see);   // at a slant the glass mostly reflects: only a little of the flat night glow comes through
+      }${tower ? ' else totalEmissiveRadiance *= mix(1.0, .15, uNight);' : ''}
     }
     #endif
   }`);

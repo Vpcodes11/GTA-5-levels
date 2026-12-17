@@ -192,7 +192,7 @@ export function applyTime() {
   nf = hour < 5.5 || hour > 20.5 ? 1 : hour < 7 ? (7 - hour) / 1.5 : hour > 18.5 ? (hour - 18.5) / 2 : 0;
   skyU.night.value = nf;
   for (const m of facadeMats) m.emissiveIntensity = nf * .5;
-  for (const m of mats.glass || []) m.envMapIntensity = 1.7 - nf * 1.35;   // dark glass at night: the lit offices show, not the street in the panes
+  for (const m of mats.glass || []) m.envMapIntensity = 2.6 - nf * 2.25;   // dark glass at night: the lit offices show, not the street in the panes
   interiorU.uNight.value = nf;
   hillsTime(nf, performance.now() / 1000);
   districtMats.house.emissiveIntensity = nf * .9;
@@ -225,7 +225,8 @@ function plane(w, d, mat, x, y, z) { const m = new T.Mesh(new T.PlaneGeometry(w,
 
 // Far towers reflect the sky over downtown, not the street. The reflection probe sits at the player, so seen from a
 // distance (above the low roofs) a tower's glass would mirror the ground round the player and turn near black. Past
-// ~50 m the reflection is bent upward, toward the sky the real glass would see over the lower blocks.
+// ~50 m the reflection is bent upward, toward the sky the real glass would see over the lower blocks (above the
+// ring of stand-in city blocks round the horizon of the sky light map).
 function skyGlass(m) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -233,7 +234,11 @@ function skyGlass(m) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace(
       'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
       `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
-      reflectVec = normalize( vec3( reflectVec.x, mix( reflectVec.y, abs( reflectVec.y ) * .7 + .12, smoothstep( 50., 220., length( vViewPosition ) ) ), reflectVec.z ) );`));
+      reflectVec = normalize( vec3( reflectVec.x, mix( reflectVec.y, abs( reflectVec.y ) * .6 + .3, smoothstep( 50., 220., length( vViewPosition ) ) ), reflectVec.z ) );`))
+      // from afar a curtain wall's panes, frames and spandrels blur together into a soft sheen: less mirror, more
+      // of the sunlit tint (up close the glass stays sharp and mirror-like)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+      { float farG = smoothstep( 40., 160., length( vViewPosition ) ); metalnessFactor *= 1. - .75 * farG; roughnessFactor = mix( roughnessFactor, .42, farG ); }`);
   };
 }
 function facade(glass) {
@@ -449,7 +454,7 @@ export function buildWorld() {
   const fin = rm => ({ roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1 });
   const wallMats = [0xf1e3c8, 0xe9b48f, 0xf2c6c2, 0xcfe3d4, 0xfaf6ee, 0xd9d4cc, 0xe8d08f].map(c => std(c, { map: texW, emissiveMap: emW, emissive: 0xffffff, emissiveIntensity: 0, ...fin(rmW) }));
   // tinted coated glass: blue-grey, sea green, bronze and silver
-  const glassMats = [0x9db4c6, 0x92b4ac, 0xc2aa84, 0xaab2bc].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, normalMap: nmG, normalScale: new T.Vector2(.8, .8), envMapIntensity: 1.7, ...fin(rmG) }));
+  const glassMats = [0x9db4c6, 0x92b4ac, 0xc2aa84, 0xaab2bc].map(c => std(c, { map: texG, emissiveMap: emG, emissive: 0xffffff, emissiveIntensity: 0, normalMap: nmG, normalScale: new T.Vector2(.8, .8), envMapIntensity: 2.6, ...fin(rmG) }));
   facadeMats = wallMats.concat(glassMats); mats.wall = wallMats; mats.glass = glassMats;
   for (const m of wallMats) { addInteriors(m); weathered(m); } for (const m of glassMats) { addInteriors(m, true); skyGlass(m); }   // rooms behind the windows
   const roofMat = std(0x8c8780), walkMat = mats.walk = std(0xbdb6aa), grassMat = mats.park = std(0x7fa055);

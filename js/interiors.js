@@ -72,6 +72,11 @@ export function addInteriors(m, tower = false) {
         #endif
         vec3 seed = vec3(cell, floor(dot(vIwPos, N) * .37))${tower ? ' + vec3(floor(fract(c4.x) * 2.0) * 17.0)' : ''};
         vec3 inside = room(o, d, seed, lit, ${tower ? '1.0' : '0.0'});
+        #ifdef USE_EMISSIVEMAP
+        // lit rooms at night take the colour of their light (warm lamps, cool office tubes) and differ in brightness
+        { float on = lit * uNight; vec3 hue = emissiveColor.rgb / max(max(emissiveColor.r, emissiveColor.g), max(emissiveColor.b, .01));
+          inside *= mix(vec3(1.0), pow(hue, vec3(2.5)) * mix(.9, 2.1, ih(seed + 11.3)), on); }
+        #endif
         // some rooms have their blinds down: slats on the glass, catching the light from inside at night (dark when the office is)
         if (ih(seed + 3.3) > .72) { float sl = step(.5, fract(o.y * 26.0)); vec3 bl = mix(vec3(.78, .76, .7) * mix(.5, mix(.03, 1.0, lit), uNight), inside, .35); inside = mix(inside, bl, (.75 + .25 * sl) * step(1.0 - ih(seed + 5.1) * .7, 1.0 - o.y)); }
         // glass: reflection at grazing angles, the room straight on

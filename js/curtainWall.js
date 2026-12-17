@@ -39,7 +39,7 @@ export function curtainWall(renderer, size = 1024) {
         // a faint diagonal sheen, different on every pane
         g.save(); g.beginPath(); g.rect(x0, y0, w, hh); g.clip(); g.globalAlpha = .05 + rnd() * .06; g.fillStyle = '#fff';
         const s = rnd() * w; g.beginPath(); g.moveTo(x0 + s, y0); g.lineTo(x0 + s + w * .35, y0); g.lineTo(x0 + s - w * .25, y0 + hh); g.lineTo(x0 + s - w * .6, y0 + hh); g.fill(); g.restore();
-        f.fillStyle = `rgb(0,${10 + rnd() * 12 | 0},150)`; f.fillRect(x0, y0, w, hh);   // glass: very smooth, mirror-like
+        f.fillStyle = `rgb(0,${10 + rnd() * 12 | 0},80)`; f.fillRect(x0, y0, w, hh);   // glass: very smooth, mirror-like
         // night: lit offices (cool white or warm), lights off, a few with the blinds down
         if (rnd() < floorLit) { e.fillStyle = warm ? ['#ffd59a', '#ffe2b8'][k] : ['#dfeaff', '#f2f6ff'][k]; e.fillRect(x0 + 2, y0 + 2, w - 4, hh - 4); }
       }

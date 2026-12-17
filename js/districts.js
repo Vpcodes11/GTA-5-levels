@@ -281,7 +281,7 @@ export function makeDistricts(ctx) {
   // Shop awnings on the street faces of low buildings, and water tanks on some roofs.
   function dressBuilding(b) {
     const g = group(), bx = Math.round(b.x / 44) * 44, bz = Math.round(b.z / 44) * 44, base = b.top - b.h;
-    if (base < 1 && b.h < 45 && rnd() < .6) {
+    if (base < 1 && b.h < 45 && rnd() < .6 && !b.glass) {   // not on glass office blocks: a thin slab on a curtain wall reads as a floating bar
       const fx = b.x >= bx ? 1 : -1, fz = b.z >= bz ? 1 : -1, col = pick(AWN);
       put(g, 'awning', M_.awning, b.x + fx * (b.w / 2 + .7), 3.4, b.z, 1.4, .14, b.d * .7, col);
       put(g, 'awning', M_.awning, b.x, 3.4, b.z + fz * (b.d / 2 + .7), b.w * .7, .14, 1.4, col);

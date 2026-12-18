@@ -49,7 +49,7 @@ export function skidTick(c, dt) {
   k.smoke += dt * c.slip * 26;
   while (k.smoke > 1) {
     k.smoke--; wheel(c, R(0, 1) < .5 ? 1 : -1, wp);
-    emit(wp[0] + R(-.2, .2), .35, wp[1] + R(-.2, .2), 0xd8d8d4, R(.5, .9), R(.9, 1.6), R(-.6, .6), R(.4, 1.2), R(-.6, .6), 2.6);
+    emit(wp[0] + R(-.2, .2), .35, wp[1] + R(-.2, .2), 0xd8d8d4, R(.5, .9), R(.9, 1.6), R(-.6, .6), R(.4, 1.2), R(-.6, .6), 2.6, .4);   // thin tyre smoke, not white balls
   }
 }
 export function skidsFrame(dt) { time += dt; uTime.value = time; }

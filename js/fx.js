@@ -7,7 +7,7 @@ let tracers = [], flash, boom;
 const BOOM = 900; // explosion flash, in physical light units
 function dot(color) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.35, 'rgba(255,255,255,.62)'); gr.addColorStop(.7, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');   // soft-edged
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return srgb(new T.CanvasTexture(c));
 }
 export function initFx() {
@@ -25,10 +25,10 @@ export function initFx() {
   boom = new T.PointLight(0xff8a30, 0, 40, 2); scene.add(boom);
 }
 let pi = 0;
-export function emit(x, y, z, color, size, life, vx = 0, vy = 0, vz = 0, grow = 1) {
+export function emit(x, y, z, color, size, life, vx = 0, vy = 0, vz = 0, grow = 1, alpha = 1) {
   const p = parts[pi = (pi + 1) % parts.length];
-  p.s.position.set(x, y, z); p.s.material.color.setHex(color); p.s.material.opacity = 1; p.s.scale.setScalar(size); p.s.visible = true;
-  p.life = p.max = life; p.v.set(vx, vy, vz); p.grow = grow; p.size = size;
+  p.s.position.set(x, y, z); p.s.material.color.setHex(color); p.s.material.opacity = alpha; p.s.scale.setScalar(size); p.s.visible = true;
+  p.life = p.max = life; p.v.set(vx, vy, vz); p.grow = grow; p.size = size; p.a = alpha;
 }
 export const smoke = (x, y, z, dark) => emit(x + R(-.3, .3), y, z + R(-.3, .3), dark ? 0x2a2a2a : 0x8a8a8a, R(.6, 1), R(1.2, 2), R(-.3, .3), R(1.2, 2.2), R(-.3, .3), 2.2);
 export function blood(x, y, z) { for (let i = 0; i < 6; i++) emit(x, y, z, 0x9a1010, R(.15, .3), R(.3, .6), R(-2, 2), R(0, 3), R(-2, 2), .5); }
@@ -49,7 +49,7 @@ export function fxTick(dt) {
     if (p.life <= 0) continue;
     p.life -= dt; if (p.life <= 0) { p.s.visible = false; continue; }
     p.s.position.addScaledVector(p.v, dt); p.v.y -= p.grow < 1 ? 9 * dt : 0; p.v.multiplyScalar(1 - dt * 1.5);
-    const f = p.life / p.max; p.s.material.opacity = f; p.s.scale.setScalar(p.size * (1 + (1 - f) * p.grow));
+    const f = p.life / p.max; p.s.material.opacity = f * p.a; p.s.scale.setScalar(p.size * (1 + (1 - f) * p.grow));
   }
   for (const t of tracers) if (t.life > 0 && (t.life -= dt) <= 0) t.l.visible = false;
   if (flash.visible && (flash.life -= dt) <= 0) flash.visible = false;

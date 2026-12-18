@@ -56,6 +56,13 @@ function build(q) {
     ao = new GTAOPass(scene, camera, w, h);
     ao.updateGtaoMaterial({ radius: .6, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12, distanceFallOff: 1 });
     ao.updatePdMaterial({ samples: 12, radius: 6 });
+    // the pass draws the scene's normals and depth with one solid material, which turns every smoke puff and other
+    // sprite into an opaque square and every see-through decal into a surface: they cast dark, square shadows of
+    // occlusion. Leave out sprites and anything transparent that does not write depth, as it does lines and points.
+    { const hide = ao._overrideVisibility.bind(ao);
+      ao._overrideVisibility = function () { hide(); const cache = this._visibilityCache;
+        this.scene.traverseVisible(o => { const m = o.material; if (o.isSprite || (m && !Array.isArray(m) && m.transparent && !m.depthWrite)) cache.push(o); });
+        for (let i = 0; i < cache.length; i++) cache[i].visible = false; }; }
     ao.blendIntensity = .85; composer.addPass(ao);
   }
   bloom = null;

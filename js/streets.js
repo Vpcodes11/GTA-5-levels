@@ -98,7 +98,7 @@ export function buildStreets({ scene, blocks, addBox, nodes, HB }) {
   // ---------- kerbs and gutters on every block ----------
   const kerbs = [], gutters = [];
   for (const b of blocks) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const ry = nx ? Math.PI / 2 : 0;
+    const ry = nx ? 0 : Math.PI / 2;   // the kerb runs along the block's edge: north-south on the east and west sides
     kerbs.push([b.cx + nx * (HB - .16), .1, b.cz + nz * (HB - .16), ry, 1, 1]);
     gutters.push([b.cx + nx * (HB + .3), .004, b.cz + nz * (HB + .3), ry, 1, 1]);
   }

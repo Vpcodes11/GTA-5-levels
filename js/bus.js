@@ -36,7 +36,7 @@ function busParts() {
     for (let m = .3; m < 10.3; m += 1.28) { const w = Math.min(1.08, 10.3 - m); glassFill(g, U(m), V(2.88), U(w), V(2.0) - V(2.88)); fg.fillStyle = 'rgb(0,18,0)'; fg.fillRect(U(m), V(2.88), U(w), V(2.0) - V(2.88)); }
     // livery: a teal band and a yellow pinstripe, the name, the fleet number
     g.fillStyle = '#16807a'; g.fillRect(0, V(1.62), 1024, V(1.22) - V(1.62)); g.fillStyle = '#f0b429'; g.fillRect(0, V(1.22), 1024, 9);
-    g.fillStyle = '#f2efe6'; g.font = 'bold 44px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('SUNREACH TRANSIT', U(6.2), V(1.3));
+    g.fillStyle = '#f2efe6'; g.font = 'bold 44px "Archivo", sans-serif'; g.textAlign = 'center'; g.fillText('SUNREACH TRANSIT', U(3.4), V(1.3));   // between the doors
     g.fillStyle = '#2a2c30'; g.font = 'bold 26px "Archivo", sans-serif'; g.fillText('2 1 7', U(9.6), V(1.75));
     // doors on the kerb side: front (behind the front wheel) and middle, glazed nearly to the floor
     if (kerb) for (const [m, w] of [[.35, 1.15], [5.3, 1.25]]) {

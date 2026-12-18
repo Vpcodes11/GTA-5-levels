@@ -13,7 +13,9 @@ float lfN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
              mix(mix(lfH(i + vec3(0, 0, 1)), lfH(i + vec3(1, 0, 1)), f.x), mix(lfH(i + vec3(0, 1, 1)), lfH(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 `;
 // scale: leaf clumps per metre; tips: how much the outer leaves are bleached by the sun
-export function leafy(m, scale = 2.4, tips = .5) {
+// contrast: how dark the gaps between clumps are (1: deep crowns; less for a clipped hedge); ground: darken the
+// lowest metre, which the leaves above keep in shade (hedges)
+export function leafy(m, scale = 2.4, tips = .5, { contrast = 1, ground = 0 } = {}) {
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     prev && prev(sh, r);
@@ -26,8 +28,11 @@ export function leafy(m, scale = 2.4, tips = .5) {
     sh.fragmentShader = NOISE + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
       float lf1 = lfN(vLfPos * ${scale.toFixed(2)}), lf2 = lfN(vLfPos * ${(scale * 3.3).toFixed(2)} + 7.0), lf3 = lfN(vLfPos * ${(scale * .35).toFixed(2)} + 3.0);
+      { float fw = length(fwidth(vLfPos));   // leaf detail smaller than a pixel turns to sparkle: fade it out with distance
+        lf2 = mix(.5, lf2, 1.0 - smoothstep(.15, .45, fw * ${(scale * 3.3).toFixed(2)})); lf1 = mix(.5, lf1, 1.0 - smoothstep(.2, .6, fw * ${scale.toFixed(2)})); }
       float leaf = lf1 * .55 + lf2 * .45;
-      diffuseColor.rgb *= mix(.38, 1.22, smoothstep(.2, .85, leaf)) * mix(.85, 1.12, lf3);
+      diffuseColor.rgb *= mix(${(1 - .62 * contrast).toFixed(3)}, ${(1 + .22 * contrast).toFixed(3)}, smoothstep(.2, .85, leaf)) * mix(.85, 1.12, lf3);
+      ${ground ? `diffuseColor.rgb *= mix(${(1 - ground).toFixed(2)}, 1.0, smoothstep(.15, 1.1, vLfPos.y));` : ''}
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.25, 1.18, .62), smoothstep(.72, .95, lf2) * ${tips.toFixed(2)});`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       normal = normalize(normal + (vec3(lf2, lf1, lf2 * lf1) - .45) * .9);`)
@@ -35,7 +40,7 @@ export function leafy(m, scale = 2.4, tips = .5) {
       roughnessFactor = mix(roughnessFactor, .62, smoothstep(.75, .95, lf2));`);   // the odd glossy leaf catching the sun
   };
   const key = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
-  m.customProgramCacheKey = () => key() + 'leafy' + scale + tips;
+  m.customProgramCacheKey = () => key() + 'leafy' + scale + tips + contrast + ground;
   m.needsUpdate = true;
   return m;
 }

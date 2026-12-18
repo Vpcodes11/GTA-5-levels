@@ -38,7 +38,7 @@ const boxMap = canvasTex(256, 128, (g, w, h) => {
 
 const M_ = {
   house: std(0xffffff, { map: houseMap, emissiveMap: houseGlow, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 }),
-  roof: std(0xffffff, { roughness: .8 }), hedge: leafy(std(0x46663a, { roughness: .9 }), 3.2, .4), white: std(0xf4f1ea, { roughness: .6 }),
+  roof: std(0xffffff, { roughness: .8 }), hedge: leafy(std(0x4d6e3e, { roughness: .9 }), 4.2, .45, { contrast: .55, ground: .45 }), white: std(0xf4f1ea, { roughness: .6 }),
   villa: std(0xd6cdbd, { roughness: .9 }), villaGlass: std(0x1c2c38, { roughness: .08, metalness: .6, envMapIntensity: 1.6 }), pool: std(0x39b4d6, { roughness: .05, metalness: .1, emissive: 0x0d4a5c, emissiveIntensity: .3 }),
   deck: std(0xd8cfbf, { roughness: .8 }), rib: std(0xffffff, { map: ribMap, roughness: .6, metalness: .35 }), dark: std(0x2a2d33, { roughness: .7 }),
   box: std(0xffffff, { map: boxMap, roughness: .55, metalness: .3 }), brick: std(0x9a4a36, { roughness: .9 }), tank: std(0xdedad2, { roughness: .4, metalness: .5 }),

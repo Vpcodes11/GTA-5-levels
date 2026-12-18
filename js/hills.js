@@ -26,7 +26,10 @@ export function hillH(x, z) {
   R ||= { x0: WORLD.x0 - 45, x1: WORLD.x1 + 45, z0: WORLD.z0 - 45 };
   const dx = Math.max(R.x0 - x, 0, x - R.x1), dz = Math.max(R.z0 - z, 0), d = Math.hypot(dx, dz);
   if (d <= 0) return 0;
-  const m = smoothstep(0, 280, d) * smoothstep(175, 40, z);
+  // the edges of the range wander: the rise from the city and the fall to the coast are bent by broad noise, so
+  // the slopes meet in spurs and coves rather than straight-sided pyramids
+  const w1 = fbm(x / 210 + 3.1, z / 210 - 5.7, 3) - .5, w2 = fbm(x / 170 - 9.3, z / 170 + 2.2, 3) - .5;
+  const m = smoothstep(0, 280, Math.max(0, d + 140 * w1)) * smoothstep(175, -90, z + 150 * w2);   // stepping down to low bluffs well before the coast
   const h = m * (25 + 150 * ridge(x / 420, z / 420) + 40 * fbm(x / 140 + 7, z / 140)) + Math.min(d, 60) * .15 * m;
   return Math.min(h, Math.max(0, Math.abs(z + 278) - 24) * .75);   // the freeway's cutting through the hills (freeway.js runs along z = -278)
 }

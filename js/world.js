@@ -615,7 +615,7 @@ export const smokeStacks = [];
 // per-frame animation of the city itself
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
-let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rpLoading = false, neMod = null, neLoading = false, rxMod = null, rxLoading = false, cfMod = null, cfLoading = false, skMod = null, skLoading = false;   // localStretches.js: small, builds each stretch on approach
+let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rpLoading = false, neMod = null, neLoading = false, rxMod = null, rxLoading = false, cfMod = null, cfLoading = false, skMod = null, skLoading = false, tbMod = null, tbLoading = false;   // localStretches.js: small, builds each stretch on approach
 export function worldTick(t) {
   districtsTick(t, nf);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
@@ -624,6 +624,8 @@ export function worldTick(t) {
   if (atMod) atMod.atmosphereTick(dt);
   else if (!atLoading) { atLoading = true; import('./atmosphere.js').then(m => { atMod = m; }).catch(e => console.warn('Atmosphere not loaded', e)); }
   if (rfMod) rfMod.rooftopsTick(dt);
+  if (tbMod) tbMod.towerBasesTick();   // towerBase.js: lobbies at the foot of the glass towers
+  else if (!tbLoading) { tbLoading = true; import('./towerBase.js').then(m => { m.buildTowerBases(); tbMod = m; }).catch(e => console.warn('Tower lobbies not loaded', e)); }
   if (fwMod) fwMod.freewayTick(dt);
   if (rxMod) rxMod.reflectionsTick(dt);
   if (cfMod) cfMod.cityFacadesTick(dt, camera.position);

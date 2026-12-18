@@ -11,6 +11,8 @@ const VIEWS = [ // name, hour, camera, look-at
   ['noon', 12.5, [19, 2.4, 70], [24, 3, -20]],            // the same street at midday, from a player's height
   ['aerial', 11, [150, 70, 160], [0, 0, 0]],              // a low aerial over Downtown and Midtown
   ['nightsky', 22, [-60, 38, 150], [30, 25, -40]],       // the skyline view after dark: lit offices from afar
+  ['sea', 16.5, [12, 2.6, 164], [-50, 0, 260]],             // the beach and the open sea in the afternoon sun
+  ['bay', 15.5, [60, 45, 120], [-40, 0, 330]],             // the bay from above the beach: the sea at a distance
   ['boardwalk', 17.5, [-34, 1.8, 117], [-12, 1, 121]],     // along the boardwalk at Rico's meeting place
 ];
 (async () => {

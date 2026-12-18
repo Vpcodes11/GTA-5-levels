@@ -209,11 +209,58 @@ export function applyTime() {
 
 // ---------- sea ----------
 let seaGeo, seaBase, foam;
+const seaU = { uTime: { value: 0 } };
+// the water's surface in the fragment shader: layered moving ripples that bend the normal (sun glints, broken sky
+// reflections), shallow turquoise water over the sand shelf deepening to blue offshore, and lines of surf washing in
+function seaShader(m) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uTime = seaU.uTime;
+    sh.vertexShader = 'varying vec3 vSeaW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vSeaW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = `varying vec3 vSeaW; uniform float uTime;
+float seaH(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(seaH(i), seaH(i + vec2(1, 0)), f.x), mix(seaH(i + vec2(0, 1)), seaH(i + vec2(1, 1)), f.x), f.y); }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float shoreD = vSeaW.z - ${(SHORE + 2).toFixed(1)};
+      diffuseColor.rgb = mix(vec3(.06, .27, .27), diffuseColor.rgb, smoothstep(1.0, 45.0, shoreD));        // shallows
+      float swash = seaN(vec2(vSeaW.x * .08, uTime * .15)) * 2.5;
+      float surf = smoothstep(.6, .95, sin(shoreD * 1.1 - uTime * 1.3 + swash) * .5 + .5) * smoothstep(9.0, 0.0, shoreD) * smoothstep(.3, .7, seaN(vSeaW.xz * vec2(.35, .9) + vec2(0.0, uTime * .3)));
+      surf = max(surf, smoothstep(1.8, -.5, shoreD) * (.55 + .45 * seaN(vSeaW.xz * 1.3 + uTime * .4)));   // the frothy edge itself
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .93), surf * .85);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, .8, surf);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 p0 = vSeaW.xz, g = vec2(0.0); float fw = length(fwidth(p0)), t = uTime;
+        // bend the wave field with broad noise and let it come and go in patches, so no regular grid of crests shows
+        vec2 p = p0 + 9.0 * vec2(seaN(p0 * .021 + t * .03), seaN(p0 * .021 + vec2(5.2, 1.3) - t * .02));
+        float patchA = .55 + .9 * seaN(p0 * .012 + vec2(t * .01, 3.7)), patchB = .55 + .9 * seaN(p0 * .017 + vec2(8.1, -t * .012));
+        // direction (x, z), wavelength (m), slope, speed; finer ripples fade out before they shimmer
+        ${[[.8, .6, 11, .09, .9], [-.5, .87, 6.3, .08, 1.3], [.95, -.3, 3.4, .07, 1.7], [-.2, .98, 1.9, .06, 2.4], [.6, .8, 1.1, .05, 3.1], [-.9, .45, .55, .04, 4.0]]
+          .map(w => w.map(v => v.toFixed(3))).map(([dx, dz, Ls, sl, sp]) => { const L = +Ls, f = (Math.PI * 2 / L).toFixed(3); return `g += vec2(${dx}, ${dz}) * ${sl} * (${+Ls > 3 ? 'patchA' : 'patchB'}) * cos(dot(p, vec2(${dx}, ${dz})) * ${f} - t * ${sp}) * (1.0 - smoothstep(.12, .5, fw * ${(1 / L).toFixed(3)}));`; }).join('\n        ')}
+        { vec2 q = p0 * .45 + vec2(t * .25, -t * .18); float e = .35, n0 = seaN(q);   // wind chop: a noisy slope on top
+          g += vec2(seaN(q + vec2(e, 0.0)) - n0, seaN(q + vec2(0.0, e)) - n0) / e * .18 * (1.0 - smoothstep(.1, .5, fw * .45)); }
+        g *= 1.0 - smoothstep(0.0, 1.0, surf);
+        normal = normalize(normal + (viewMatrix * vec4(-g.x, 0.0, -g.y, 0.0)).xyz * 1.6); }`);
+  };
+  m.customProgramCacheKey = () => 'sea';
+  return m;
+}
+// lacy surf on the wet sand: irregular holes and threads of foam, fading up the beach
+function foamLace() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, 512, 64);
+  for (let k = 0; k < 1400; k++) { const x = Math.random() * 512, y = Math.random() * 64, r = 1 + Math.random() * 5, a = Math.sin(Math.PI * y / 64) ** .8 * (.25 + Math.random() * .5);
+    g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, r * 2.2, r, 0, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 500; k++) { g.fillStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 64, 1 + Math.random() * 4, 1 + Math.random() * 2, 0, 0, 7); g.fill(); }
+  const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.repeat.set(600, 1); t.anisotropy = 8; return t;
+}
 export function seaTick(t) {
   const a = seaGeo.attributes.position.array;
   for (let n = 0; n < a.length; n += 3) a[n + 2] = Math.sin(seaBase[n] * .045 + t * 1.1) * .22 + Math.cos(seaBase[n + 1] * .06 + t * .8) * .18;
   seaGeo.attributes.position.needsUpdate = true; seaGeo.computeVertexNormals();
-  foam.position.z = SHORE + Math.sin(t * .9) * 1.2; foam.material.opacity = .35 + Math.sin(t * .9 + 1) * .2;
+  foam.position.z = SHORE + .6 + Math.sin(t * .9) * 1.2; foam.material.opacity = .42 + Math.sin(t * .9 + 1) * .2;
+  seaU.uTime.value = t;
 }
 
 // ---------- building the city ----------
@@ -435,7 +482,7 @@ function detailBuildings(roofMat, fr) {
 
 export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
-  plane(2400, 64, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 148);
+  plane(2400, 58, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 145);   // the promenade (z 116) to just past the waterline (SHORE)
   mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]);   // broad patches: no flat sheet of one colour from the air
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
   // the boardwalk: weathered timber planks laid across the walk (texture: 4 m of boardwalk, 26 planks)
@@ -450,10 +497,10 @@ export function buildWorld() {
     const t = srgb(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set((CITY.x1 - CITY.x0) / 4, 6 / 1.5); t.anisotropy = 8;
     plane(CITY.x1 - CITY.x0, 6, mottled(std(0xffffff, { map: t, roughness: .88 }), 14, .12, [.85, .85, .85]), (CITY.x0 + CITY.x1) / 2, 0.02, 119); }
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
-  const sea = new T.Mesh(seaGeo, new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 }));
+  const sea = new T.Mesh(seaGeo, seaShader(new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 })));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
   seaBase = seaGeo.attributes.position.array.slice();
-  foam = plane(2400, 3, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 }), 0, -0.01, SHORE);
+  foam = plane(2400, 2.6, new T.MeshBasicMaterial({ color: 0xf4f6f4, alphaMap: foamLace(), transparent: true, opacity: .5, depthWrite: false }), 0, -0.01, SHORE);
 
   const dash = [];
   const nearX = x => { for (let i = GX0; i <= GX1; i++) if (Math.abs(x - nodeX(i)) < 10.5) return true; return false; }, nearZ = z => { for (let j = GZ0; j <= GZ1; j++) if (Math.abs(z - nodeZ(j)) < 10.5) return true; return false; };

@@ -59,7 +59,7 @@ function apply(key, img, have) {
   }
   else if (key === 'road') { setMap(mats.road, tex(img, 40, 34.5)); mats.road.color.setRGB(2.2, 2.1, 1.9); }   // the image is dark and cool: sun-bleached, warm grey asphalt
   else if (key === 'sidewalk') setMap(mats.walk, tex(img, 8, 8));
-  else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 10.7)); mats.sand.color.set(0xf4dfb4); } // the photo sand is grey-beige: warm it to the coast's colour
+  else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 9.7)); mats.sand.color.set(0xf4dfb4); } // the photo sand is grey-beige: warm it to the coast's colour
   else if (key === 'sandDamp') dampBand(img);
   else if (key === 'grass') setMap(mats.grass, tex(img, 240, 126));
   else if (key === 'park') setMap(mats.park, tex(img, 3, 3));

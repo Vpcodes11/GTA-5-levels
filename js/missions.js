@@ -550,6 +550,8 @@ export function missionTick(dt, t) {
   }
   if (cur || !d || S.activity) startMk.visible = false;
   objMk.visible = !!(cur && objTarget && !objTarget.noMk); if (objMk.visible) objMk.position.set(objTarget.x, .02, objTarget.z);
+  // markers are for play: in a cutscene a camera next to one would fill the frame with yellow haze
+  const cine = cineOn(); if (cine) startMk.visible = objMk.visible = false; for (const m of Object.values(placeMk)) m.visible = !cine;
   for (const m of [startMk, objMk, ...Object.values(placeMk)]) { m.userData.ar.position.y = m.userData.h + 1.2 + Math.sin(t * 3) * .3; m.rotation.y += dt; }
   if (!S.activity) setObjective(objText, objTarget);
 

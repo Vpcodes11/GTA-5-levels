@@ -38,7 +38,7 @@ kbd{font:600 13px Archivo,sans-serif;background:rgba(255,244,230,.16);border:1px
 #wpn{margin-top:8px;font-weight:800;font-size:15px}#wpn span{font:400 22px Anton,Impact,sans-serif;margin-left:8px;color:var(--gold)}
 #obj{position:fixed;left:50%;top:16px;transform:translateX(-50%);max-width:min(560px,56vw);background:rgba(28,18,34,.62);border-left:4px solid var(--gold);padding:8px 14px;border-radius:6px;font-weight:600;font-size:15px}
 #obj em{font-style:normal;color:var(--gold);margin-left:8px;white-space:nowrap}
-#say{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(660px,86vw);text-align:center;font-size:17px;font-weight:600}
+#say{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(660px,calc(100vw - 600px));text-align:center;font-size:17px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.6)}   /* between the minimap and the area name */
 #say b{color:var(--gold)}
 #prompt,#toast{position:fixed;left:50%;transform:translateX(-50%);background:rgba(28,18,34,.62);padding:6px 14px;border-radius:6px;font-size:15px;white-space:nowrap}
 #prompt{bottom:58px}#toast{top:64px;font-weight:600}
@@ -71,6 +71,7 @@ kbd{font:600 13px Archivo,sans-serif;background:rgba(255,244,230,.16);border:1px
 #shop footer{display:flex;justify-content:space-between;align-items:center;font-weight:600}
 #shopClose{min-height:44px;padding:0 18px;border:1px solid rgba(255,244,230,.4);background:transparent;color:var(--cream);border-radius:6px;font:600 15px Archivo,sans-serif;cursor:pointer}
 #joy,#btns{display:none}
+@media (max-width:960px){#say{width:86vw;bottom:236px}}   /* narrow screens: no room beside the minimap, so above it */
 @media (max-width:700px){#obj{top:auto;bottom:250px;max-width:90vw;font-size:14px}#area{bottom:auto;top:150px}#toast{top:auto;bottom:300px}}
 @media (pointer:coarse){
  #help{display:none}#map{width:160px;height:100px;left:14px;top:56px;bottom:auto}#hp{left:14px;top:162px;bottom:auto;width:78px}#ar{left:96px;top:162px;bottom:auto;width:78px}

@@ -159,7 +159,7 @@ export function lampsTick(dt, x, z) {
     const near8 = n ? lampHeads.map(h => [h, (h.x - x) ** 2 + (h.z - z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, n) : [];
     lampLights.forEach((l, i) => { const h = near8[i]; l.visible = !!h; if (h) l.position.set(h[0].x, 6.05, h[0].z); });
   }
-  for (const l of lampLights) l.intensity = nf * 75;
+  for (const l of lampLights) l.intensity = nf * 55;
 }
 onQuality(q => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, q.pr));

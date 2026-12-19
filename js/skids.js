@@ -37,7 +37,7 @@ const wp = [0, 0];
 // Called once per frame for every car near the player: lays marks while the tyres slide, puffs smoke.
 export function skidTick(c, dt) {
   const k = c._sk || (c._sk = { on: false, p: [0, 0, 0, 0], smoke: 0 });
-  const sliding = c.slip > .32 && !c.dead && Math.abs(c.v) > 1.5;
+  const sliding = c.slip > .4 && !c.dead && Math.abs(c.v) > 1.5;
   if (!sliding) { k.on = false; return; }
   const y = c.g.position.y + .025;
   for (let s = 0; s < 2; s++) {

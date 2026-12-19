@@ -47,10 +47,22 @@ function end() {
 }
 function skip() { if (t > .3) next(); }
 // Called every frame after the game camera is placed; a running cutscene takes the camera over.
-export function cineTick(dt, cam) {
+// A shot whose camera stands behind a tree trunk, a pole or a wall would show a blurred smear across the frame:
+// cast a ray from what the shot looks at back to the camera and bring the camera in front of the first solid thing.
+let world = null; const ray = new T.Raycaster(), rd = new T.Vector3(), ro = new T.Vector3();
+const solidHit = h => { const o = h.object; if (o.isSprite || o.isPoints || o.isLine || o.isSkinnedMesh) return false; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.transparent || m.visible === false) return false; for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+function clearShot(p, look, cam) {
+  ro.set(look[0], look[1], look[2]); rd.set(p[0] - look[0], p[1] - look[1], p[2] - look[2]); const d = rd.length(); if (d < 1.2) return p; rd.divideScalar(d);
+  ro.addScaledVector(rd, .6); ray.set(ro, rd); ray.far = d - .6 + .5; ray.camera = cam;
+  const h = ray.intersectObject(world, true).find(solidHit); if (!h) return p;
+  const k = Math.max(1.2, h.distance + .6 - .7); return [look[0] + rd.x * k, look[1] + rd.y * k, look[2] + rd.z * k];
+}
+export function cineTick(dt, cam, scene) {
+  if (scene) world = scene;
   if (!shots) return false;
   const s = shots[idx]; t += dt;
   const k = Math.min(1, t / s.dur), e = k * k * (3 - 2 * k);
+  if (!s._clear && world) { s._clear = true; s.cam = clearShot(s.cam, s.look, cam); if (s.to) s.to = clearShot(s.to, s.look2 || s.look, cam); }
   cam.position.copy(V(s.cam)); if (s.to) cam.position.lerp(V(s.to), e);
   b.copy(V(s.look)); if (s.look2) b.lerp(V(s.look2), e);
   // a handheld camera: a slow drift of a few centimetres, never perfectly still

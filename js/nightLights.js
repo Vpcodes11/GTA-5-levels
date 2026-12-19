@@ -12,7 +12,7 @@ const add = map => new T.MeshBasicMaterial({ map, transparent: true, opacity: 0,
 // lamp pool: a hot core under the lamp, a soft sodium falloff
 const poolMat = add(tex(128, 128, (g, w) => {
   const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, 'rgba(255,226,170,1)'); r.addColorStop(.25, 'rgba(255,200,130,.6)'); r.addColorStop(.6, 'rgba(255,170,95,.18)'); r.addColorStop(1, 'rgba(255,150,80,0)');
+  r.addColorStop(0, 'rgba(255,226,170,.8)'); r.addColorStop(.25, 'rgba(255,200,130,.45)'); r.addColorStop(.6, 'rgba(255,170,95,.18)'); r.addColorStop(1, 'rgba(255,150,80,0)');
   g.fillStyle = r; g.fillRect(0, 0, w, w);
 }));
 const poolGeo = new T.PlaneGeometry(15, 15).rotateX(-Math.PI / 2);
@@ -44,6 +44,6 @@ export const nightStats = () => ({ lamps: built, night: nf, pool: poolMat.opacit
 export function nightLightsTick(dt) {
   if ((checkT -= dt) < 0) { checkT = 2; if (lampHeads.length !== built) buildLamps(); }
   const k = on ? Math.min(1, Math.max(0, (nf - .15) / .6)) : 0;
-  poolMat.opacity = (.85 + .45 * W.rain) * k; shaftMat.uniforms.uO.value = (.14 + .16 * W.rain) * k;   // wet streets glare, rain catches the light
+  poolMat.opacity = (.55 + .4 * W.rain) * k; shaftMat.uniforms.uO.value = (.14 + .16 * W.rain) * k;   // wet streets glare, rain catches the light
   if (pools) pools.visible = shafts.visible = k > 0;
 }

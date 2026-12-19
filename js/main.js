@@ -238,12 +238,15 @@ function step(dt) {
   S.camDist += (want - S.camDist) * (1 - Math.exp(-(aim ? 10 : 3) * dt));
   off.set(Math.sin(S.yaw) * Math.cos(S.pitch), Math.sin(S.pitch), Math.cos(S.yaw) * Math.cos(S.pitch));
   let dist = S.camDist;
-  for (let s = 1; s <= 24; s++) { tmp.copy(camT).addScaledVector(off, S.camDist * s / 24); if (solid(tmp) || tmp.y < .3) { dist = Math.max(.8, S.camDist * (s - 1) / 24); break; } }
+  // other vehicles block the camera too, or it ends up inside a bus
+  const near = []; for (const k of cars) if (k !== c && !k.dead && Math.abs(k.x - camT.x) < 22 && Math.abs(k.z - camT.z) < 22) near.push(k);
+  const inCarBox = q => { for (const k of near) { const dx = q.x - k.x, dz = q.z - k.z, fx = Math.sin(k.h), fz = Math.cos(k.h); if (q.y < (k.hl ? 3.6 : 1.8) && Math.abs(dx * fx + dz * fz) < (k.hl || 2.2) + .35 && Math.abs(dx * fz - dz * fx) < (k.hw || .95) + .35) return true; } return false; };
+  for (let s = 1; s <= 24; s++) { tmp.copy(camT).addScaledVector(off, S.camDist * s / 24); if (solid(tmp) || tmp.y < .3 || inCarBox(tmp)) { dist = Math.max(.8, S.camDist * (s - 1) / 24); break; } }
   camera.position.copy(camT).addScaledVector(off, dist); camera.lookAt(camT);
   if (S.shake > 0) { S.shake = Math.max(0, S.shake - dt * 1.5); camera.position.x += R(-1, 1) * S.shake * .3; camera.position.y += R(-1, 1) * S.shake * .3; }
   const fov = aim ? 48 : 62 + sp * 13;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
-  cineTick(dt, camera);
+  cineTick(dt, camera, scene);
   cullFar(camera.position);
   sky.position.copy(camera.position);
   const F = plPos(), Sh = S.inside ? S.pos : F; // the shadow map covers the room you are in, so its walls keep the sun out

@@ -194,12 +194,12 @@ export function drive(c, thr, st, hand, dt, maxV) {
   const ss = Math.abs(Math.sin(c.sa)); c.v -= c.v * ss * (drift ? .55 : 1.2) * dt;
   const vh = c.h - c.sa; c.x += Math.sin(vh) * c.v * dt; c.z += Math.cos(vh) * c.v * dt;
   // a sideways shove from a crash, scrubbed off by the tyres
-  if (c.px || c.pz) { c.x += c.px * dt; c.z += c.pz * dt; const f = Math.exp(-2.5 * dt); c.px *= f; c.pz *= f; if (Math.abs(c.px) + Math.abs(c.pz) < .05) c.px = c.pz = 0; else c.slip = Math.max(c.slip, .5); }
+  if (c.px || c.pz) { c.x += c.px * dt; c.z += c.pz * dt; const f = Math.exp(-2.5 * dt); c.px *= f; c.pz *= f; if (Math.abs(c.px) + Math.abs(c.pz) < .05) c.px = c.pz = 0; else if (Math.abs(c.px) + Math.abs(c.pz) > 2.5) c.slip = Math.max(c.slip, .5); }
   c.x = clamp(c.x, WORLD.x0 + 5, WORLD.x1 - 5); c.z = clamp(c.z, WORLD.z0 + 5, SHORE - 3);
   // accelerations for the body lean, slip for the effects
   if (dt > 0) { c.ax += ((c.v - v0) / dt - c.ax) * Math.min(1, dt * 12); c.ay = yr * c.v; }
-  const lock = thr < 0 && c.v > 14 ? .35 : 0, spin = thr > 0 && c.v > 0 && c.v < 7 && maxV > 30 && c === S.myCar ? .3 * (1 - c.v / 7) : 0;
-  const ts = Math.max(clamp((ss - .08) * 2.6, 0, 1) * Math.min(1, av / 7), lock, spin);
+  const lock = thr < 0 && c.v > 18 ? .45 : 0, spin = thr > 0 && c.v > 0 && c.v < 7 && maxV > 30 && c === S.myCar ? .3 * (1 - c.v / 7) : 0;
+  const ts = Math.max(clamp((ss - .13) * 2.8, 0, 1) * Math.min(1, av / 7), lock, spin);
   c.slip += (ts - c.slip) * Math.min(1, dt * 10);
 }
 export function damageCar(c, amt, byPlayer) {
@@ -293,7 +293,16 @@ export function aiCar(c, dt) {
     }
   }
   c.queued = false;
-  if (c.push > 0) c.push -= dt;
+  if (c.push > 0) {
+    // pushing past a jam: creep, and never through the player or the player's car
+    c.push -= dt; desired = Math.min(desired, 5);
+    const fx = Math.sin(c.h), fz = Math.cos(c.h), stopFor = (ox, oz, len, half) => {
+      const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz;
+      if (a > 0 && a < len + 6 && Math.abs(dx * fz - dz * fx) < half) desired = Math.min(desired, Math.max(0, (a - len) * 1.4));
+    };
+    if (S.myCar) stopFor(S.myCar.x, S.myCar.z, (c.hl || 2.2) + (S.myCar.hl || 2.2) + 1, 2.3);
+    else if (S.playing) stopFor(S.pos.x, S.pos.z, (c.hl || 2.2) + 2, 1.9);
+  }
   else if (!(chase && c.ai && c.ai.direct)) {
     const fx = Math.sin(c.h), fz = Math.cos(c.h), free = desired;
     const chk = (ox, oz, gap, o) => { const dx = ox - c.x, dz = oz - c.z, a = dx * fx + dz * fz; if (a > 0 && a < 14 && Math.abs(dx * fz - dz * fx) < (o && o.kind === 'parked' && !o.driver ? 1.75 : 2.3)) { const v = Math.max(0, (a - gap) * 1.4); if (v < desired) { desired = v; if (o && (o.held || o.queued) && (o === WAITING || Math.cos(o.h - c.h) > .5)) c.queued = true; } } };

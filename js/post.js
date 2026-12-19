@@ -38,7 +38,7 @@ const Shafts = {
   fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 sun;uniform float str,thr,asp;uniform vec3 tint;varying vec2 vUv;
     void main(){vec4 t=texture2D(tDiffuse,vUv);vec3 c=t.rgb;
       if(str>0.001){vec2 d=sun-vUv;float dist=length(d*vec2(asp,1.));vec2 st=d/24.;vec2 p=vUv+st*fract(sin(dot(vUv,vec2(12.9,78.2)))*43758.5);float w=1.;vec3 acc=vec3(0.);
-        for(int i=0;i<24;i++){p+=st;vec3 s=texture2D(tDiffuse,clamp(p,0.,1.)).rgb;float l=dot(s,vec3(.2126,.7152,.0722));acc+=min(s,vec3(6.))*max(l-thr,0.)/max(l,1e-3)*w;w*=.93;}
+        for(int i=0;i<24;i++){p+=st;vec3 s=texture2D(tDiffuse,clamp(p,0.,1.)).rgb;float l=dot(s,vec3(.2126,.7152,.0722));float e=smoothstep(.5,.06,length((p-sun)*vec2(asp,1.)));acc+=min(s,vec3(6.))*max(l-thr,0.)/max(l,1e-3)*w*e;w*=.93;}
         c+=acc/24.*str*tint*smoothstep(1.3,.0,dist);}
       gl_FragColor=vec4(c,t.a);}`,
 };
@@ -87,7 +87,9 @@ export function render(grey = 0) {
     sunV.copy(camera.position).addScaledVector(sunDir, 800).project(camera); camera.getWorldDirection(camF);
     const facing = camF.dot(sunDir), day = Math.max(0, Math.min(1, sunDir.y * 4)) * (1 - nf), low = 1 - Math.max(0, sunDir.y - .35) * 1.2;
     shafts.uniforms.sun.value.set(sunV.x * .5 + .5, sunV.y * .5 + .5); shafts.uniforms.asp.value = innerWidth / innerHeight;
-    shafts.uniforms.str.value = facing > 0 ? Math.min(1, facing * 1.6) * day * Math.max(.35, low) * 1.6 : 0;
+    // only light near the sun streams, and the shafts fade as the sun leaves the screen (else they wash the frame out)
+    const off = Math.max(Math.abs(sunV.x), Math.abs(sunV.y)) - 1, onScr = Math.max(0, Math.min(1, 1 - off / .5));
+    shafts.uniforms.str.value = facing > 0 ? Math.min(1, facing * 1.6) * day * Math.max(.35, low) * 1.6 * onScr : 0;
   }
   if (dof) { dof.enabled = cineOn(); if (dof.enabled) dof.uniforms.focus.value = cineFocus(); }
   composer.render();

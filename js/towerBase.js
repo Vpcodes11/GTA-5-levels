@@ -30,7 +30,9 @@ function lobbyTex() {
     const gr = g.createLinearGradient(0, Y(y1), 0, Y(y0)); gr.addColorStop(0, '#41505c'); gr.addColorStop(.6, '#25303a'); gr.addColorStop(1, '#1a2128');
     g.fillStyle = gr; g.fillRect(gx0, Y(y1), gx1 - gx0, Y(y0) - Y(y1)); h.fillStyle = 'rgb(0,12,60)'; h.fillRect(gx0, Y(y1), gx1 - gx0, Y(y0) - Y(y1));
     // the lit lobby behind: brightest up by the ceiling, a little cooler down by the floor
-    const lg = q.createLinearGradient(0, Y(y1), 0, Y(y0)); lg.addColorStop(0, '#ffe1b0'); lg.addColorStop(1, y0 > 1 ? '#f0c690' : '#b88f62');
+    const lg = q.createLinearGradient(0, Y(y1), 0, Y(y0));
+    if (y0 > 1) { lg.addColorStop(0, '#ffe6bd'); lg.addColorStop(1, '#c9975e'); }
+    else { lg.addColorStop(0, '#f2c992'); lg.addColorStop(.35, '#9a7048'); lg.addColorStop(.8, '#5e4229'); lg.addColorStop(1, '#3a2817'); }
     q.fillStyle = lg; q.fillRect(gx0, Y(y1), gx1 - gx0, Y(y0) - Y(y1));
   }
   // what is in the lobby, as the light shows it: a darker back wall low down, a stone column, the reception desk,
@@ -39,6 +41,7 @@ function lobbyTex() {
   q.fillStyle = 'rgba(30,20,12,.8)'; q.fillRect(W * .7, Y(3.55), .45 * px, 3.55 * px);
   q.fillStyle = 'rgba(25,16,10,.85)'; q.fillRect(W * .14, Y(1.1), W * .42, 1.1 * px); q.fillStyle = 'rgba(255,214,150,.5)'; q.fillRect(W * .14, Y(1.12), W * .42, 3);
   for (const x of [.2, .45, .8]) { const gr = q.createRadialGradient(W * x, Y(3.95), 0, W * x, Y(3.95), 14); gr.addColorStop(0, '#fff6e0'); gr.addColorStop(1, 'rgba(255,230,180,0)'); q.fillStyle = gr; q.fillRect(W * x - 14, Y(3.95) - 14, 28, 28); }
+  for (const x of [.2, .45, .8]) { const gr = q.createRadialGradient(W * x, Y(.15), 0, W * x, Y(.15), 30); gr.addColorStop(0, 'rgba(255,214,160,.55)'); gr.addColorStop(1, 'rgba(255,214,160,0)'); q.fillStyle = gr; q.fillRect(W * x - 30, Y(.6), 60, .6 * px); }
   // mullion down the middle of the bay, transom, thin frames; a dark metal fascia from 4.75 m to the top
   g.fillStyle = '#23262a'; h.fillStyle = 'rgb(0,90,200)'; q.fillStyle = '#000';
   for (const [x, y, w, hh] of [[W / 2 - 3, 0, 6, LH], [gx0, 3.55, gx1 - gx0, .15], [gx0, 0, 4, 4.75], [gx1 - 4, 0, 4, 4.75], [0, 4.75, W, LH - 4.75], [gx0, 0, gx1 - gx0, .08]]) {
@@ -85,6 +88,22 @@ export function buildTowerBases() {
   if (!walls.length) return;
   const [map, emap, rmap] = lobbyTex();
   lobbyMat = std(0xffffff, { map, emissiveMap: emap, emissive: 0xffffff, emissiveIntensity: 0, roughnessMap: rmap, metalnessMap: rmap, roughness: 1, metalness: 1, envMapIntensity: 1.4 });
+  // every bay is the same texture: vary them so a lit lobby reads as rooms, not one glowing sheet. Each bay is
+  // mirrored or not, brighter or dimmer, warm or a cooler office white, and now and then a bay is dark.
+  lobbyMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBaySeed;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBaySeed = dot(position.xz, abs(normal.xz));');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBaySeed;\nfloat bayH(float n){ return fract(sin(n) * 43758.5453); }')
+      .replace('#include <emissivemap_fragment>', `
+        float bay = floor(vEmissiveMapUv.x), k = bay * 7.31 + floor(vBaySeed * 3.0) * 1.37;
+        float h1 = bayH(k), h2 = bayH(k + 3.1), h3 = bayH(k + 5.7), h4 = bayH(k + 9.2);
+        vec2 euv = vec2(h1 > 0.5 ? bay + 1.0 - fract(vEmissiveMapUv.x) : vEmissiveMapUv.x, vEmissiveMapUv.y);
+        vec3 lit = texture2D(emissiveMap, euv).rgb;
+        lit *= mix(0.45, 1.05, h2) * (h3 < 0.14 ? 0.12 : 1.0);
+        lit *= mix(vec3(1.0), vec3(0.8, 0.93, 1.12), step(0.72, h4));
+        totalEmissiveRadiance *= lit;`);
+  };
+  lobbyMat.customProgramCacheKey = () => 'lobbyBays';
   canopyGlow = new T.MeshBasicMaterial({ color: 0x3a3631 });
   const strip = g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g.index ? g.toNonIndexed() : g; };
   const add = (list, m, shadow) => { const mesh = new T.Mesh(mergeGeometries(list.map(strip)), m); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh); return mesh; };
@@ -94,6 +113,6 @@ export function buildTowerBases() {
 }
 export function towerBasesTick() {
   if (!lobbyMat) return;
-  lobbyMat.emissiveIntensity = .07 + nf * .38;   // lobbies are lit all day: a faint warm glow behind the glass by day, bright after dark
+  lobbyMat.emissiveIntensity = .06 + nf * .3;   // lobbies are lit all day: a faint warm glow behind the glass by day, bright after dark
   canopyGlow.color.setRGB(.23 + nf * 3.2, .21 + nf * 2.6, .19 + nf * 1.8);
 }

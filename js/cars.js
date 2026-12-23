@@ -417,27 +417,48 @@ export function crowd(x, z, force) {
 function spinFrom(c, px, pz, nx, nz, j) {
   const rx = px - c.x, rz = pz - c.z; c.yv = clamp(c.yv + (rz * nx - rx * nz) * j * .09, -4.5, 4.5);
 }
+// Car against car: each car is a box (its half length hl and half width hw) turned to its heading. The separating
+// axis test finds the direction of least overlap; the cars are pushed apart along it, the lighter one further.
+const box = c => [c.hl || 2.2, c.hw || .95];
 export function carPairs() {
   for (let i = 0; i < cars.length; i++) {
     const a = cars[i];
     for (let j = i + 1; j < cars.length; j++) {
-      const b = cars[j], dx = b.x - a.x, dz = b.z - a.z, rr = 6 + (a.hl ? a.hl - 2.2 : 0) + (b.hl ? b.hl - 2.2 : 0); if (dx * dx + dz * dz > rr * rr) continue;
-      for (const oa of along(a)) for (const ob of along(b)) {
-        const ax = a.x + Math.sin(a.h) * oa, az = a.z + Math.cos(a.h) * oa, bx = b.x + Math.sin(b.h) * ob, bz = b.z + Math.cos(b.h) * ob;
-        let ex = bx - ax, ez = bz - az; const d = Math.hypot(ex, ez); if (d >= 2 || d < 1e-4) continue;
-        ex /= d; ez /= d; const p = (2 - d) / 2; a.x -= ex * p; a.z -= ez * p; b.x += ex * p; b.z += ez * p;
-        const rel = (Math.sin(a.h) * a.v - Math.sin(b.h) * b.v) * ex + (Math.cos(a.h) * a.v - Math.cos(b.h) * b.v) * ez;
-        if (rel > 1) {
-          // momentum passes along the line of impact; whatever does not, turns into spin
-          const fa = Math.sin(a.h) * ex + Math.cos(a.h) * ez, fb = Math.sin(b.h) * ex + Math.cos(b.h) * ez;
-          a.v = a.v * .6 - fa * rel * .3; b.v = b.v * .6 + fb * rel * .45;
-          const ka = rel * .3 * (1 - fa * fa), kb = rel * .45 * (1 - fb * fb); a.px -= ex * ka; a.pz -= ez * ka; b.px += ex * kb; b.pz += ez * kb;
-          if (rel > 3) { spinFrom(a, ax, az, -ex, -ez, rel); spinFrom(b, bx, bz, ex, ez, rel); a.daze = b.daze = Math.min(2.5, rel * .15); }
-          if (rel > 5) {
-            const mine = a === S.myCar || b === S.myCar, o = a === S.myCar ? b : a;
-            damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', (a.x + b.x) / 2, (a.z + b.z) / 2, 1, rel); crowd((a.x + b.x) / 2, (a.z + b.z) / 2);
-            if (mine) { S.shake = .5; if (o.police) crime(1); }
-          }
+      const b = cars[j], dx = b.x - a.x, dz = b.z - a.z, [la, wa] = box(a), [lb, wb] = box(b), rr = la + wa + lb + wb;
+      if (dx * dx + dz * dz > rr * rr) continue;
+      const fa = [Math.sin(a.h), Math.cos(a.h)], fb = [Math.sin(b.h), Math.cos(b.h)];
+      const axes = [fa, [fa[1], -fa[0]], fb, [fb[1], -fb[0]]];
+      let best = 1e9, ex = 0, ez = 0, ref = 0;
+      for (let k = 0; k < 4; k++) {
+        const [ux, uz] = axes[k];
+        const ra = la * Math.abs(fa[0] * ux + fa[1] * uz) + wa * Math.abs(fa[1] * ux - fa[0] * uz);
+        const rb = lb * Math.abs(fb[0] * ux + fb[1] * uz) + wb * Math.abs(fb[1] * ux - fb[0] * uz);
+        const d = dx * ux + dz * uz, ov = ra + rb - Math.abs(d);
+        if (ov <= 0) { best = -1; break; }
+        if (ov < best) { best = ov; const sg = d < 0 ? -1 : 1; ex = ux * sg; ez = uz * sg; ref = k; }
+      }
+      if (best <= 0) continue;
+      // where they touch: the corner of the other car that is deepest into the reference car's face
+      const inc = ref < 2 ? b : a, [li, wi] = inc === a ? [la, wa] : [lb, wb], fi = inc === a ? fa : fb, sgn = inc === a ? 1 : -1;
+      let cx = inc.x, cz = inc.z, bestP = 1e9;
+      for (const sl of [-1, 1]) for (const sw of [-1, 1]) {
+        const vx = inc.x + fi[0] * li * sl + fi[1] * wi * sw, vz = inc.z + fi[1] * li * sl - fi[0] * wi * sw, pr = -sgn * (vx * ex + vz * ez);
+        if (pr < bestP) { bestP = pr; cx = vx; cz = vz; }
+      }
+      // heavier vehicles (by footprint) move less
+      const ma = la * wa, mb = lb * wb, ka = mb / (ma + mb), kb = ma / (ma + mb), p = best + .01;
+      a.x -= ex * p * ka; a.z -= ez * p * ka; b.x += ex * p * kb; b.z += ez * p * kb;
+      const rel = (fa[0] * a.v - fb[0] * b.v) * ex + (fa[1] * a.v - fb[1] * b.v) * ez;
+      if (rel > .3) {
+        // momentum passes along the line of impact; whatever does not, turns into spin
+        const ga = fa[0] * ex + fa[1] * ez, gb = fb[0] * ex + fb[1] * ez;
+        a.v = a.v * (1 - .4 * Math.abs(ga)) - ga * rel * .6 * ka; b.v = b.v * (1 - .4 * Math.abs(gb)) + gb * rel * .6 * kb;
+        const ja = rel * .6 * ka * (1 - ga * ga), jb = rel * .6 * kb * (1 - gb * gb); a.px -= ex * ja; a.pz -= ez * ja; b.px += ex * jb; b.pz += ez * jb;
+        if (rel > 3) { spinFrom(a, cx, cz, -ex, -ez, rel * ka * 2); spinFrom(b, cx, cz, ex, ez, rel * kb * 2); a.daze = b.daze = Math.min(2.5, rel * .15); }
+        if (rel > 5) {
+          const mine = a === S.myCar || b === S.myCar, o = a === S.myCar ? b : a;
+          damageCar(a, rel * 1.2, mine); damageCar(b, rel * 1.2, mine); sfx('crash', cx, cz, 1, rel); crowd(cx, cz);
+          if (mine) { S.shake = .5; if (o.police) crime(1); }
         }
       }
     }

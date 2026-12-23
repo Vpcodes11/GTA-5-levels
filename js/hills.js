@@ -78,6 +78,10 @@ export function buildHills() {
       float hH(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float hN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
         return mix(mix(hH(i), hH(i + vec2(1, 0)), f.x), mix(hH(i + vec2(0, 1)), hH(i + vec2(1, 1)), f.x), f.y); }
+      // ridged noise: sharp crests (spurs) between rounded hollows (gullies), three sizes, bent so it never lines up
+      float rdg(vec2 p) { return 1. - abs(hN(p) * 2. - 1.); }
+      float erosion(vec2 w) { vec2 q = w + 14. * vec2(hN(w / 90.), hN(w / 90. + 4.1));
+        return rdg(q / 75.) * .4 + rdg(q / 30. + 1.9) * .3 + rdg(q / 12. + 3.7) * .2 + rdg(q / 5.2 + 8.3) * .1; }
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 w = vWp.xz;
         float n = hN(w / 11.) * .55 + hN(w / 4.3 + 17.) * .3 + hN(w / 1.7 + 5.) * .15;
@@ -87,7 +91,18 @@ export function buildHills() {
         vec3 bush = mix(vec3(.045, .055, .022), vec3(.12, .13, .055), smoothstep(.3, .8, t)) * mix(.8, 1.2, hN(w / 30.));
         diffuseColor.rgb = mix(diffuseColor.rgb, bush, m * .92);
         diffuseColor.rgb *= mix(1., .82, smoothstep(.0, .2, m) * smoothstep(1., .5, m));   // shade where the clump meets the grass
-        diffuseColor.rgb *= .9 + .2 * hN(w / 2.2 + 9.); }`);
+        diffuseColor.rgb *= .9 + .2 * hN(w / 2.2 + 9.);
+        // spurs and gullies (see the normal below): gullies hold shade and greener scrub, spurs dry out a little
+        float gh = erosion(w), gk = 1. - smoothstep(.3, 1.5, d / 6.);
+        diffuseColor.rgb *= mix(1., mix(.72, 1.1, smoothstep(.25, .75, gh)), gk);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.8, .95, .7), smoothstep(.35, .1, gh) * .5 * gk); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec2 w = vWp.xz; float d = length(fwidth(w)), e = 1.6;
+        // the mesh is 10 m apart: carve finer spurs and gullies into the light, strongest on steep ground
+        vec3 wn = inverseTransformDirection(normal, viewMatrix);
+        float steep = smoothstep(.97, .75, wn.y), fade = 1. - smoothstep(.4, 2.5, d / 6.);
+        float h0 = erosion(w), gx = (erosion(w + vec2(e, 0.)) - h0) / e, gz = (erosion(w + vec2(0., e)) - h0) / e;
+        normal = normalize(normal + (viewMatrix * vec4(-gx, 0., -gz, 0.)).xyz * 13. * (.35 + .65 * steep) * fade); }`);
   };
   const land = new T.Mesh(geo, landMat);
   land.receiveShadow = true; land.castShadow = false; land.matrixAutoUpdate = false; scene.add(land);
@@ -97,15 +112,15 @@ export function buildHills() {
   const nearSign = (x, z) => Math.abs(z + 470) < 45 && x > -50 && x < 135;
   for (let k = 0; k < 150000 && spots.length < 20000; k++) {
     const x = FR(X0 + 40, X1 - 40), z = FR(Z0 + 40, 160), y = hillH(x, z); if (y < 4 || nearSign(x, z)) continue;
-    const p = fbm(x / 60, z / 60, 4); if (fr() > .06 + smoothstep(.36, .54, p) * .94) continue;
+    const p = fbm(x / 60, z / 60, 4); if (fr() > .025 + smoothstep(.36, .54, p) * .975) continue;   // few lone shrubs on the open grass
     spots.push([x, y - .6, z, p]);
   }
-  const bushGeo = new T.OctahedronGeometry(1, 0), treeGeo = lumpyCrown(1, 11);   // bushes are far off: 8 triangles each, low and lumpy
+  const bushGeo = new T.IcosahedronGeometry(1, 0), treeGeo = lumpyCrown(1, 11);   // bushes are far off: 20 triangles each, lumpy
   const bp = bushGeo.attributes.position; for (let i = 0; i < bp.count; i++) { const k = .8 + .35 * hash(bp.getX(i) * 3, bp.getZ(i) * 3 + bp.getY(i)); bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k); } bushGeo.computeVertexNormals();
   const trees = spots.filter(() => fr() < .07), bushes = spots.filter(s => !trees.includes(s));
   const o = new T.Object3D(), ic = new T.Color();
   const inst = (list, geom, mat, fn) => { const m = new T.InstancedMesh(geom, mat, list.length); list.forEach((s, i) => { fn(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, ic); }); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; };
-  inst(bushes, bushGeo, std(0xffffff, { roughness: .95, flatShading: false }), ([x, y, z]) => { const s = FR(.9, 2.3); o.position.set(x, y - s * .08, z); o.scale.set(s * FR(1, 1.6), s * FR(.32, .55), s * FR(1, 1.6)); o.rotation.set(0, FR(0, 6.3), 0); { const k = fr(); ic.setRGB(FR(.14, .22) + k * .1, FR(.18, .26) + k * .06, FR(.09, .13) + k * .04, T.SRGBColorSpace); } });
+  inst(bushes, bushGeo, std(0xffffff, { roughness: .95, flatShading: false }), ([x, y, z]) => { const s = FR(.9, 2.3); o.position.set(x, y - s * .22, z); o.scale.set(s * FR(1, 1.5), s * FR(.55, .85), s * FR(1, 1.5)); o.rotation.set(0, FR(0, 6.3), 0); { const k = fr(); ic.setRGB(FR(.08, .13) + k * .07, FR(.11, .16) + k * .05, FR(.045, .07) + k * .02, T.SRGBColorSpace); } });   // dark olive, like the chaparral they grow in
   inst(trees, treeGeo, std(0xffffff, { roughness: .9 }), ([x, y, z]) => { const s = FR(2.2, 4); o.position.set(x, y + s * .45, z); o.scale.set(s * FR(1.1, 1.5), s * FR(.55, .75), s * FR(1.1, 1.5)); o.rotation.set(0, FR(0, 6.3), 0); ic.setRGB(FR(.18, .26), FR(.25, .32), FR(.12, .17), T.SRGBColorSpace); });
 
   // ---- houses on the lower slopes, facing the city; windows dark by day, lit at night

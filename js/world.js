@@ -229,6 +229,12 @@ float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .93), surf * .85);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, .8, surf);`)
+      // the reflection probe sits at the player, low down: below the horizon it holds blurry sand, kerbs and the sea
+      // itself, which showed on the water as smeared blocks. Water at a grazing angle mirrors the sky: keep the
+      // reflected ray above the horizon.
+      .replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace(
+        'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
+        'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n      reflectVec = normalize( vec3( reflectVec.x, abs( reflectVec.y ) * .85 + .07, reflectVec.z ) );'))
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec2 p0 = vSeaW.xz, g = vec2(0.0); float fw = length(fwidth(p0)), t = uTime;
         // bend the wave field with broad noise and let it come and go in patches, so no regular grid of crests shows

@@ -249,17 +249,17 @@ float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
 function foamLace() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, 512, 64);
-  for (let k = 0; k < 1400; k++) { const x = Math.random() * 512, y = Math.random() * 64, r = 1 + Math.random() * 5, a = Math.sin(Math.PI * y / 64) ** .8 * (.25 + Math.random() * .5);
+  for (let k = 0; k < 1100; k++) { const x = Math.random() * 512, y = Math.random() * 64, r = .8 + Math.random() * 3.5, a = Math.sin(Math.PI * y / 64) ** 1.3 * (.2 + Math.random() * .5);
     g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, r * 2.2, r, 0, 0, 7); g.fill(); }
   g.globalCompositeOperation = 'destination-out';
-  for (let k = 0; k < 500; k++) { g.fillStyle = 'rgba(0,0,0,.8)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 64, 1 + Math.random() * 4, 1 + Math.random() * 2, 0, 0, 7); g.fill(); }
+  for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(0,0,0,.85)'; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 64, 1 + Math.random() * 4, 1 + Math.random() * 2, 0, 0, 7); g.fill(); }
   const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.repeat.set(600, 1); t.anisotropy = 8; return t;
 }
 export function seaTick(t) {
   const a = seaGeo.attributes.position.array;
   for (let n = 0; n < a.length; n += 3) a[n + 2] = Math.sin(seaBase[n] * .045 + t * 1.1) * .22 + Math.cos(seaBase[n + 1] * .06 + t * .8) * .18;
   seaGeo.attributes.position.needsUpdate = true; seaGeo.computeVertexNormals();
-  foam.position.z = SHORE + .6 + Math.sin(t * .9) * 1.2; foam.material.opacity = .42 + Math.sin(t * .9 + 1) * .2;
+  foam.position.z = SHORE + .6 + Math.sin(t * .9) * 1.2; foam.material.opacity = .3 + Math.sin(t * .9 + 1) * .12;
   seaU.uTime.value = t;
 }
 
@@ -500,7 +500,7 @@ export function buildWorld() {
   const sea = new T.Mesh(seaGeo, seaShader(new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 })));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
   seaBase = seaGeo.attributes.position.array.slice();
-  foam = plane(2400, 2.6, new T.MeshBasicMaterial({ color: 0xf4f6f4, alphaMap: foamLace(), transparent: true, opacity: .5, depthWrite: false }), 0, -0.01, SHORE);
+  foam = plane(2400, 2.2, new T.MeshStandardMaterial({ color: 0xf2f4f2, roughness: .9, alphaMap: foamLace(), transparent: true, opacity: .4, depthWrite: false }), 0, -0.01, SHORE);   // lit like the sand, so it never glows
 
   const dash = [];
   const nearX = x => { for (let i = GX0; i <= GX1; i++) if (Math.abs(x - nodeX(i)) < 10.5) return true; return false; }, nearZ = z => { for (let j = GZ0; j <= GZ1; j++) if (Math.abs(z - nodeZ(j)) < 10.5) return true; return false; };

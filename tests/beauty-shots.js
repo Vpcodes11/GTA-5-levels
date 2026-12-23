@@ -13,6 +13,7 @@ const VIEWS = [ // name, hour, camera, look-at
   ['nightsky', 22, [-60, 38, 150], [30, 25, -40]],       // the skyline view after dark: lit offices from afar
   ['sea', 16.5, [12, 2.6, 164], [-50, 0, 260]],             // the beach and the open sea in the afternoon sun
   ['bay', 15.5, [60, 45, 120], [-40, 0, 330]],             // the bay from above the beach: the sea at a distance
+  ['beachdusk', 17.4, [-60, 2.5, 168], [40, 1, 185]],     // along the beach late in the day, toward the pier and the port
   ['boardwalk', 17.5, [-34, 1.8, 117], [-12, 1, 121]],     // along the boardwalk at Rico's meeting place
 ];
 (async () => {

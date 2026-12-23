@@ -1,6 +1,6 @@
 // Optional image assets. Any file in /assets replaces the built-in placeholder art; a missing file is skipped.
 import { T, srgb } from './util.js';
-import { mats, renderer, scene, SHORE } from './world.js';
+import { mats, renderer, scene, SHORE, sandY } from './world.js';
 
 export const ASSETS = {
   // wall facades: ambientCG painted plaster (CC0) with the city's window layout, built by tools/facade/build_facade.py
@@ -43,7 +43,8 @@ function dampBand(img) {
   const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
   gr.addColorStop(0, '#000'); gr.addColorStop(.45, '#fff'); gr.addColorStop(1, '#fff');   // top of the canvas = the dry side g.fillStyle = gr; g.fillRect(0, 0, 4, 64);
   const a = new T.CanvasTexture(c), m = new T.MeshStandardMaterial({ map: tex(img, 400, 2), color: 0xe2dcd2, alphaMap: a, transparent: true, depthWrite: false, roughness: .5, polygonOffset: true, polygonOffsetFactor: -1 });
-  const band = new T.Mesh(new T.PlaneGeometry(2400, 12), m); band.rotation.x = -Math.PI / 2; band.position.set(0, -.015, SHORE - 5); band.receiveShadow = true; scene.add(band);
+  const bg = new T.PlaneGeometry(2400, 12, 1, 24).rotateX(-Math.PI / 2).translate(0, 0, SHORE - 5), pa = bg.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, sandY(pa.getZ(i)) + .005);
+  const band = new T.Mesh(bg, m);   // follows the beach slope down into the water band.receiveShadow = true; scene.add(band);
 }
 function setMap(m, t) { m.map = t; m.color.set(0xffffff); m.needsUpdate = true; }
 // which wall materials take which plaster: every third one is the weathered plaster (all of them if it is missing)
@@ -59,7 +60,7 @@ function apply(key, img, have) {
   }
   else if (key === 'road') { setMap(mats.road, tex(img, 40, 34.5)); mats.road.color.setRGB(2.2, 2.1, 1.9); }   // the image is dark and cool: sun-bleached, warm grey asphalt
   else if (key === 'sidewalk') setMap(mats.walk, tex(img, 8, 8));
-  else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 9.7)); mats.sand.color.setRGB(1.45, 1.36, 1.08); } // the photo sand is a dark grey-beige: lift it to light, sun-bleached beach sand
+  else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 12.4)); mats.sand.color.setRGB(1.45, 1.36, 1.08); } // the photo sand is a dark grey-beige: lift it to light, sun-bleached beach sand
   else if (key === 'sandDamp') dampBand(img);
   else if (key === 'grass') setMap(mats.grass, tex(img, 240, 126));
   else if (key === 'park') setMap(mats.park, tex(img, 3, 3));

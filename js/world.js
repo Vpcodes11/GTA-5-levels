@@ -29,6 +29,10 @@ export const P = 44, HB = 16, IS = [-3, -2, -1, 0, 1, 2, 3], JS = [-3, -2, -1, 0
 export const GX0 = -1, GX1 = 11, GZ0 = -1, GZ1 = 6;
 export const nodeX = k => (k - 3.5) * P, nodeZ = k => (k - 3.5) * P;
 export const CITY = { x0: nodeX(GX0) - 6, x1: nodeX(GX1) + 6, z0: nodeZ(GZ0) - 6, z1: 116 }, SHORE = 172;
+// the beach's height: flat dry sand, then a gentle wet shelf from z 169 and a steeper drop from 176 under the water.
+// The waterline is wherever the moving sea surface crosses this slope, so it curves and washes in and out.
+const SEA0 = 165;   // where the sea surface starts, hidden under the dry sand
+export const sandY = z => -0.02 - Math.max(0, z - 169) * .1 - Math.max(0, z - 176) * .25;
 // how far people and cars can go: a margin of countryside around the streets, and out along the piers
 export const WORLD = { x0: CITY.x0 - 36, x1: CITY.x1 + 24, z0: CITY.z0 - 36 }, MAPW = 800;
 export const piers = [];
@@ -52,7 +56,7 @@ export function addBox(b) {
 export const near = (x, z) => grid.get(Math.floor(x / GS) * 1000 + Math.floor(z / GS)) || EMPTY;
 export const slabAt = (x, z) => { const i = Math.round(x / P), j = Math.round(z / P); return i >= GX0 - 3 && i <= GX1 - 4 && j >= GZ0 - 3 && j <= GZ1 - 4 && Math.abs(x - i * P) < HB && Math.abs(z - j * P) < HB; };
 export function ground(x, z, y) {
-  let g = slabAt(x, z) ? 0.18 : z > CITY.z1 ? 0.02 : 0;
+  let g = slabAt(x, z) ? 0.18 : z > CITY.z1 ? Math.min(0.02, sandY(z) + .04) : 0;   // the beach slopes away at the water's edge
   for (const b of near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y >= b.top - 0.35) g = Math.max(g, b.top);
   return g;
 }
@@ -225,7 +229,17 @@ float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
       diffuseColor.rgb = mix(vec3(.06, .27, .27), diffuseColor.rgb, smoothstep(1.0, 45.0, shoreD));        // shallows
       float swash = seaN(vec2(vSeaW.x * .08, uTime * .15)) * 2.5;
       float surf = smoothstep(.6, .95, sin(shoreD * 1.1 - uTime * 1.3 + swash) * .5 + .5) * smoothstep(9.0, 0.0, shoreD) * smoothstep(.3, .7, seaN(vSeaW.xz * vec2(.35, .9) + vec2(0.0, uTime * .3)));
-      surf = max(surf, smoothstep(1.8, -.5, shoreD) * (.55 + .45 * seaN(vSeaW.xz * 1.3 + uTime * .4)));   // the frothy edge itself
+      // how deep the water is over the beach slope (sandY in JS): thin water shows the sand through it, and the
+      // froth runs along the real, moving waterline
+      float sandH = -0.02 - max(0.0, vSeaW.z - 169.0) * .1 - max(0.0, vSeaW.z - 176.0) * .25, wd = vSeaW.y - sandH;
+      diffuseColor.rgb = mix(vec3(.5, .45, .34), diffuseColor.rgb, smoothstep(.02, .45, wd));
+      // the edge itself wanders: where the water is thinner than a moving noise line it is gone and the sand shows,
+      // so the waterline curls in and out along the beach instead of running ruler-straight
+      float edgeN = seaN(vec2(vSeaW.x * .11, uTime * .22)) * .55 + seaN(vec2(vSeaW.x * .43 + 7.0, uTime * .37)) * .3 + seaN(vec2(vSeaW.x * 1.7, uTime * .6)) * .15;
+      wd -= .22 * edgeN;
+      if (wd < 0.0) discard;
+      float lace = seaN(vSeaW.xz * vec2(.9, 2.2) + vec2(uTime * .3, 0.0)) * .6 + seaN(vSeaW.xz * 3.1 - uTime * .5) * .4;
+      surf = max(surf, smoothstep(.16, .02, wd) * smoothstep(.2, .55, lace));   // the frothy edge itself
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .93), surf * .85);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       roughnessFactor = mix(roughnessFactor, .8, surf);`)
@@ -246,6 +260,8 @@ float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
         { vec2 q = p0 * .45 + vec2(t * .25, -t * .18); float e = .35, n0 = seaN(q);   // wind chop: a noisy slope on top
           g += vec2(seaN(q + vec2(e, 0.0)) - n0, seaN(q + vec2(0.0, e)) - n0) / e * .18 * (1.0 - smoothstep(.1, .5, fw * .45)); }
         g *= 1.0 - smoothstep(0.0, 1.0, surf);
+        // seen at a very low angle the fine ripples crowd into bands: lay them down toward a calm sheet
+        g *= mix(.35, 1.0, smoothstep(.04, .3, abs(normalize(cameraPosition - vSeaW).y)));
         normal = normalize(normal + (viewMatrix * vec4(-g.x, 0.0, -g.y, 0.0)).xyz * 1.6); }`);
   };
   m.customProgramCacheKey = () => 'sea';
@@ -263,9 +279,12 @@ function foamLace() {
 }
 export function seaTick(t) {
   const a = seaGeo.attributes.position.array;
-  for (let n = 0; n < a.length; n += 3) a[n + 2] = Math.sin(seaBase[n] * .045 + t * 1.1) * .22 + Math.cos(seaBase[n + 1] * .06 + t * .8) * .18;
+  for (let n = 0; n < a.length; n += 3) {
+    const k = Math.min(1, Math.max(0, (550 - seaBase[n + 1] - 10) / 50)), amp = .5 + .5 * k * k * (3 - 2 * k);   // half the swell near the beach
+    a[n + 2] = (Math.sin(seaBase[n] * .045 + t * 1.1) * .22 + Math.cos(seaBase[n + 1] * .06 + t * .8) * .18) * amp;
+  }
   seaGeo.attributes.position.needsUpdate = true; seaGeo.computeVertexNormals();
-  foam.position.z = SHORE + .6 + Math.sin(t * .9) * 1.2; foam.material.opacity = .3 + Math.sin(t * .9 + 1) * .12;
+  foam.position.z = SHORE + .3 + Math.sin(t * .9) * .9; foam.position.y = sandY(foam.position.z) + .012; foam.material.opacity = .22 + Math.sin(t * .9 + 1) * .1;   // lace left on the wet sand as the swash runs back
   seaU.uTime.value = t;
 }
 
@@ -488,7 +507,9 @@ function detailBuildings(roofMat, fr) {
 
 export function buildWorld() {
   plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
-  plane(2400, 58, mats.sand = std(0xd9c08e, { roughness: .95 }), 0, -0.02, 145);   // the promenade (z 116) to just past the waterline (SHORE)
+  { const g = new T.PlaneGeometry(2400, 74, 1, 74).rotateX(-Math.PI / 2).translate(0, 0, 153), pa = g.attributes.position;   // the promenade (z 116) down under the water (z 190)
+    for (let i = 0; i < pa.count; i++) pa.setY(i, sandY(pa.getZ(i)));
+    g.computeVertexNormals(); const m = new T.Mesh(g, mats.sand = std(0xd9c08e, { roughness: .95 })); m.receiveShadow = true; scene.add(m); }
   mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]);   // broad patches: no flat sheet of one colour from the air
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
   // the boardwalk: weathered timber planks laid across the walk (texture: 4 m of boardwalk, 26 planks)
@@ -502,11 +523,12 @@ export function buildWorld() {
     }
     const t = srgb(new T.CanvasTexture(c)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set((CITY.x1 - CITY.x0) / 4, 6 / 1.5); t.anisotropy = 8;
     plane(CITY.x1 - CITY.x0, 6, mottled(std(0xffffff, { map: t, roughness: .88 }), 14, .12, [.85, .85, .85]), (CITY.x0 + CITY.x1) / 2, 0.02, 119); }
-  seaGeo = new T.PlaneGeometry(2400, 1100, 90, 36);
+  seaGeo = new T.PlaneGeometry(2400, 1100, 90, 48);
+  { const pa = seaGeo.attributes.position; for (let i = 0; i < pa.count; i++) { const u = (550 - pa.getY(i)) / 1100; pa.setY(i, 550 - 1100 * u * u); } }   // rows close together near the shore
   const sea = new T.Mesh(seaGeo, seaShader(new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 })));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SHORE + 550); sea.receiveShadow = true; scene.add(sea);
+  sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SEA0 + 550); sea.receiveShadow = true; scene.add(sea);
   seaBase = seaGeo.attributes.position.array.slice();
-  foam = plane(2400, 2.2, new T.MeshStandardMaterial({ color: 0xf2f4f2, roughness: .9, alphaMap: foamLace(), transparent: true, opacity: .4, depthWrite: false }), 0, -0.01, SHORE);   // lit like the sand, so it never glows
+  foam = plane(2400, 2.2, new T.MeshStandardMaterial({ color: 0xf2f4f2, roughness: .9, alphaMap: foamLace(), transparent: true, opacity: .4, depthWrite: false }), 0, -0.01, SHORE); foam.rotation.x = -Math.PI / 2 + Math.atan(.1);   // lit like the sand, so it never glows
 
   const dash = [];
   const nearX = x => { for (let i = GX0; i <= GX1; i++) if (Math.abs(x - nodeX(i)) < 10.5) return true; return false; }, nearZ = z => { for (let j = GZ0; j <= GZ1; j++) if (Math.abs(z - nodeZ(j)) < 10.5) return true; return false; };

@@ -150,7 +150,7 @@ function updateEnv() {
 // street lamps near the player cast real light at night (how many depends on the quality setting)
 export const lampHeads = [];
 const lampLights = [];
-for (let i = 0; i < 8; i++) { const l = new T.PointLight(0xffc98a, 0, 17, 2); l.visible = false; scene.add(l); lampLights.push(l); }
+for (let i = 0; i < 8; i++) { const l = new T.PointLight(0xffd9ad, 0, 17, 2); l.visible = false; scene.add(l); lampLights.push(l); }
 let lampT = 0;
 export function lampsTick(dt, x, z) {
   const n = nf > .05 ? QS().lamps : 0;

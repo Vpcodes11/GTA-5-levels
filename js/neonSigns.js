@@ -22,7 +22,7 @@ function signTex(word, col) {
 }
 function poolTex() {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return srgb(new T.CanvasTexture(c));
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.3, 'rgba(255,255,255,.55)'); gr.addColorStop(.65, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return srgb(new T.CanvasTexture(c));
 }
 const signs = [];
 let poolMat = null, pools = null, t = 0;
@@ -43,7 +43,7 @@ export function buildNeon() {
   }
   poolMat = new T.MeshBasicMaterial({ map: poolTex(), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
   pools = new T.InstancedMesh(new T.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), poolMat, poolAt.length);
-  const o = new T.Object3D(); poolAt.forEach(([x, z, c], i) => { o.position.set(x, .2, z); o.updateMatrix(); pools.setMatrixAt(i, o.matrix); pools.setColorAt(i, c.multiplyScalar(.8)); });
+  const o = new T.Object3D(); poolAt.forEach(([x, z, c], i) => { o.position.set(x, .2, z); o.updateMatrix(); pools.setMatrixAt(i, o.matrix); pools.setColorAt(i, c.lerp(new T.Color(1, .85, .7), .25).multiplyScalar(.7)); });
   pools.frustumCulled = false; scene.add(pools);
 }
 export function neonTick(dt) {
@@ -52,5 +52,5 @@ export function neonTick(dt) {
   const glow = .15 + nf * 2.6;
   for (const s of new Set(signs.map(x => x.mat))) s.emissiveIntensity = glow;
   for (const s of signs) if (s.flick && nf > .2) { const f = Math.sin(t * 23 + s.ph) > .82 || Math.sin(t * 1.7 + s.ph) > .97; if (f) s.mat.emissiveIntensity = .2; }
-  poolMat.opacity = Math.max(0, nf - .1) * .55;
+  poolMat.opacity = Math.max(0, nf - .1) * .32;
 }

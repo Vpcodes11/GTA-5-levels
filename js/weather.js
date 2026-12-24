@@ -94,7 +94,8 @@ export function weatherTick(dt) {
   // the colours to return to when dry; taken again when the asphalt image lands on the road (it whitens the colour)
   if (mats.road && (!base || base.rm !== mats.road.map)) base = { rm: mats.road.map, road: [mats.road.roughness, mats.road.color.clone()], walk: mats.walk ? [mats.walk.roughness, mats.walk.color.clone()] : null };
   if (base) {
-    const w = S.wet; mats.road.roughness = base.road[0] - .62 * w; mats.road.envMapIntensity = .45 + .75 * w; mats.road.color.copy(base.road[1]).multiplyScalar(1 - .35 * w);
+    // after dark the asphalt takes a faint dew sheen (glossier, not darker), so lamps and headlights glint on it
+    const w = S.wet, gl = Math.max(w, nf * .7); mats.road.roughness = base.road[0] - .62 * gl; mats.road.envMapIntensity = .45 + .75 * gl; mats.road.color.copy(base.road[1]).multiplyScalar(1 - .35 * w);
     if (base.walk) { mats.walk.roughness = base.walk[0] - .45 * w; mats.walk.color.copy(base.walk[1]).multiplyScalar(1 - .25 * w); }
   }
   pudMat.opacity = .85 * Math.min(1, S.wet * 1.4); puddles.visible = pudMat.opacity > .01;

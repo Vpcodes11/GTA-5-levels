@@ -14,12 +14,39 @@ import { sfx } from './audio.js';
 import { save } from './save.js';
 import { phoneHooks, jobText } from './phone.js';
 
+// Markers: a beam of light, bright at the base and fading upward, brighter at its edges, faint bands rising
+// through it; a glowing ring on the ground with a pulse spreading out; a chevron bobbing above.
+const mkTime = { value: 0 };
+const mkHead = `#include <common>
+  uniform vec3 uCol; uniform float uT; varying vec2 vUv; varying vec3 vN, vV;`;
+const mkVert = `varying vec2 vUv; varying vec3 vN, vV;
+  void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
+const mkOut = `gl_FragColor = vec4(c, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  }`;
+const mkMat = (color, frag) => new T.ShaderMaterial({ uniforms: { uCol: { value: new T.Color(color) }, uT: mkTime }, vertexShader: mkVert,
+  fragmentShader: mkHead + frag + mkOut, transparent: true, depthWrite: false, side: T.DoubleSide });
 export function markerMesh(color, r = 1.6, h = 2.4) {
   const g = new T.Group();
-  const cyl = new T.Mesh(new T.CylinderGeometry(r, r, h, 24, 1, true), new T.MeshBasicMaterial({ color, transparent: true, opacity: .35, side: T.DoubleSide, depthWrite: false }));
-  cyl.position.y = h / 2;
-  const ar = new T.Mesh(new T.ConeGeometry(.5, 1, 4), new T.MeshBasicMaterial({ color })); ar.rotation.x = Math.PI; ar.position.y = h + 1.2;
-  g.add(cyl, ar); g.userData = { ar, h }; g.visible = false; scene.add(g); return g;
+  const cyl = new T.Mesh(new T.CylinderGeometry(r, r, h, 32, 1, true), mkMat(color, `
+    void main() { float v = vUv.y, rim = 1. - abs(dot(normalize(vN), normalize(vV)));
+      float a = pow(1. - v, 1.8) * (.2 + .6 * rim * rim);
+      a *= .8 + .2 * smoothstep(.4, 1., sin((v * 3. - uT * .7) * 6.2832));   // bands drifting up
+      a += smoothstep(.06, 0., v) * .45;                                     // the bright foot
+      vec3 c = mix(uCol, vec3(1.), .25 * smoothstep(.1, 0., v));`));
+  cyl.position.y = h / 2; cyl.renderOrder = 2;
+  const R = r * 1.45, ring = new T.Mesh(new T.CircleGeometry(R, 48).rotateX(-Math.PI / 2), mkMat(color, `
+    void main() { float d = length(vUv - .5) * 2. * ${(R / r).toFixed(3)};   // 1 = the beam's edge
+      float a = exp(-pow((d - 1.) * 9., 2.)) * .9 + smoothstep(1., .0, d) * .12;   // a crisp glowing line round the beam, a faint fill
+      float p = fract(uT * .45); a += exp(-pow((d - 1. - p * .4) * 14., 2.)) * (1. - p) * .5;   // a pulse spreading out
+      a *= smoothstep(${(R / r).toFixed(3)}, ${(R / r - .08).toFixed(3)}, d); vec3 c = uCol;`));
+  ring.position.y = .04; ring.renderOrder = 1;
+  // chevron: a thick V pointing down
+  const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(.62, .62); sh.lineTo(.62, 1.02); sh.lineTo(0, .4); sh.lineTo(-.62, 1.02); sh.lineTo(-.62, .62); sh.closePath();
+  const ag = new T.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 1 }).translate(0, -.5, -.08);
+  const ar = new T.Mesh(ag, std(color, { emissive: color, emissiveIntensity: .25, roughness: .35 })); ar.position.y = h + 1.2;
+  g.add(ring, cyl, ar); g.userData = { ar, h }; g.visible = false; scene.add(g); return g;
 }
 const near = (o, p, r) => Math.hypot(o.x - p.x, o.z - p.z) < r;
 const alive = list => list.filter(a => a.state !== 'down' && a.hp > 0).length;
@@ -552,7 +579,7 @@ export function missionTick(dt, t) {
   objMk.visible = !!(cur && objTarget && !objTarget.noMk); if (objMk.visible) objMk.position.set(objTarget.x, .02, objTarget.z);
   // markers are for play: in a cutscene a camera next to one would fill the frame with yellow haze
   const cine = cineOn(); if (cine) startMk.visible = objMk.visible = false; for (const m of Object.values(placeMk)) m.visible = !cine;
-  for (const m of [startMk, objMk, ...Object.values(placeMk)]) { m.userData.ar.position.y = m.userData.h + 1.2 + Math.sin(t * 3) * .3; m.rotation.y += dt; }
+  mkTime.value = t; for (const m of [startMk, objMk, ...Object.values(placeMk)]) { m.userData.ar.position.y = m.userData.h + 1.2 + Math.sin(t * 3) * .3; m.rotation.y += dt; }
   if (!S.activity) setObjective(objText, objTarget);
 
   // places

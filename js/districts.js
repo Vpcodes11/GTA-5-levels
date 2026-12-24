@@ -3,6 +3,8 @@
 // Repeated parts are stamped into instanced meshes by world.js, so thousands of props cost a handful of draw calls.
 import { T, R, pick, std, rnd, srgb } from './util.js';
 import { leafy } from './foliage.js';
+import { buildFerris } from './ferris.js';
+import { buildDocks, slabs } from './docks.js';
 
 const ub = new T.BoxGeometry(1, 1, 1);
 // Bench seats and bus stops, filled in by the street furniture: { kind: 'sit' | 'stop', x, z, f (facing), cx, cz (block) }
@@ -45,14 +47,17 @@ const M_ = {
   concrete: std(0xa9a49b, { roughness: .9 }), yellow: std(0xf2b51c, { roughness: .5, metalness: .3 }), red: std(0xc8312b, { roughness: .6 }),
   pole: std(0x3c3f44, { roughness: .5, metalness: .4 }), wood: std(0x8a6a48, { roughness: .9 }), green: std(0x2e5d3a, { roughness: .6 }),
   hydrant: std(0xd23a2a, { roughness: .5 }), glassP: std(0x9fc4d8, { roughness: .1, metalness: .2, transparent: true, opacity: .45 }),
-  white2: std(0xffffff, { roughness: .7 }), zebra: std(0xd6d3cb, { roughness: .9 }),   // road paint: worn off-white, not glowing awning: std(0xffffff, { roughness: .8 }), hull: std(0x22304a, { roughness: .6, metalness: .3 }), hullRed: std(0x8a2a22, { roughness: .7 }),
+  white2: std(0xffffff, { roughness: .7 }), zebra: std(0xd6d3cb, { roughness: .9 }),   // road paint: worn off-white, not glowing
+  awning: std(0xffffff, { roughness: .8 }),
 };
+slabs(M_.concrete);
 // traffic lights swap between these two lit materials, so the whole city changes in step
 export const litA = std(0x220000, { emissive: 0xff2a1a, emissiveIntensity: 1.5 }), litB = std(0x002200, { emissive: 0x2aff5a, emissiveIntensity: 1.5 });
 export const districtMats = { house: M_.house, pool: M_.pool };
 const PASTEL = [0xf4e3c3, 0xe9c2b0, 0xcfe3d4, 0xd8e2f0, 0xf6efe0, 0xf0d6a8, 0xe3d0e8].map(C), ROOFS = [0x9a4a36, 0x5a5f66, 0x7a5a40, 0x3e4a5a].map(C);
 const METAL = [0x8fa3b3, 0xb5643e, 0xd9d2c0, 0x5d8a8a, 0x9aa0a6, 0x7a8b6a].map(C), BOXES = [0xc8312b, 0x2f6db3, 0xe07b22, 0x2e7d5b, 0x8a8f96, 0x1d7a8a, 0xb8a032, 0x6e3a8a].map(C);
 const VILLA = [0xece4d4, 0xd9cbb2, 0xc9c2b8, 0xe6d8c8].map(C);
+const GOND = [0xa8322a, 0x2a5c8c, 0xc98a22, 0x2c7464].map(C);   // the Ferris wheel's gondolas
 const AWN = [0xc8312b, 0x2f6db3, 0x2e7d5b, 0xe6b422, 0xf2f2ee, 0xd96a26].map(C);
 
 export function makeDistricts(ctx) {
@@ -146,14 +151,9 @@ export function makeDistricts(ctx) {
     const edge = new T.Mesh(new T.BoxGeometry(x1 - x0, .12, .5), M_.yellow); edge.position.set((x0 + x1) / 2, .08, 171.6); ctx.scene.add(edge);
     mapB.push([(x0 + x1) / 2, 144, x1 - x0, 56, '#a9a49b']);
     const g = group();
-    // gantry cranes along the quay
-    for (const x of [x0 + 26, x0 + 70, x0 + 114]) if (x < x1 - 10) {
-      for (const lx of [-6, 6]) for (const lz of [158, 170]) { put(g, 'craneLeg', M_.yellow, x + lx, 15, lz, 1, 30, 1); solidBox(x + lx, lz, 1, 1, 30); }
-      put(g, 'craneBeam', M_.yellow, x, 30.5, 164, 14, 1.4, 14);
-      put(g, 'craneBoom', M_.yellow, x, 31.6, 186, 3, 1.2, 62);
-      put(g, 'craneCab', M_.red, x + 2, 29, 175, 3, 2.4, 3);
-      for (const lz of [158, 170]) put(g, 'craneTie', M_.yellow, x, 22, lz, 13, .8, .8);
-    }
+    // ship-to-shore gantry cranes along the quay (docks.js draws them)
+    const cranes = [x0 + 26, x0 + 70, x0 + 114].filter(x => x < x1 - 10);
+    for (const x of cranes) for (const lx of [-6, 6]) for (const lz of [158, 170]) solidBox(x + lx, lz, 1.4, 1.4, 30);
     containers(x0 + 36, 128, 3, 4); containers(x0 + 84, 132, 2, 5);
     // two piers out into the bay, walkable on foot
     for (const px of [x0 + 40, x0 + 130]) if (px < x1 - 6) {
@@ -164,11 +164,9 @@ export function makeDistricts(ctx) {
     }
     // a cargo ship moored between the piers
     const sx = x0 + 85;
-    put(g, 'hull', M_.hullRed, sx, 1, 220, 15, 4, 74); put(g, 'hullTop', M_.hull, sx, 5, 220, 15.2, 4, 74.2);
-    put(g, 'bridge', M_.white, sx, 11, 250, 13, 8, 9); put(g, 'bridgeWin', M_.villaGlass, sx, 13.2, 245.4, 12, 1.4, .12);
-    put(g, 'funnel', M_.red, sx, 17.5, 252, 3, 5, 3);
+    anim.docks = buildDocks(ctx.scene, { cranes, ship: { x: sx, z0: 183, z1: 257 }, lampMat: ctx.lampMat });
     stamp(g);
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) { const gg = group(), n = 1 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) put(gg, 'box', M_.box, sx - 4.5 + r * 3, 7 + 1.3 + k * 2.6, 192 + c * 7, 2.44, 2.6, 6.1, pick(BOXES)); stamp(gg); }
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) { const gg = group(), n = 1 + Math.floor(rnd() * 3); for (let k = 0; k < n; k++) put(gg, 'box', M_.box, sx - 3 + r * 3, 7 + 1.3 + k * 2.6, 192 + c * 7, 2.44, 2.6, 6.1, pick(BOXES)); stamp(gg); }
     mapB.push([sx, 220, 15, 74, '#3a4a66']);
     // the lighthouse at the end of the far pier
     const lx = x0 + 130 < x1 - 6 ? x0 + 130 : x0 + 40, lz = 246, lg = group();
@@ -194,20 +192,10 @@ export function makeDistricts(ctx) {
     const beacon = new T.Mesh(new T.SphereGeometry(.6, 10, 8), std(0x400000, { emissive: 0xff2010, emissiveIntensity: 2 })); beacon.position.set(cx, base + 34.4, cz); ctx.scene.add(beacon);
     anim.beacon = beacon;
   }
-  // a Ferris wheel on the beach: the wheel turns, the cars hang level, the rim lights up at night
+  // the Ferris wheel on the beach (ferris.js)
   function ferris(x, z) {
-    const R0 = 17, hub = 20.5, legs = group();
-    for (const s of [-1, 1]) for (const k of [-1, 1]) { const m = put(legs, 'fwLeg', M_.white2, x + k * 5.5, hub / 2, z + s * 2.4, .7, hub / Math.cos(.26) + 1, .7); m.rotation.z = -k * .26; }
-    stamp(legs); for (const k of [-1, 1]) solidBox(x + k * 8, z, 1.2, 6, 3);
-    const wheel = new T.Group(); wheel.position.set(x, hub, z);
-    const rimMat = std(0xf4f1ea, { emissive: 0xffd890, emissiveIntensity: 0, roughness: .5 });
-    for (const s of [-1, 1]) { const rim = new T.Mesh(new T.TorusGeometry(R0, .3, 6, 64), rimMat); rim.position.z = s * 1.3; wheel.add(rim); }
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; for (const s of [-1, 1]) { const sp = new T.Mesh(new T.BoxGeometry(.18, R0, .18), M_.white2); sp.position.set(Math.cos(a) * R0 / 2, Math.sin(a) * R0 / 2, s * 1.3); sp.rotation.z = a - Math.PI / 2; wheel.add(sp); } }
-    const hubM = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 4, 16), M_.dark); hubM.rotation.x = Math.PI / 2; wheel.add(hubM);
-    ctx.scene.add(wheel);
-    const cars = [], cabGeo = new T.CylinderGeometry(1.1, 1.1, 1.8, 10), roofG = new T.ConeGeometry(1.3, .7, 10);
-    for (let i = 0; i < 16; i++) { const c = new T.Group(), body = new T.Mesh(cabGeo, std(AWN[i % AWN.length].getHex(), { roughness: .5 })), top = new T.Mesh(roofG, M_.white2); top.position.y = 1.25; body.castShadow = true; c.add(body, top); ctx.scene.add(c); cars.push(c); }
-    anim.wheel = { wheel, cars, x, z, hub, R: R0, rimMat }; Object.assign(WHEEL, { x, z, hub, R: R0, cabs: cars.length });
+    const R0 = 17, hub = 20.5; for (const k of [-1, 1]) solidBox(x + k * 8, z, 2, 7, 3);
+    anim.wheel = buildFerris(ctx.scene, { x, z, hub, R: R0, cabs: WHEEL.cabs, colors: GOND }); Object.assign(WHEEL, { x, z, hub, R: R0 });
     mapB.push([x, z, 36, 6, '#f4f1ea']);
   }
 
@@ -318,12 +306,8 @@ export function phaseTime(axis, t = clock) {
 // ---------- animation: Ferris wheel, traffic lights, lighthouse, tower beacon ----------
 const anim = {};
 export function districtsTick(t, nf) {
-  const w = anim.wheel;
-  if (w) {
-    const a = t * WHEEL.spin; w.wheel.rotation.z = a;
-    w.cars.forEach((c, i) => { const b = a + i / w.cars.length * Math.PI * 2; c.position.set(w.x + Math.cos(b) * w.R, w.hub + Math.sin(b) * w.R - 1.4, w.z); });
-    w.rimMat.emissiveIntensity = nf * (1.6 + Math.sin(t * 3) * .4);
-  }
+  if (anim.wheel) anim.wheel(t, nf, WHEEL.spin);
+  if (anim.docks) anim.docks(t, nf);
   // traffic lights: one 12 s cycle for the whole city (see lightState)
   clock = t; litA.emissive.setHex(LAMP[lightState('z', t)]); litB.emissive.setHex(LAMP[lightState('x', t)]);
   litA.emissiveIntensity = litB.emissiveIntensity = 1.2 + nf * 1.5;

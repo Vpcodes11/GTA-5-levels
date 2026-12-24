@@ -108,6 +108,8 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/weathering.js` | `weathered()`: weathering for painted facades and the facade kit's plaster (duller paint than the chip, broad sun-fading, rain streaks down from the ledges, dirt at the foot of each wall); `mottled()`: broad lighter and darker patches on big flat ground (beach sand, dry fields, roofs). Both in world space, so no two walls or patches match |
 | `js/foliage.js` | `leafy()`: a world-space leaf pattern for tree crowns, palms and hedges (clumps, dark gaps, sun-bleached tips, a bumpy normal); `lumpyCrown()`: smooth, lumpy tree crowns instead of faceted balls |
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
+| `js/ferris.js` | The Ferris wheel: steel truss rims, braced A-frames, open gondolas and the night light show |
+| `js/docks.js` | The quay: ship-to-shore gantry cranes, the container ship, and the slab-and-oil-stain concrete of the port |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/towerBase.js` | Lobbies at the foot of the glass towers: stone piers, tall lit lobby glazing, a metal fascia and an entrance canopy with downlights |
 | `js/streets.js` | Kerbs and gutters on every block; in Downtown and Midtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |

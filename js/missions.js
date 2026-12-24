@@ -1,4 +1,5 @@
 // Story missions and their cutscenes, the people who give them, the gun shop, the respray garage, the safehouse and hidden cash.
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, $, mc_, std, pick } from './util.js';
 import { S, plPos } from './state.js';
 import { scene, nodeX, nodeZ, LO, ground } from './world.js';
@@ -47,6 +48,19 @@ export function markerMesh(color, r = 1.6, h = 2.4) {
   const ag = new T.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 1 }).translate(0, -.5, -.08);
   const ar = new T.Mesh(ag, std(color, { emissive: color, emissiveIntensity: .25, roughness: .35 })); ar.position.y = h + 1.2;
   g.add(ring, cyl, ar); g.userData = { ar, h }; g.visible = false; scene.add(g); return g;
+}
+// a stash: three banded bundles of notes, stacked; a hold-all for mission money
+function noteTex() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#8fa586'; g.fillRect(0, 0, 128, 64); g.strokeStyle = '#4d6a4c'; g.lineWidth = 3; g.strokeRect(5, 5, 118, 54); g.fillStyle = '#6c8767'; g.beginPath(); g.ellipse(64, 32, 17, 21, 0, 0, 7); g.fill();
+  g.fillStyle = '#4d6a4c'; for (const x of [16, 104]) g.fillRect(x, 24, 9, 16); g.fillStyle = '#e4dcc4'; g.fillRect(40, 0, 13, 64); g.fillStyle = 'rgba(40,55,35,.25)'; for (let y = 0; y < 64; y += 5) g.fillRect(0, y, 128, 1);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
+const cashGeo = () => mergeGeometries([[-.2, 0, .1], [.2, 0, -.08], [0, .13, .25]].map(([x, y, r]) => new T.BoxGeometry(.36, .12, .17).rotateY(r).translate(x, y, 0)));
+function duffelGeo() {
+  const paint = (g, hex) => { g = g.index ? g.toNonIndexed() : g; const c = new T.Color(hex), n = g.attributes.position.count; g.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3)); return g; };
+  const hand = s => new T.TorusGeometry(.17, .018, 5, 14, Math.PI).translate(0, .16, s * .07);
+  return mergeGeometries([paint(new T.CapsuleGeometry(.2, .42, 6, 14).rotateZ(Math.PI / 2).scale(1, .85, 1), 0x2b3328), ...[-.17, .17].map(x => paint(new T.TorusGeometry(.2, .02, 5, 20).rotateY(Math.PI / 2).scale(1, .87, 1.02).translate(x, 0, 0), 0x6b5434)), paint(hand(1), 0x6b5434), paint(hand(-1), 0x6b5434)]);
 }
 const near = (o, p, r) => Math.hypot(o.x - p.x, o.z - p.z) < r;
 const alive = list => list.filter(a => a.state !== 'down' && a.hp > 0).length;
@@ -529,11 +543,11 @@ export function initMissions() {
   startMk = markerMesh(0xffd23f); objMk = markerMesh(0xffd23f, 2.6, 3);
   for (const k in PLACES) { if (k === 'safe' || k === 'gun' || k === 'clothes') continue; // these have doors (safehouse.js, gunshop.js, clothes.js), not markers
     const p = PLACES[k], m = markerMesh(p.col, k === 'spray' ? 3.4 : 1.2, k === 'spray' ? 3 : 2); m.position.set(p.x, .02, p.z); m.visible = true; placeMk[k] = m; }
-  const geo = new T.BoxGeometry(.7, .45, .4), mat = std(0x3fbf5a, { emissive: 0x2a8a3a, emissiveIntensity: .6 });
+  const geo = cashGeo(), mat = std(0xffffff, { map: noteTex(), emissive: 0x3fbf5a, emissiveIntensity: .12, roughness: .8 });
   cashMeshes = CASH.map(([x, z]) => { const m = new T.Mesh(geo, mat); m.position.set(x, 1, z); m.castShadow = true; scene.add(m); return m; });
   $('shopClose').addEventListener('click', closeShop);
   ledger = new T.Mesh(new T.BoxGeometry(.5, .12, .38), std(0x6e1c1c, { emissive: 0xffd23f, emissiveIntensity: .35 }));
-  bag = new T.Mesh(new T.BoxGeometry(.7, .5, .5), std(0x2e5d34, { emissive: 0x3fbf5a, emissiveIntensity: .45 }));
+  bag = new T.Mesh(duffelGeo(), std(0xffffff, { vertexColors: true, emissive: 0x3fbf5a, emissiveIntensity: .05, roughness: .85 }));
   for (const o of [ledger, bag]) { o.castShadow = true; o.visible = false; scene.add(o); }
 }
 export function setLatch(k) { latch[k] = true; }

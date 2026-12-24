@@ -14,6 +14,9 @@ const VIEWS = [ // name, hour, camera, look-at
   ['sea', 16.5, [12, 2.6, 164], [-50, 0, 260]],             // the beach and the open sea in the afternoon sun
   ['bay', 15.5, [60, 45, 120], [-40, 0, 330]],             // the bay from above the beach: the sea at a distance
   ['beachdusk', 17.4, [-60, 2.5, 168], [40, 1, 185]],     // along the beach late in the day, toward the pier and the port
+  ['wheel', 15.5, [34, 2.4, 122], [59, 15, 152]],          // the Ferris wheel from the beach road
+  ['wheelnight', 21.5, [34, 2.4, 122], [59, 15, 152]],     // and lit up after dark
+  ['docks', 15.5, [172, 9, 150], [242, 14, 205]],          // the quay: cranes and the ship
   ['boardwalk', 17.5, [-34, 1.8, 117], [-12, 1, 121]],     // along the boardwalk at Rico's meeting place
 ];
 (async () => {

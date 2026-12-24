@@ -118,7 +118,7 @@ export const sky = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMat
         vec3 shade=mix(top,hor,.6)*mix(.72,.35,night),litc=mix(sunc*1.15+vec3(.08),vec3(.55,.6,.75),night*.85);
         vec3 cc=mix(shade,litc,lit*(1.-cl*.25));
         c=mix(c,cc,cl*mix(.92,.75,night));
-        c+=step(.9975,hs(floor(v*260.)))*night*smoothstep(0.,.25,h)*.9*(1.-cl);
+        float st=smoothstep(.9982,1.,hs(floor(v*430.)));c+=mix(vec3(.75,.85,1.),vec3(1.,.9,.75),h2(floor(v.xz*430.)))*st*st*night*smoothstep(.04,.4,h)*.75*(1.-cl);
       }
       c+=night*vec3(.92,.94,1.)*smoothstep(.9993,.9996,dot(v,md))*(1.-cl*.8);
       gl_FragColor=vec4(c*1.25,1.);
@@ -223,6 +223,15 @@ function seaShader(m) {
     sh.fragmentShader = `varying vec3 vSeaW; uniform float uTime;
 float seaH(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(seaH(i), seaH(i + vec2(1, 0)), f.x), mix(seaH(i + vec2(0, 1)), seaH(i + vec2(1, 1)), f.x), f.y); }
+// the slope of a smooth noise field
+vec2 seaD(vec2 x) { vec2 i = floor(x), f = fract(x), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+  float a = seaH(i), b = seaH(i + vec2(1, 0)), c = seaH(i + vec2(0, 1)), d = seaH(i + vec2(1, 1)), k = a - b - c + d; return du * vec2(b - a + k * u.y, c - a + k * u.x); }
+// one size of wind wave: crests a few times longer than they are apart, lying across its direction and travelling
+// along it. Noise, not a sine, so no two crests match and no rows show from the air. Waves smaller than a pixel are
+// left out of the slope and counted in 'lost' instead, which roughens the far water so the sun's glitter spreads.
+void seaWave(vec2 p, vec2 dir, float len, float slope, float speed, float fw, inout vec2 g, inout float lost) {
+  vec2 across = vec2(-dir.y, dir.x), d = seaD(vec2(dot(p, across) * .42, dot(p, dir) - uTime * speed) * 2.0 / len); float keep = 1.0 - smoothstep(.12, .6, fw / len);
+  g += (across * d.x * .42 + dir * d.y) * slope * keep; lost += slope * slope * (1.0 - keep); }
 ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
       float shoreD = vSeaW.z - ${(SHORE + 2).toFixed(1)};
@@ -240,32 +249,45 @@ float seaN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
       if (wd < 0.0) discard;
       float lace = seaN(vSeaW.xz * vec2(.9, 2.2) + vec2(uTime * .3, 0.0)) * .6 + seaN(vSeaW.xz * 3.1 - uTime * .5) * .4;
       surf = max(surf, smoothstep(.16, .02, wd) * smoothstep(.2, .55, lace));   // the frothy edge itself
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .93), surf * .85);`)
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.92, .94, .93), surf * .85);
+      vec2 seaG = vec2(0.0); float seaLost = 0.0;
+      { vec2 p0 = vSeaW.xz, p = p0 + 9.0 * vec2(seaN(p0 * .021 + uTime * .03), seaN(p0 * .021 + vec2(5.2, 1.3) - uTime * .02)); float fw = length(fwidth(p0));
+        float pa = .6 + .8 * seaN(p0 * .012 + vec2(uTime * .01, 3.7)), pb = .35 + 1.3 * seaN(p0 * .017 + vec2(8.1, -uTime * .012));   // gusts: ruffled patches and calmer ones
+        seaWave(p, vec2(0.25, -0.97), 17.0, 0.085 * pa, 2.60, fw, seaG, seaLost);
+        seaWave(p, vec2(-0.50, -0.87), 9.5, 0.090 * pa, 2.00, fw, seaG, seaLost);
+        seaWave(p, vec2(0.62, -0.78), 5.2, 0.095 * pa, 1.50, fw, seaG, seaLost);
+        seaWave(p0, vec2(-0.12, -0.99), 2.9, 0.100 * pb, 1.15, fw, seaG, seaLost);
+        seaWave(p0, vec2(-0.75, -0.66), 1.6, 0.100 * pb, 0.85, fw, seaG, seaLost);
+        seaWave(p0, vec2(0.45, -0.89), 0.8, 0.090 * pb, 0.60, fw, seaG, seaLost);
+        float calm = (1.0 - surf) * mix(.45, 1.0, smoothstep(.03, .25, abs(normalize(cameraPosition - vSeaW).y))); seaG *= calm * 1.5; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(roughnessFactor, .8, surf);`)
+      roughnessFactor = mix(min(.4, sqrt(roughnessFactor * roughnessFactor + seaLost * 2.0)), .8, surf);`)
       // the reflection probe sits at the player, low down: below the horizon it holds blurry sand, kerbs and the sea
       // itself, which showed on the water as smeared blocks. Water at a grazing angle mirrors the sky: keep the
       // reflected ray above the horizon.
       .replace('#include <envmap_physical_pars_fragment>', T.ShaderChunk.envmap_physical_pars_fragment.replace(
         'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
         'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );\n      reflectVec = normalize( vec3( reflectVec.x, abs( reflectVec.y ) * .85 + .07, reflectVec.z ) );'))
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { vec2 p0 = vSeaW.xz, g = vec2(0.0); float fw = length(fwidth(p0)), t = uTime;
-        // bend the wave field with broad noise and let it come and go in patches, so no regular grid of crests shows
-        vec2 p = p0 + 9.0 * vec2(seaN(p0 * .021 + t * .03), seaN(p0 * .021 + vec2(5.2, 1.3) - t * .02));
-        float patchA = .55 + .9 * seaN(p0 * .012 + vec2(t * .01, 3.7)), patchB = .55 + .9 * seaN(p0 * .017 + vec2(8.1, -t * .012));
-        // direction (x, z), wavelength (m), slope, speed; finer ripples fade out before they shimmer
-        ${[[.8, .6, 11, .09, .9], [-.5, .87, 6.3, .08, 1.3], [.95, -.3, 3.4, .07, 1.7], [-.2, .98, 1.9, .06, 2.4], [.6, .8, 1.1, .05, 3.1], [-.9, .45, .55, .04, 4.0]]
-          .map(w => w.map(v => v.toFixed(3))).map(([dx, dz, Ls, sl, sp]) => { const L = +Ls, f = (Math.PI * 2 / L).toFixed(3); return `g += vec2(${dx}, ${dz}) * ${sl} * (${+Ls > 3 ? 'patchA' : 'patchB'}) * cos(dot(p, vec2(${dx}, ${dz})) * ${f} - t * ${sp}) * (1.0 - smoothstep(.12, .5, fw * ${(1 / L).toFixed(3)}));`; }).join('\n        ')}
-        { vec2 q = p0 * .45 + vec2(t * .25, -t * .18); float e = .35, n0 = seaN(q);   // wind chop: a noisy slope on top
-          g += vec2(seaN(q + vec2(e, 0.0)) - n0, seaN(q + vec2(0.0, e)) - n0) / e * .18 * (1.0 - smoothstep(.1, .5, fw * .45)); }
-        g *= 1.0 - smoothstep(0.0, 1.0, surf);
-        // seen at a very low angle the fine ripples crowd into bands: lay them down toward a calm sheet
-        g *= mix(.35, 1.0, smoothstep(.04, .3, abs(normalize(cameraPosition - vSeaW).y)));
-        normal = normalize(normal + (viewMatrix * vec4(-g.x, 0.0, -g.y, 0.0)).xyz * 1.6); }`);
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n      normal = normalize(normal + (viewMatrix * vec4(-seaG.x, 0.0, -seaG.y, 0.0)).xyz);');
   };
   m.customProgramCacheKey = () => 'sea';
   return m;
+}
+// sand the waves have reached is darker and holds a dull shine; the wet edge wanders like the waterline, and the last
+// high tide has left a thin broken line of weed and shell above it. Runs after mottled(), which provides vMtPos and wtN.
+function wetSand(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float wetK = 0.;').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { vec2 w = vMtPos.xz; float z = w.y + (wtN(vec2(w.x * .07, 2.)) - .5) * 3.4 + (wtN(vec2(w.x * .31, 9.)) - .5) * 1.1;
+        float damp = smoothstep(${(SHORE - 8).toFixed(1)}, ${(SHORE - 3).toFixed(1)}, z), wet = smoothstep(${(SHORE - 3.2).toFixed(1)}, ${(SHORE - 1.4).toFixed(1)}, z); wetK = wet;
+        diffuseColor.rgb *= mix(vec3(1.), vec3(.8, .77, .73), damp) * mix(vec3(1.), vec3(.74, .72, .72), wet);
+        float tide = smoothstep(.55, .0, abs(z - ${(SHORE - 7.4).toFixed(1)})) * smoothstep(.52, .75, wtN(w * vec2(2.3, 5.)) * .6 + wtN(w * vec2(9., 14.)) * .4);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.09, .07, .045), tide * .75);
+        roughnessFactor = mix(roughnessFactor, .5, wet); }`);
+  };
+  const key = m.customProgramCacheKey.bind(m); m.customProgramCacheKey = () => key() + 'wet';
 }
 // lacy surf on the wet sand: irregular holes and threads of foam, fading up the beach
 function foamLace() {
@@ -281,7 +303,7 @@ export function seaTick(t) {
   const a = seaGeo.attributes.position.array;
   for (let n = 0; n < a.length; n += 3) {
     const k = Math.min(1, Math.max(0, (550 - seaBase[n + 1] - 10) / 50)), amp = .5 + .5 * k * k * (3 - 2 * k);   // half the swell near the beach
-    a[n + 2] = (Math.sin(seaBase[n] * .045 + t * 1.1) * .22 + Math.cos(seaBase[n + 1] * .06 + t * .8) * .18) * amp;
+    a[n + 2] = (Math.sin(seaBase[n] * .045 + seaBase[n + 1] * .021 + t * 1.1) * .15 + Math.sin(seaBase[n] * -.019 + seaBase[n + 1] * .067 + t * .8) * .16 + Math.sin(seaBase[n] * .011 + seaBase[n + 1] * .043 - t * .55) * .09) * amp;
   }
   seaGeo.attributes.position.needsUpdate = true; seaGeo.computeVertexNormals();
   foam.position.z = SHORE + .3 + Math.sin(t * .9) * .9; foam.position.y = sandY(foam.position.z) + .012; foam.material.opacity = .22 + Math.sin(t * .9 + 1) * .1;   // lace left on the wet sand as the swash runs back
@@ -510,7 +532,7 @@ export function buildWorld() {
   { const g = new T.PlaneGeometry(2400, 74, 1, 74).rotateX(-Math.PI / 2).translate(0, 0, 153), pa = g.attributes.position;   // the promenade (z 116) down under the water (z 190)
     for (let i = 0; i < pa.count; i++) pa.setY(i, sandY(pa.getZ(i)));
     g.computeVertexNormals(); const m = new T.Mesh(g, mats.sand = std(0xd9c08e, { roughness: .95 })); m.receiveShadow = true; scene.add(m); }
-  mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]);   // broad patches: no flat sheet of one colour from the air
+  mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]); wetSand(mats.sand);   // broad patches: no flat sheet of one colour from the air
   plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
   // the boardwalk: weathered timber planks laid across the walk (texture: 4 m of boardwalk, 26 planks)
   { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), pw = 1024 / 26;
@@ -525,7 +547,7 @@ export function buildWorld() {
     plane(CITY.x1 - CITY.x0, 6, mottled(std(0xffffff, { map: t, roughness: .88 }), 14, .12, [.85, .85, .85]), (CITY.x0 + CITY.x1) / 2, 0.02, 119); }
   seaGeo = new T.PlaneGeometry(2400, 1100, 90, 48);
   { const pa = seaGeo.attributes.position; for (let i = 0; i < pa.count; i++) { const u = (550 - pa.getY(i)) / 1100; pa.setY(i, 550 - 1100 * u * u); } }   // rows close together near the shore
-  const sea = new T.Mesh(seaGeo, seaShader(new T.MeshStandardMaterial({ color: 0x15607e, roughness: .22, metalness: 0, envMapIntensity: .55 })));
+  const sea = new T.Mesh(seaGeo, seaShader(new T.MeshStandardMaterial({ color: 0x124f68, roughness: .2, metalness: 0, envMapIntensity: .55 })));
   sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.25, SEA0 + 550); sea.receiveShadow = true; scene.add(sea);
   seaBase = seaGeo.attributes.position.array.slice();
   foam = plane(2400, 2.2, new T.MeshStandardMaterial({ color: 0xf2f4f2, roughness: .9, alphaMap: foamLace(), transparent: true, opacity: .4, depthWrite: false }), 0, -0.01, SHORE); foam.rotation.x = -Math.PI / 2 + Math.atan(.1);   // lit like the sand, so it never glows

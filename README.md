@@ -110,6 +110,9 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/districts.js` | Outer districts (Palm Grove, Palmera Heights, Ironworks, Port Sunreach, the docks), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/ferris.js` | The Ferris wheel: steel truss rims, braced A-frames, open gondolas and the night light show |
 | `js/docks.js` | The quay: ship-to-shore gantry cranes, the container ship, and the slab-and-oil-stain concrete of the port |
+| `js/palms.js` | Fan palms and feather palms: bark, leaf cards that let the sun through, wind |
+| `js/trees.js` | Street and park trees: two evergreens and the violet jacaranda |
+| `js/parks.js` | Park lawns: grass tufts, a gravel path between the trunks, bare earth under trees, shrubs |
 | `js/cars.js` | Driving, traffic AI, police and race cars, crashes; procedural car bodies used for SUVs and as the fallback |
 | `js/towerBase.js` | Lobbies at the foot of the glass towers: stone piers, tall lit lobby glazing, a metal fascia and an entrance canopy with downlights |
 | `js/streets.js` | Kerbs and gutters on every block; in Downtown and Midtown worn asphalt (tyre tracks, cracks, patches), manholes, storm drains and street name signs |

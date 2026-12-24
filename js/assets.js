@@ -54,7 +54,7 @@ function apply(key, img, have) {
   else if (key === 'sidewalk') setMap(mats.walk, tex(img, 8, 8));
   else if (key === 'sand') { setMap(mats.sand, tex(img, 400, 12.4)); mats.sand.color.setRGB(1.45, 1.36, 1.08); } // the photo sand is a dark grey-beige: lift it to light, sun-bleached beach sand
   else if (key === 'grass') setMap(mats.grass, tex(img, 240, 126));
-  else if (key === 'park') setMap(mats.park, tex(img, 3, 3));
+  else if (key === 'park') { setMap(mats.park, tex(img, 5, 5)); mats.park.color.setRGB(.92, .86, .84); }   // a watered but sun-worn lawn, not billiard cloth
   else if (key.startsWith('ad')) { const m = mats.ads[+key[2] - 1]; if (m) { const t = tex(img); m.map = t; m.emissiveMap = t; m.needsUpdate = true; } }
   else portraits[key] = img.src;
 }

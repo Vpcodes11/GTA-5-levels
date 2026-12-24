@@ -14,6 +14,11 @@ const VIEWS = [ // name, hour, camera, look-at
   ['sea', 16.5, [12, 2.6, 164], [-50, 0, 260]],             // the beach and the open sea in the afternoon sun
   ['bay', 15.5, [60, 45, 120], [-40, 0, 330]],             // the bay from above the beach: the sea at a distance
   ['beachdusk', 17.4, [-60, 2.5, 168], [40, 1, 185]],     // along the beach late in the day, toward the pier and the port
+  ['palms', 16, [-30, 1.8, 126], [10, 7, 118]],            // the palms along the beach road
+  ['grove', 10, [-154, 3, -40], [-176, 2, -8]],            // Palm Grove: houses, hedges and street trees
+  ['east', 15, [292, 3, 20], [240, 2, -30]],                // the east end of the grid
+  ['park', 16, [-101, 1.8, 15], [-86, 3.2, -4]],            // the Old Mission park: trees up close
+  ['parknight', 21.5, [-101, 1.8, 15], [-86, 3.2, -4]],     // and after dark
   ['wheel', 15.5, [34, 2.4, 122], [59, 15, 152]],          // the Ferris wheel from the beach road
   ['wheelnight', 21.5, [34, 2.4, 122], [59, 15, 152]],     // and lit up after dark
   ['docks', 15.5, [172, 9, 150], [242, 14, 205]],          // the quay: cranes and the ship

@@ -9,7 +9,9 @@ import { makeDistricts, districtsTick, districtMats } from './districts.js';
 import { buildStreets } from './streets.js';
 import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 import { curtainWall } from './curtainWall.js';
-import { leafy, lumpyCrown } from './foliage.js';
+import { PALMS, palmWind } from './palms.js';
+import { TREES } from './trees.js';
+import { buildParks } from './parks.js';
 import { weathered, mottled } from './weathering.js';
 
 export const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -528,12 +530,18 @@ function detailBuildings(roofMat, fr) {
 }
 
 export function buildWorld() {
-  plane(2400, 1260, mats.grass = std(0xbba76f), 0, -0.03, 116 - 630);
+  // the dry land round the city, with a hole where the city stands: a second huge sheet 3 cm under the asphalt won the
+  // depth test in places, and Palm Grove's roads came out as grass
+  { const X = [-1200, CITY.x0 + .5, CITY.x1 - .5, 1200], Z = [116 - 1260, CITY.z0 + .5, 116], pos = [], uv = [], idx = [];
+    for (const z of Z) for (const x of X) { pos.push(x, 0, z); uv.push((x + 1200) / 2400, (116 - z) / 1260); }
+    for (const [i, j] of [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]]) { const a = j * 4 + i; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx);
+    const m = new T.Mesh(g, mats.grass = std(0xbba76f)); m.position.y = -.03; m.receiveShadow = true; scene.add(m); }
   { const g = new T.PlaneGeometry(2400, 74, 1, 74).rotateX(-Math.PI / 2).translate(0, 0, 153), pa = g.attributes.position;   // the promenade (z 116) down under the water (z 190)
     for (let i = 0; i < pa.count; i++) pa.setY(i, sandY(pa.getZ(i)));
     g.computeVertexNormals(); const m = new T.Mesh(g, mats.sand = std(0xd9c08e, { roughness: .95 })); m.receiveShadow = true; scene.add(m); }
   mottled(mats.grass, 38, .28, [.78, .86, .62]); mottled(mats.sand, 26, .22, [.9, .84, .74]); wetSand(mats.sand);   // broad patches: no flat sheet of one colour from the air
-  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), 0, 0, (CITY.z0 + CITY.z1) / 2);
+  plane(CITY.x1 - CITY.x0, CITY.z1 - CITY.z0, mats.road = std(0x3b3d42, { roughness: .8, envMapIntensity: .45 }), (CITY.x0 + CITY.x1) / 2, 0, (CITY.z0 + CITY.z1) / 2);
   // the boardwalk: weathered timber planks laid across the walk (texture: 4 m of boardwalk, 26 planks)
   { const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const g = c.getContext('2d'), pw = 1024 / 26;
     for (let i = 0; i < 26; i++) { const v = .8 + Math.random() * .3, gr = Math.random() * .35;
@@ -576,30 +584,28 @@ export function buildWorld() {
     bldgs.push({ x, z, w, d, h, top: base + h, glass, base });
     return base + h;
   }
-  const trunkGeo = new T.CylinderGeometry(0.16, 0.3, 1, 6), trunkMat = std(0x8a6a48), leafGeo = new T.BoxGeometry(0.9, 0.06, 3.4), leafMat = leafy(std(0x4f7f38, { roughness: .8 }), 5, .7);
-  const canopyGeo = lumpyCrown(2), canopyMat = leafy(std(0x557c38, { roughness: .85 }), 2.6);   // js/foliage.js
   // detailed props from streetProps.js; they draw the same random numbers as the built-in shapes, so the city
   // layout (which follows one seeded sequence) stays exactly the same
   const part = (g, kind, x = 0, y = 0, z = 0) => { for (const k of PROP[kind]) g.add(M('sp_' + k, props[k].geo, props[k].mat, x, y, z)); };
+  // js/palms.js: tall fan palms along the beach road, a mix of both species elsewhere. The species comes from the
+  // spot itself; the random numbers drawn here are the ones the earlier palms drew, so the city plan is unchanged
+  const planted = [];   // every trunk and the radius of bare earth round it, for the parks
   function palm(x, z, base = 0.18) {
-    if (hasProps()) {
-      const h = R(7, 11), g = new T.Group(); g.position.set(x, base, z); g.rotation.set(R(-.04, .04), R(0, 6.3), R(-.04, .04));
-      for (let i = 0; i < 8; i++) { R(-.2, .2); R(.25, .55); }
-      g.scale.setScalar(h / 9); part(g, 'palm'); stamp(g); addBox({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, top: base + h }); return;
-    }
-    const h = R(7, 11), g = new T.Group(); g.position.set(x, base, z); g.rotation.set(R(-.1, .1), R(0, 6.3), R(-.12, .12));
-    const t = M('trunk', trunkGeo, trunkMat, 0, h / 2, 0); t.scale.y = h; g.add(t);
-    for (let i = 0; i < 8; i++) { const p = new T.Group(), q = new T.Group(); p.position.y = h; p.rotation.y = i / 8 * Math.PI * 2 + R(-.2, .2); q.rotation.x = R(.25, .55); q.add(M('leaf', leafGeo, leafMat, 0, 0, 1.5)); p.add(q); g.add(p); }
-    stamp(g); addBox({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, top: base + h });
+    planted.push([x, z, .85]);
+    const h = R(7, 11), lx = R(-.04, .04), ry = R(0, 6.3), lz = R(-.04, .04); for (let i = 0; i < 16; i++) rnd();
+    const f = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, road = z > 117 && z < 125, kind = PALMS[road ? (f < .5 ? 0 : 1) : f < .3 ? 0 : f < .52 ? 1 : f < .78 ? 2 : 3];
+    const k = h / 9 * kind.tall, g = new T.Group(), v = .86 + (f * 7 % 1) * .26; g.position.set(x, base, z); g.rotation.set(lx, ry, lz); g.scale.setScalar(k);
+    g.add(M('pt_' + kind.id, kind.trunk, kind.mats[0], 0, 0, 0, new T.Color(v, v, v)), M('pl_' + kind.id, kind.leaves, kind.mats[1], 0, 0, 0, new T.Color(v * (1 + (f * 13 % 1) * .12), v, v * .95)));
+    stamp(g); addBox({ x0: x - .3, x1: x + .3, z0: z - .3, z1: z + .3, top: base + 9 * k });
   }
   function tree(x, z, base = 0.18) {
-    if (hasProps()) {
-      const g = new T.Group(), sc = R(1.8, 2.6) / 2.2; g.position.set(x, base, z); g.rotation.y = R(0, 3); g.scale.setScalar(sc);
-      part(g, 'tree'); stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 6 * sc }); return;
-    }
-    const g = new T.Group(); g.position.set(x, base, z); const t = M('trunk', trunkGeo, trunkMat, 0, 1.2, 0); t.scale.y = 2.4; g.add(t);
-    const s = R(1.8, 2.6), c = M('canopy', canopyGeo, canopyMat, 0, 2.4 + s * .7, 0); c.scale.setScalar(s); c.rotation.y = R(0, 3); g.add(c);
-    stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 5 });
+    planted.push([x, z, 1.7]);
+    // js/trees.js; the kind comes from the spot, so whole stretches of a street can share one and the plan's numbers stay put
+    const sc = R(1.8, 2.6) / 2.2, ry = R(0, 3), f = Math.abs(Math.sin(x * 7.13 + z * 31.7) * 43758.5453) % 1, stretch = Math.abs(Math.sin(Math.round(x / 88) * 5.1 + Math.round(z / 44) * 9.7)) % 1;
+    const kind = stretch > .95 || f < .05 ? TREES.jacaranda : f < .55 ? TREES.ficusA : TREES.ficusB, v = .84 + (f * 7 % 1) * .3, g = new T.Group();
+    g.position.set(x, base, z); g.rotation.y = ry * 2; g.scale.setScalar(sc);
+    g.add(M('tt_' + kind.id, kind.trunk, kind.mats[0]), M('tl_' + kind.id, kind.leaves, kind.mats[1], 0, 0, 0, new T.Color(v * (.94 + (f * 13 % 1) * .14), v, v * .97)));
+    stamp(g); addBox({ x0: x - .35, x1: x + .35, z0: z - .35, z1: z + .35, top: base + 6 * sc });
   }
   const poleGeo = new T.CylinderGeometry(0.07, 0.1, 6.5, 6), armGeo = new T.BoxGeometry(0.08, 0.08, 1.8), lampGeo = new T.BoxGeometry(0.3, 0.12, 0.6), poleMat = std(0x55585e);
   function lamp(x, z, ry) {
@@ -654,7 +660,7 @@ export function buildWorld() {
   for (let x = CITY.x0 + 8; x <= 160; x += R(9, 14)) palm(x, 122 + R(0, 2), 0.02);
   for (let n = 0; n < 16; n++) palm(R(-320, 165), R(130, 165), 0);
   buildHills();
-  bake();
+  bake(); parksTick = buildParks(scene, parks, planted);
 
   // rooftop billboards for made-up brands; image assets can replace the placeholder art
   const ADS = [['BIG WAVE', 'BURGERS', '#e8452c', '#ffd23f'], ['SOLARA', 'SPF 50 SUNSCREEN', '#ff8a3d', '#fff4e6'], ['KESTREL', 'MOTORS', '#1d2b53', '#9fd3e0'], ['CORAL STRAND', 'REALTY', '#2e7d5b', '#f0e6c8']];
@@ -713,8 +719,9 @@ export const smokeStacks = [];
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
 let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rpLoading = false, neMod = null, neLoading = false, rxMod = null, rxLoading = false, cfMod = null, cfLoading = false, skMod = null, skLoading = false, tbMod = null, tbLoading = false;   // localStretches.js: small, builds each stretch on approach
+let parksTick = null;
 export function worldTick(t) {
-  districtsTick(t, nf);
+  districtsTick(t, nf); palmWind.value = t; parksTick && parksTick(camera.position);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
   if (nlMod) nlMod.nightLightsTick(dt);
   if (hvMod) hvMod.heavyTick(dt);

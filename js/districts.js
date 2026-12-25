@@ -5,6 +5,7 @@ import { T, R, pick, std, rnd, srgb } from './util.js';
 import { leafy } from './foliage.js';
 import { buildFerris } from './ferris.js';
 import { buildDocks, slabs } from './docks.js';
+import { plotBlock } from './palmGrove.js';
 
 const ub = new T.BoxGeometry(1, 1, 1);
 // Bench seats and bus stops, filled in by the street furniture: { kind: 'sit' | 'stop', x, z, f (facing), cx, cz (block) }
@@ -12,7 +13,6 @@ export const spots = [];
 // the Ferris wheel's centre, radius and spin, for boarding it (boardwalk.js)
 export const WHEEL = { spin: .07, cabs: 16, x: 0, z: 0, hub: 0, R: 0 };
 const cyl = new T.CylinderGeometry(.5, .5, 1, 14), cyl8 = new T.CylinderGeometry(.5, .5, 1, 8);
-const roofGeo = (() => { const s = new T.Shape([new T.Vector2(-.5, 0), new T.Vector2(.5, 0), new T.Vector2(0, 1)]); return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5); })();
 const C = h => new T.Color(h);
 
 // Canvas textures: a house front, corrugated metal and a container side.
@@ -20,12 +20,6 @@ function canvasTex(w, h, draw, color = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new T.CanvasTexture(c); if (color) srgb(t); t.anisotropy = 8; return t;
 }
-const houseMap = canvasTex(256, 128, (g, w, h) => {
-  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#e4ddd2'; g.fillRect(0, h - 10, w, 10);
-  for (const x of [22, 176]) { g.fillStyle = '#efe9df'; g.fillRect(x - 4, 34, 66, 56); const gr = g.createLinearGradient(0, 38, 0, 86); gr.addColorStop(0, '#93b1c6'); gr.addColorStop(1, '#40586c'); g.fillStyle = gr; g.fillRect(x, 38, 58, 48); g.fillStyle = '#efe9df'; g.fillRect(x + 27, 38, 4, 48); }
-  g.fillStyle = '#6b4a33'; g.fillRect(108, 46, 40, 82); g.fillStyle = '#c9a15a'; g.fillRect(140, 88, 4, 4);
-});
-const houseGlow = canvasTex(256, 128, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffcf86'; g.fillRect(22, 38, 58, 48); });
 const ribMap = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
   for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(x, 0, 5, h); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x + 8, 0, 2, h); }
@@ -39,8 +33,7 @@ const boxMap = canvasTex(256, 128, (g, w, h) => {
 });
 
 const M_ = {
-  house: std(0xffffff, { map: houseMap, emissiveMap: houseGlow, emissive: 0xffffff, emissiveIntensity: 0, roughness: .85 }),
-  roof: std(0xffffff, { roughness: .8 }), hedge: leafy(std(0x4d6e3e, { roughness: .9 }), 4.2, .45, { contrast: .55, ground: .45 }), white: std(0xf4f1ea, { roughness: .6 }),
+  hedge: leafy(std(0x4d6e3e, { roughness: .9 }), 4.2, .45, { contrast: .55, ground: .45 }), white: std(0xf4f1ea, { roughness: .6 }),
   villa: std(0xd6cdbd, { roughness: .9 }), villaGlass: std(0x1c2c38, { roughness: .08, metalness: .6, envMapIntensity: 1.6 }), pool: std(0x39b4d6, { roughness: .05, metalness: .1, emissive: 0x0d4a5c, emissiveIntensity: .3 }),
   deck: std(0xd8cfbf, { roughness: .8 }), rib: std(0xffffff, { map: ribMap, roughness: .6, metalness: .35 }), dark: std(0x2a2d33, { roughness: .7 }),
   box: std(0xffffff, { map: boxMap, roughness: .55, metalness: .3 }), brick: std(0x9a4a36, { roughness: .9 }), tank: std(0xdedad2, { roughness: .4, metalness: .5 }),
@@ -53,8 +46,7 @@ const M_ = {
 slabs(M_.concrete);
 // traffic lights swap between these two lit materials, so the whole city changes in step
 export const litA = std(0x220000, { emissive: 0xff2a1a, emissiveIntensity: 1.5 }), litB = std(0x002200, { emissive: 0x2aff5a, emissiveIntensity: 1.5 });
-export const districtMats = { house: M_.house, pool: M_.pool };
-const PASTEL = [0xf4e3c3, 0xe9c2b0, 0xcfe3d4, 0xd8e2f0, 0xf6efe0, 0xf0d6a8, 0xe3d0e8].map(C), ROOFS = [0x9a4a36, 0x5a5f66, 0x7a5a40, 0x3e4a5a].map(C);
+export const districtMats = { pool: M_.pool };
 const METAL = [0x8fa3b3, 0xb5643e, 0xd9d2c0, 0x5d8a8a, 0x9aa0a6, 0x7a8b6a].map(C), BOXES = [0xc8312b, 0x2f6db3, 0xe07b22, 0x2e7d5b, 0x8a8f96, 0x1d7a8a, 0xb8a032, 0x6e3a8a].map(C);
 const VILLA = [0xece4d4, 0xd9cbb2, 0xc9c2b8, 0xe6d8c8].map(C);
 const GOND = [0xa8322a, 0x2a5c8c, 0xc98a22, 0x2c7464].map(C);   // the Ferris wheel's gondolas
@@ -68,18 +60,14 @@ export function makeDistricts(ctx) {
   const group = () => new T.Group();
 
   // ---------- Palm Grove: family houses ----------
+  // The houses and their yards come from js/palmGrove.js, which has its own random stream. The numbers drawn here are the
+  // ones the first plain houses drew, so the seeded city plan after them stays as it was.
+  let kerb = null;
   function houses(cx, cz) {
+    const lot = plotBlock(cx, cz, { addBox, mapB, ramps: ctx.ramps }); kerb = lot.kerb;
     for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const g = group(), w = R(8, 10), d = R(7, 9), h = R(0, 1) < .45 ? R(5.8, 6.6) : R(3.4, 4), x = cx + lx * 6.4, z = cz + lz * 6.4;
-      put(g, 'hwall', M_.house, x, .18 + h / 2, z, w, h, d, pick(PASTEL));
-      const ridgeX = w > d, rh = R(1.6, 2.4);
-      put(g, 'hroof', M_.roof, x, .18 + h, z, (ridgeX ? d : w) + .7, rh, (ridgeX ? w : d) + .7, pick(ROOFS), ridgeX ? Math.PI / 2 : 0, roofGeo);
-      // hedges along the two street sides of the lot, with a gap for the path
-      put(g, 'hedge', M_.hedge, cx + lx * 8.5, .62, cz + lz * 13.4, 7, .9, .7); put(g, 'hedge', M_.hedge, cx + lx * 13.4, .62, cz + lz * 8.5, .7, .9, 7);
-      stamp(g);
-      solidBox(x, z, w, d, .18 + h + rh); solidBox(cx + lx * 8.5, cz + lz * 13.4, 7, .7, 1.1, false); solidBox(cx + lx * 13.4, cz + lz * 8.5, .7, 7, 1.1, false);
-      mapB.push([x, z, w, d, '#b4a490']);
-      if (rnd() < .7) (rnd() < .5 ? tree : palm)(cx + lx * R(11, 12.5), cz + lz * R(2, 4) * (rnd() < .5 ? 1 : -1) + lz * 1, .18);
+      for (let n = 0; n < 7; n++) rnd();
+      if (rnd() < .7) { const plant = rnd() < .5 ? tree : palm, [x, z] = lot.yard(lx, lz); rnd(); rnd(); rnd(); plant(x, z, .18); }
     }
   }
   // ---------- Palmera Heights: villas with pools ----------
@@ -205,7 +193,8 @@ export function makeDistricts(ctx) {
     for (let s = 0; s < 4; s++) {
       const items = kind === 'port' || kind === 'works' ? ['hydrant'] : kind === 'houses' || kind === 'villas' ? ['hydrant', 'tree'] : ['bench', 'bin', 'hydrant', rnd() < .25 ? 'bus' : 'bin'];
       items.forEach((it, n) => {
-        const u = -9 + n * 6 + R(-1, 1), [x, z, ry] = side(s, u), dx = Math.sin(ry), dz = Math.cos(ry);
+        let u = -9 + n * 6 + R(-1, 1); if (kind === 'houses') u = kerb(s, u, it);   // clear of the driveways
+        const [x, z, ry] = side(s, u), dx = Math.sin(ry), dz = Math.cos(ry);
         // benches and bus stops are places for pedestrians to sit and wait (people.js); f faces the road
         if (it === 'bench') spots.push({ kind: 'sit', x, z, f: ry + Math.PI, cx, cz, side: s });
         else if (it === 'bus') for (const k of [-1, 1]) spots.push({ kind: 'stop', x: x + Math.cos(ry) * k * 2.4 - dx * .1, z: z - Math.sin(ry) * k * 2.4 - dz * .1, f: ry + Math.PI, cx, cz, side: s });
@@ -220,7 +209,7 @@ export function makeDistricts(ctx) {
         if (it === 'hydrant') { put(g, 'hydrant', M_.hydrant, x, .5, z, .32, .65, .32, null, 0, cyl8); put(g, 'hydrantCap', M_.hydrant, x, .86, z, .22, .14, .22, null, 0, cyl8); solidBox(x, z, .35, .35, .9, false); }
         else if (it === 'bin') { put(g, 'bin', M_.green, x, .65, z, .6, .95, .6, null, 0, cyl8); solidBox(x, z, .6, .6, 1.1, false); }
         else if (it === 'bench') { put(g, 'benchSeat', M_.wood, x, .62, z, 1.8, .1, .5, null, ry); put(g, 'benchBack', M_.wood, x - dx * .22, .95, z - dz * .22, 1.8, .45, .08, null, ry); put(g, 'benchLeg', M_.pole, x, .4, z, 1.6, .4, .4, null, ry); solidBox(x, z, Math.abs(dz) > .5 ? 1.8 : .6, Math.abs(dz) > .5 ? .6 : 1.8, .7, false); }
-        else if (it === 'tree') ctx.tree(x - dx * .3, z - dz * .3, .18);
+        else if (it === 'tree') { const o = kind === 'houses' ? 0 : .3; ctx.tree(x - dx * o, z - dz * o, .18); }
         else if (it === 'bus') {
           const w = 4, bx = x - dx * .5, bz = z - dz * .5;
           put(g, 'busRoof', M_.white2, bx, 2.7, bz, w, .12, 1.6, null, ry); put(g, 'busBack', M_.glassP, bx - dx * .75, 1.55, bz - dz * .75, w, 2.2, .05, null, ry);

@@ -2,7 +2,7 @@
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
-import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, nf, blocks, HB, LO, ground, solid, randNode } from './world.js';
+import { scene, slabAt, slabY, rampAt, ramps, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, nf, blocks, HB, LO, ground, solid, randNode } from './world.js';
 import { S, plPos } from './state.js';
 import { peds, pl, knock, crossers, gawk } from './people.js';
 import { crime } from './police.js';
@@ -11,6 +11,7 @@ import { sfx, stationName } from './audio.js';
 import { smoke, explosion, sparks } from './fx.js';
 import { toast, setHelp } from './hud.js';
 import { makeVehicleModel, trafficStyle } from './vehicleModels.js';
+import { homeCars } from './palmGrove.js';
 import { lightState, spots } from './districts.js';
 import { detailed, downtown } from './streets.js';
 import { knockBox } from './streetDamage.js';
@@ -115,8 +116,8 @@ function addCruiserTrim(model, add) {
 
 // Sedans, police cruisers and sports cars use the modelled GLBs when they have loaded; SUVs, and every style
 // if the models are missing, use the procedural bodies above.
-export function makeCar(x, z, h, kind, color, sport) {
-  const g = new T.Group(), police = kind === 'police', model0 = sport ? 'sport' : police ? 'sedan' : trafficStyle();
+export function makeCar(x, z, h, kind, color, sport, want) {   // want: a style by name, otherwise one from the traffic mix
+  const g = new T.Group(), police = kind === 'police', model0 = sport ? 'sport' : police ? 'sedan' : want || trafficStyle();
   const colorValue = police ? 0x15171c : color || pick(CARC), model = makeVehicleModel(model0, colorValue, police), style = model || model0 === 'suv' ? model0 : 'sedan';
   const add = (geo, mat, sh) => { const m = new T.Mesh(geo, mat); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
   const addAt = (geo, mat, px, py, pz, sh) => { const m = add(geo, mat, sh); m.position.set(px, py, pz); return m; };
@@ -148,6 +149,9 @@ export function repaintCar(c, color) {
 export function removeCar(c) { scene.remove(c.g); c.model?.dispose(); const i = cars.indexOf(c); if (i >= 0) cars.splice(i, 1); }
 export function place(c, dt) {
   c.spin += c.v * dt / (c.model ? c.model.radius : .36); c.g.position.set(c.x, slabAt(c.x, c.z) ? .18 : c.z > CITY.z1 ? .02 : 0, c.z); c.g.rotation.y = c.h;
+  // on a driveway's ramp the axles stand at different heights
+  let slope = 0; const ramp = c.x < -157 && c.x > -195 && (rampAt(c.x + Math.sin(c.h) * 1.3, c.z + Math.cos(c.h) * 1.3) || rampAt(c.x, c.z) || rampAt(c.x - Math.sin(c.h) * 1.3, c.z - Math.cos(c.h) * 1.3));
+  if (ramp) { const f = slabY(c.x + Math.sin(c.h) * 1.35, c.z + Math.cos(c.h) * 1.35), b = slabY(c.x - Math.sin(c.h) * 1.35, c.z - Math.cos(c.h) * 1.35); c.g.position.y = (f + b) / 2; slope = Math.atan2(b - f, 2.7); }
   for (const [p, w, f] of c.wheels) { p.rotation.y = f ? c.steer * .5 : 0; w.rotation.x = c.spin; }
   // Body lean: the visual group rolls out of turns and pitches under braking and acceleration on a soft spring.
   // Only the drawing tilts; the physics stays flat.
@@ -157,13 +161,13 @@ export function place(c, dt) {
     c.pv += ((tp - c.pitch) * 80 - c.pv * 11) * k; c.pitch += c.pv * k;
     // kerbs: mounting or dropping off the pavement kicks the body up and costs some speed
     const on = slabAt(c.x, c.z);
-    if (c.onS !== undefined && on !== c.onS && Math.abs(c.v) > 1.5 && !c.dead) {
+    if (c.onS !== undefined && on !== c.onS && !ramp && Math.abs(c.v) > 1.5 && !c.dead) {
       const av = Math.min(Math.abs(c.v), 30); c.byv = Math.max(c.byv, (on ? .9 : .45) + av * (on ? .07 : .03)); c.pv += (on ? -1 : .6) * Math.sign(c.v) * (.25 + av * .02);
       c.v *= on ? .86 : .96; if (c === S.myCar) { S.shake = Math.max(S.shake, on ? .18 : .08); if (on && av > 6) sfx('land', c.x, c.z); }
     }
     c.onS = on;
     if (c.by > 0 || c.byv > 0) { c.by += c.byv * k; c.byv -= 22 * k; if (c.by <= 0) { c.by = 0; c.byv = 0; } }
-    c.g.rotation.x = c.pitch; c.g.rotation.z = c.roll; c.g.position.y += Math.abs(c.roll) * .35 + c.by;
+    c.g.rotation.x = c.pitch + slope; c.g.rotation.z = c.roll; c.g.position.y += Math.abs(c.roll) * .35 + c.by;
   }
   if (!c.dead && c.hp < 35 && Math.random() < dt * (c.hp < 15 ? 14 : 6)) smoke(c.x + Math.sin(c.h) * 1.8, 1.2, c.z + Math.cos(c.h) * 1.8, c.hp < 15);
   if (c.dead && Math.random() < dt * 3) smoke(c.x, 1.2, c.z, true);
@@ -509,6 +513,16 @@ export function initCars() {
   }
   parkDowntown();
   makeCar(19.05, 92, Math.PI, 'parked');
+  parkAtHome();
+}
+// Palm Grove: a car on some of the driveways (js/palmGrove.js says where), and nobody parked across one
+function parkAtHome() {
+  for (const c of cars.filter(c => c.kind === 'parked')) {
+    const b = ramps.length && Math.abs(Math.abs(c.x + 176) - HB - 1.05) < .1 && blocks.find(b => b.kind === 'houses' && Math.abs(c.z - b.cz) < HB); if (!b) continue;
+    const d = Math.sign(c.x - b.cx), clear = z => ramps.every(r => r.d !== d || z < r.z0 - 2.7 || z > r.z1 + 2.7) && !cars.some(o => o !== c && Math.hypot(o.x - c.x, o.z - z) < 6), at = Array.from({ length: 90 }, (_, k) => c.z + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4).find(z => Math.abs(z - b.cz) < 11 && clear(z));
+    if (at === undefined) removeCar(c); else { c.z = at; place(c, 0); }
+  }
+  for (const h of homeCars) makeCar(h.x, h.z, h.h, 'parked', h.col, false, h.style).home = true;
 }
 // Downtown kerbs: cars parked neatly in the bays between the parking meters, nose to tail in the direction of
 // traffic, close to the kerb. Not in front of bus stops. Own random stream, so the rest of the game is unchanged.

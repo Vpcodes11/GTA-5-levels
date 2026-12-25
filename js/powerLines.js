@@ -5,6 +5,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, std } from './util.js';
 import { scene, blocks, bldgs, parks, HB } from './world.js';
+import { homeDrops } from './palmGrove.js';
 
 let seed = 88211;
 const fr = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -50,7 +51,10 @@ export function buildPowerLines() {
       const side = fr() < .5 ? 1 : -1, z = b.cz + side * (HB - .5);
       const tops = run(b.cx - HB + 1, z, b.cx + HB - 1, z);
       if (b.kind === 'houses' || b.kind === 'villas') for (const t of tops) if (t && fr() < .6) {
-        const hz = b.cz + side * (HB - 9); wire.push(t[0], H - 1.4, t[1], t[0] + (fr() - .5) * 6, 4.6, hz);
+        // to the weatherhead of the nearest house (js/palmGrove.js), sagging a little; the villas have none, theirs just heads for the roof
+        const u = (fr() - .5) * 6, near = b.kind === 'houses' ? homeDrops.filter(q => Math.abs(q[0] - b.cx) < HB && Math.abs(q[2] - b.cz) < HB).sort((p, q) => Math.hypot(p[0] - t[0], p[2] - t[1]) - Math.hypot(q[0] - t[0], q[2] - t[1]))[0] : null;
+        if (near) { const at = k => [t[0] + (near[0] - t[0]) * k, H - 1.4 + (near[1] - H + 1.4) * k - 1.4 * k * (1 - k), t[1] + (near[2] - t[1]) * k]; for (let k = 0; k < 8; k++) wire.push(...at(k / 8), ...at((k + 1) / 8)); }
+        else wire.push(t[0], H - 1.4, t[1], t[0] + u, 4.6, b.cz + side * (HB - 9));
       }
     } else if (!b.kind) {
       // downtown: the line runs down the block's alley where there is one (the gap between the two halves)

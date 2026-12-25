@@ -4,7 +4,7 @@
 // into it, heavier where the wheels run. Merged into three meshes; replaces the old single dashed centre line.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, std, srgb } from './util.js';
-import { scene, CITY, GX0, GX1, GZ0, GZ1, nodeX, nodeZ, blocks, HB, LO } from './world.js';
+import { scene, CITY, GX0, GX1, GZ0, GZ1, nodeX, nodeZ, blocks, HB, LO, kerbRuns } from './world.js';
 
 let seed = 41077;
 const fr = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -61,8 +61,10 @@ export function buildRoadPaint() {
     if (Math.abs(b.cx) > 600) continue;
     for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const ex = b.cx + nx * (HB + .02), ez = b.cz + nz * (HB + .02), tx = nz, tz = -nx;
-      for (const s of [-1, 1]) { const u0 = s * (HB - .2), u1 = s * (HB - 6.2); strip(Rd, ex + tx * u0, ez + tz * u0, ex + tx * u1, ez + tz * u1, .22, .185); }
-      if (fr() < .18) { const u = (fr() - .5) * 10; strip(Y, ex + tx * (u - 3.5), ez + tz * (u - 3.5), ex + tx * (u + 3.5), ez + tz * (u + 3.5), .22, .185); }
+      // u runs along the kerb; where a driveway comes through there is no kerb to paint
+      const paint = (list, u0, u1) => { const runs = nx ? kerbRuns(b, nx, Math.min(tz * u0, tz * u1), Math.max(tz * u0, tz * u1)).map(([p, q]) => [p * tz, q * tz]) : [[u0, u1]]; for (const [p, q] of runs) strip(list, ex + tx * p, ez + tz * p, ex + tx * q, ez + tz * q, .22, .185); };
+      for (const s of [-1, 1]) paint(Rd, s * (HB - .2), s * (HB - 6.2));
+      if (fr() < .18) { const u = (fr() - .5) * 10; paint(Y, u - 3.5, u + 3.5); }
     }
   }
   const add = (list, col) => { if (!list.length) return 0; const m = new T.Mesh(mergeGeometries(list.map(g => g.index ? g.toNonIndexed() : g)), mat(col)); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = 2; scene.add(m); return list.length; };

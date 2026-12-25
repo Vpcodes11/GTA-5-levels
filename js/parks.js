@@ -33,10 +33,15 @@ function route(cx, cz, trunks) {
   }
   return best;
 }
+// one tuft and its material, shared with the front lawns of Palm Grove (js/palmGrove.js)
+let tuft1 = null;
+export const grassTuft = () => tuft1 || (tuft1 = {
+  geo: (() => { const pos = [], uv = [], nor = [], idx = []; for (let k = 0; k < 2; k++) { const a = k * 1.57 + .4, x = Math.cos(a) * .22, z = Math.sin(a) * .22, o = pos.length / 3; pos.push(-x, 0, -z, x, 0, z, x, .15, z, -x, .15, -z); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let i = 0; i < 4; i++) nor.push(0, 1, 0); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } const g = new T.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['uv', uv, 2], ['normal', nor, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.setIndex(idx); return g; })(),
+  mat: windy(std(0xffffff, { map: tuftTex(), alphaTest: .4, side: T.DoubleSide, roughness: .9, envMapIntensity: .4 }), true, .35),
+});
 export function buildParks(scene, parks, planted) {
   const lawns = [], dummy = new T.Object3D(), tint = new T.Color();
-  const tuft = (() => { const pos = [], uv = [], nor = [], idx = []; for (let k = 0; k < 2; k++) { const a = k * 1.57 + .4, x = Math.cos(a) * .22, z = Math.sin(a) * .22, o = pos.length / 3; pos.push(-x, 0, -z, x, 0, z, x, .15, z, -x, .15, -z); uv.push(0, 0, 1, 0, 1, 1, 0, 1); for (let i = 0; i < 4; i++) nor.push(0, 1, 0); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } const g = new T.BufferGeometry(); for (const [k, a, n] of [['position', pos, 3], ['uv', uv, 2], ['normal', nor, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n)); g.setIndex(idx); return g; })();
-  const tuftMat = windy(std(0xffffff, { map: tuftTex(), alphaTest: .4, side: T.DoubleSide, roughness: .9, envMapIntensity: .4 }), true, .35);
+  const { geo: tuft, mat: tuftMat } = grassTuft();
   const gt = gravelTex(); gt.wrapS = gt.wrapT = T.RepeatWrapping;
   const gravel = std(0xe6dcc8, { map: gt, roughness: .98, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const earth = std(0xffffff, { map: earthTex(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });

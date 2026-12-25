@@ -5,7 +5,8 @@ import { batchStaticBoxes } from './staticBatch.js';
 import { T, R, pick, clamp, std, $, rnd, srgb } from './util.js';
 import { S } from './state.js';
 import { QS, onQuality } from './quality.js';
-import { makeDistricts, districtsTick, districtMats } from './districts.js';
+import { makeDistricts, districtsTick } from './districts.js';
+import { finishGrove } from './palmGrove.js';
 import { buildStreets } from './streets.js';
 import { props, hasProps, PROP, dressStreets } from './streetProps.js';
 import { curtainWall } from './curtainWall.js';
@@ -57,8 +58,15 @@ export function addBox(b) {
 }
 export const near = (x, z) => grid.get(Math.floor(x / GS) * 1000 + Math.floor(z / GS)) || EMPTY;
 export const slabAt = (x, z) => { const i = Math.round(x / P), j = Math.round(z / P); return i >= GX0 - 3 && i <= GX1 - 4 && j >= GZ0 - 3 && j <= GZ1 - 4 && Math.abs(x - i * P) < HB && Math.abs(z - j * P) < HB; };
+// driveways cut through the kerb (js/palmGrove.js): { cx, cz (block), d (side: 1 east, -1 west), k0, k1 (along the kerb from the block's centre), z0, z1, x (the road's edge) }
+export const ramps = [];
+export const rampAt = (x, z) => { if (x < -155) for (const r of ramps) if (z > r.z0 && z < r.z1 && (r.x - x) * r.d >= 0 && (r.x - x) * r.d < 1.3) return r; return null; };
+// the height of the block's paving: .18, or the slope of a driveway's ramp down to the road
+export const slabY = (x, z) => { if (!slabAt(x, z)) return 0; const r = rampAt(x, z); return r ? .03 + .15 * (r.x - x) * r.d / 1.3 : .18; };
+// the stretches from u0 to u1 of a block's east or west kerb that no driveway cuts through
+export const kerbRuns = (b, d, u0, u1) => ramps.reduce((runs, r) => r.cx !== b.cx || r.cz !== b.cz || r.d !== d ? runs : runs.flatMap(([p, q]) => r.k1 <= p || r.k0 >= q ? [[p, q]] : [[p, r.k0], [r.k1, q]].filter(([i, j]) => j - i > .05)), [[u0, u1]]);
 export function ground(x, z, y) {
-  let g = slabAt(x, z) ? 0.18 : z > CITY.z1 ? Math.min(0.02, sandY(z) + .04) : 0;   // the beach slopes away at the water's edge
+  let g = slabAt(x, z) ? slabY(x, z) : z > CITY.z1 ? Math.min(0.02, sandY(z) + .04) : 0;   // the beach slopes away at the water's edge
   for (const b of near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y >= b.top - 0.35) g = Math.max(g, b.top);
   return g;
 }
@@ -201,7 +209,6 @@ export function applyTime() {
   for (const m of mats.glass || []) m.envMapIntensity = 2.6 - nf * 2.25;   // dark glass at night: the lit offices show, not the street in the panes
   interiorU.uNight.value = nf;
   hillsTime(nf, performance.now() / 1000);
-  districtMats.house.emissiveIntensity = nf * .9;
   // daylight contrast: a harder sun and less fill in the middle of the day, so shadows read dark and crisp
   const day = clamp(sunDir.y * 3, 0, 1) * (1 - nf);
   sun.intensity *= 1 + .3 * day; hemi.intensity *= 1 - .18 * day;
@@ -620,7 +627,7 @@ export function buildWorld() {
   const detail = hasProps() ? (kind, x, z, ry) => { const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; part(g, kind); stamp(g); } : null;
   // own random stream for the building detail pass, so the seeded city plan is untouched
   const fr = (seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(9071);
-  const D = makeDistricts({ M, stamp, addBox, mapB, palm, tree, building, scene, lampMat, piers, detail, roadSouth: CITY.z1 });
+  const D = makeDistricts({ M, stamp, addBox, mapB, ramps, palm, tree, building, scene, lampMat, piers, detail, roadSouth: CITY.z1 });
   for (const i of IS) for (const j of JS) {
     const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
     if (i === 0 && j === -1) { blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB }); const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI); D.tower(cx, cz); D.furniture(cx, cz, 'core'); continue; }
@@ -649,7 +656,7 @@ export function buildWorld() {
     if (IS.includes(i) && JS.includes(j)) continue;
     const cx = i * P, cz = j * P, kind = kindOf(i, j);
     blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB, kind });
-    const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), kind === 'port' || kind === 'works' ? D.yardMat : walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab);
+    if (kind !== 'houses') { const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), kind === 'port' || kind === 'works' ? D.yardMat : walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); }   // Palm Grove lays its own pavement, with driveways through it
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI);
     D[kind](cx, cz); D.furniture(cx, cz, kind);
   }
@@ -660,7 +667,7 @@ export function buildWorld() {
   for (let x = CITY.x0 + 8; x <= 160; x += R(9, 14)) palm(x, 122 + R(0, 2), 0.02);
   for (let n = 0; n < 16; n++) palm(R(-320, 165), R(130, 165), 0);
   buildHills();
-  bake(); parksTick = buildParks(scene, parks, planted);
+  bake(); parksTick = buildParks(scene, parks, planted); groveTick = finishGrove(scene, renderer, mats);
 
   // rooftop billboards for made-up brands; image assets can replace the placeholder art
   const ADS = [['BIG WAVE', 'BURGERS', '#e8452c', '#ffd23f'], ['SOLARA', 'SPF 50 SUNSCREEN', '#ff8a3d', '#fff4e6'], ['KESTREL', 'MOTORS', '#1d2b53', '#9fd3e0'], ['CORAL STRAND', 'REALTY', '#2e7d5b', '#f0e6c8']];
@@ -700,7 +707,7 @@ export function buildWorld() {
   detailBuildings(roofMat, fr); shopGlow();
   dressStreets({ scene, blocks, bldgs, addBox, HB, P });
   const nodes = []; forNodes((i, j) => nodes.push([nodeX(i), nodeZ(j), i, j]));
-  buildStreets({ scene, blocks, addBox, nodes, HB });
+  buildStreets({ scene, blocks, addBox, nodes, HB, kerbRuns });
 
   // minimap base image
   const MS = 2, MW = MAPW; mapBase = document.createElement('canvas'); mapBase.width = mapBase.height = MW * MS;
@@ -719,9 +726,9 @@ export const smokeStacks = [];
 // Old Mission's finished block (oldMission.js) loads the first time the player comes within 260 m of it
 const NOBLOCK = new URLSearchParams(location.search).has('noblock');
 let cvMod = null, cvLoading = false, fMod = null, omMod = null, omLoading = false, omT = 0, lsMod = null, lsLoading = false, slMod = null, slLoading = false, nlMod = null, nlLoading = false, hvMod = null, hvLoading = false, grLoading = false, atMod = null, atLoading = false, rfMod = null, rfLoading = false, fwMod = null, fwLoading = false, fxLoading = false, plLoading = false, rpLoading = false, neMod = null, neLoading = false, rxMod = null, rxLoading = false, cfMod = null, cfLoading = false, skMod = null, skLoading = false, tbMod = null, tbLoading = false;   // localStretches.js: small, builds each stretch on approach
-let parksTick = null;
+let parksTick = null, groveTick = null;
 export function worldTick(t) {
-  districtsTick(t, nf); palmWind.value = t; parksTick && parksTick(camera.position);
+  districtsTick(t, nf); palmWind.value = t; parksTick && parksTick(camera.position); groveTick && groveTick(camera.position, t);
   const dt = Math.min(.1, Math.max(0, t - omT)); omT = t;
   if (nlMod) nlMod.nightLightsTick(dt);
   if (hvMod) hvMod.heavyTick(dt);

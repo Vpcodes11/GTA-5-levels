@@ -16,6 +16,9 @@ const VIEWS = [ // name, hour, camera, look-at
   ['beachdusk', 17.4, [-60, 2.5, 168], [40, 1, 185]],     // along the beach late in the day, toward the pier and the port
   ['palms', 16, [-30, 1.8, 126], [10, 7, 118]],            // the palms along the beach road
   ['grove', 10, [-154, 3, -40], [-176, 2, -8]],            // Palm Grove: houses, hedges and street trees
+  ['grovefront', 10, [-157.2, 1.7, 1.5], [-168, 2.3, 8]],  // one of its front yards from the pavement
+  ['groverow', 10, [-153.2, 1.75, 34], [-166, 2.4, -6]],   // the row of homes along the avenue
+  ['grovenight', 21.5, [-157.2, 1.7, 1.5], [-168, 2.3, 8]], // the same yard after dark: porch lamps and lit rooms
   ['east', 15, [292, 3, 20], [240, 2, -30]],                // the east end of the grid
   ['park', 16, [-101, 1.8, 15], [-86, 3.2, -4]],            // the Old Mission park: trees up close
   ['parknight', 21.5, [-101, 1.8, 15], [-86, 3.2, -4]],     // and after dark

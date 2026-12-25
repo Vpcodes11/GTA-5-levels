@@ -247,7 +247,7 @@ function step(dt) {
   const fov = aim ? 48 : 62 + sp * 13;
   if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix(); }
   cineTick(dt, camera, scene);
-  cullFar(camera.position);
+  cullFar(camera.position, dt);
   sky.position.copy(camera.position);
   const F = plPos(), Sh = S.inside ? S.pos : F; // the shadow map covers the room you are in, so its walls keep the sun out
   sun.position.set(Sh.x, 0, Sh.z).addScaledVector(lightDir, 160); sun.target.position.set(Sh.x, 0, Sh.z); lampsTick(dt, F.x, F.z);

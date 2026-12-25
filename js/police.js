@@ -50,7 +50,7 @@ export function policeTick(dt, t) {
     for (const c of cops) if (c !== S.myCar && (!c.driver || cops.length > 2) && d2p(c, T0) > 90) { removeCar(c); break; }
   }
   const on = S.wanted > 0 && Math.sin(t * 14) > 0;
-  sirR.emissiveIntensity = S.wanted > 0 ? (on ? 2 : 0) : 0; sirB.emissiveIntensity = S.wanted > 0 ? (on ? 0 : 2) : 0;
+  sirR.emissiveIntensity = S.wanted > 0 ? (on ? 3.5 : .1) : 0; sirB.emissiveIntensity = S.wanted > 0 ? (on ? .1 : 3.5) : 0;
   renderStars();
 }
 function spawnCop() {

@@ -2,6 +2,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T } from './util.js';
+import { carPaint, paintColour, finishTemplate, dressCar } from './carFinish.js';
 
 const specs = {
   sport: {
@@ -31,7 +32,7 @@ export async function loadVehicleModels() {
     for (const url of urls) {
       try {
         const { scene } = await loader.loadAsync(url);
-        templates[key] = prepare(scene, spec); if (key === 'sedan') duskFinish(templates[key].root); return;
+        templates[key] = prepare(scene, spec, key); finishTemplate(templates[key].root, key); return;
       } catch (error) {
         if (url === urls.at(-1)) console.warn('Using the procedural fallback for ' + spec.name, error);
       }
@@ -41,7 +42,7 @@ export async function loadVehicleModels() {
 
 const sourceName = part => part.userData.name || part.parent.userData.name || part.name || part.parent.name;
 
-function prepare(model, spec) {
+function prepare(model, spec, key) {
   model.rotation.y = spec.yaw;
   model.position.y = -new T.Box3().setFromObject(model, true).min.y;
   model.updateMatrixWorld(true);
@@ -56,8 +57,14 @@ function prepare(model, spec) {
   }
   if (axles.length !== 4) throw new Error('Expected four wheel groups.');
   axles.sort((a, b) => b.center.z - a.center.z || a.center.x - b.center.x);
-  const coachwork = new Map();
+  const coachwork = new Map(), plates = [], cushions = []; let wheelX = 1;
   for (const part of parts) {
+    const box = new T.Box3().setFromObject(part, true), mid = box.getCenter(new T.Vector3());
+    if (/steering (wheel )?rim/i.test(sourceName(part))) wheelX = Math.sign(mid.x) || 1;
+    if (/seat cushion/i.test(sourceName(part))) cushions.push([mid, box.max.y]);
+    // the models' blank number plates give way to a real one per car (js/carFinish.js)
+    if (/(license|registration) plate$/i.test(sourceName(part))) { plates.push([mid.x, mid.y, mid.z > 0 ? box.max.z : box.min.z, mid.z > 0, .15]); continue; }
+    if (part.material.name === 'Plate') { plates.push([0, plateY(part, 1), box.max.z, true, .165], [0, plateY(part, -1), box.min.z, false, .165]); continue; }
     let batches = coachwork;
     const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
     geometry.applyMatrix4(part.matrixWorld);
@@ -86,9 +93,16 @@ function prepare(model, spec) {
     addBatches(pivot, fixed);
     addBatches(spin, rolling);
   });
-  return { root, spec, radius: axles[0].radius };
+  // where the driver sits: on the front cushion behind the wheel; the Sunreach bodies follow tools/vehicles/build_vehicle.py
+  const all = new T.Box3().setFromObject(root, true), size = all.getSize(new T.Vector3()), front = cushions.filter(([m]) => m.x * wheelX > 0).sort((a, b) => b[0].z - a[0].z)[0];
+  size.x = Math.min(size.x, 2.0);   // without the mirrors
+  const at = front ? { x: front[0].x, y: front[1], z: front[0].z - .06 } : SEATS[key], roof = parts.reduce((y, part) => /^glass/i.test(part.material.name) ? Math.max(y, new T.Box3().setFromObject(part, true).max.y) : y, 0);   // the top of the windows: aerials stand higher
+  const seat = at && { ...at, s: Math.min(1, (roof - .01 - at.y) / .87) };
+  return { root, spec, key, roof: roof + .045, plates, seat, size, radius: axles[0].radius };
 }
 
+const SEATS = { suv: { x: .4, y: .75, z: .06 }, hatch: { x: .4, y: .72, z: .01 }, pickup: { x: .4, y: .82, z: .04 }, van: { x: .4, y: .74, z: .51 } };
+function plateY(part, side) { const p = part.geometry.attributes.position, v = new T.Vector3(); let lo = 9, hi = -9; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(part.matrixWorld); if (v.z * side > 0) { lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); } } return (lo + hi) / 2; }
 function addBatches(group, batches) {
   for (const { material, geometries } of batches.values()) {
     const mesh = new T.Mesh(mergeGeometries(geometries), material);
@@ -123,18 +137,7 @@ function taxiSign() {
   return signParts = { shape, faceMats: [base, base, base, base, face, face], foot: new T.BoxGeometry(.5, .04, .22), base };
 }
 
-// Sedan and taxi finish for the dusk light: matte tyres, crisp glass highlights. Shared template materials, so
-// every sedan gets them once. The paint coat is set per car below; the damage look still clones and changes glass.
-function duskFinish(root) {
-  const done = new Set();
-  root.traverse(node => {
-    const m = node.material; if (!node.isMesh || !m || done.has(m)) return; done.add(m);
-    if (/^rubber/.test(m.name)) { m.clearcoat = 0; m.roughness = .92; m.metalness = 0; m.color.multiplyScalar(.85); }
-    else if (/^glass/.test(m.name)) { m.roughness = .02; m.clearcoat = 1; m.clearcoatRoughness = 0; m.envMapIntensity = 1.6; m.specularIntensity = 1; }
-    else if (/^chrome/.test(m.name)) { m.roughness = .1; m.envMapIntensity = 1.3; }
-  });
-}
-export function makeVehicleModel(style, color) {
+export function makeVehicleModel(style, color, police) {
   if (typeof style === 'boolean') style = style ? 'sport' : 'sedan';
   const taxi = style === 'taxi', template = templates[taxi ? 'sedan' : style];
   if (!template) return null;
@@ -148,30 +151,24 @@ export function makeVehicleModel(style, color) {
     node.material.name = 'Vehicle paint';
     // This texture carries the source finish colour. Use the game's paint colour for resprays.
     node.material.map = null;
-    node.material.metalness = .34;
-    node.material.roughness = .28;
-    if (template === templates.sedan) {
-      // glossy: a smooth clear coat over a slightly softer, flaked base that catches the low sun
-      Object.assign(node.material, { metalness: .42, roughness: .36, clearcoat: 1, clearcoatRoughness: .035, envMapIntensity: 1.25 });
-    }
-    node.material.userData.base = { metalness: node.material.metalness, roughness: node.material.roughness, coat: node.material.clearcoat ?? 0 };
+    carPaint(node.material, police);
     paint.push(node.material);
   });
-  function repaint(value) { for (const finish of paint) finish.color.setHex(value); }
+  function repaint(value) { for (const finish of paint) paintColour(finish, value); }
   repaint(color);
   if (taxi) {
     // sit the sign on the roof: the highest point of the body, a little behind its middle
     const bounds = new T.Box3().setFromObject(template.root, true), z = (bounds.min.z + bounds.max.z) / 2 - .25, P = taxiSign();
-    const sign = new T.Mesh(P.shape, P.faceMats); sign.position.set(0, bounds.max.y + .1, z); sign.castShadow = true;
-    const foot = new T.Mesh(P.foot, P.base); foot.position.set(0, bounds.max.y - .005, z);
+    const sign = new T.Mesh(P.shape, P.faceMats); sign.position.set(0, template.roof + .125, z); sign.castShadow = true;
+    const foot = new T.Mesh(P.foot, P.base); foot.position.set(0, template.roof + .015, z);
     root.add(sign, foot);
   }
   const wheels = [0, 1, 2, 3].map(i => {
     const pivot = root.getObjectByName('axle-' + i);
     return [pivot, pivot.getObjectByName('wheel-spin'), i < 2];
   });
-  const damage = damageLook(root, paint);
-  return { root, wheels, repaint, damage: damage.update, radius: template.radius,
+  const damage = damageLook(root, paint), look = dressCar(root, template, police);
+  return { root, wheels, repaint, look, damage: damage.update, radius: template.radius,
     dispose() { for (const finish of paint) finish.dispose(); damage.dispose(); } };
 }
 

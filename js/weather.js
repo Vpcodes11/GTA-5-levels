@@ -65,9 +65,16 @@ function makePuddles() {
 const HL = 48; let beams, beamMat;
 function makeBeams() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(32, 120, 4, 32, 90, 90); gr.addColorStop(0, 'rgba(255,240,205,.95)'); gr.addColorStop(1, 'rgba(255,240,205,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+  // two pools from the two lamps: they start narrow at the bumper (the top of the picture), spread, overlap and fade out
+  // before any edge of the picture, or the road would show a lit rectangle
+  const d = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const t = y / 127, u = x / 63 * 2 - 1, w = .1 + .3 * Math.sqrt(t), lobe = s => Math.exp(-(((u - s * (.27 + .06 * t)) / w) ** 2)), ends = Math.min(1, t / .1) * (1 - t) ** 1.5, side = Math.min(1, (1 - Math.abs(u)) / .25), i = (y * 64 + x) * 4;
+    d.data[i] = 255; d.data[i + 1] = 238; d.data[i + 2] = 205; d.data[i + 3] = 255 * Math.min(1, (lobe(-1) + lobe(1)) * ends * side);
+  }
+  g.putImageData(d, 0, 0);
   beamMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  beams = new T.InstancedMesh(new T.PlaneGeometry(4.2, 9).rotateX(-Math.PI / 2).translate(0, 0, 4.5), beamMat, HL); beams.frustumCulled = false; beams.count = 0; scene.add(beams);
+  beams = new T.InstancedMesh(new T.PlaneGeometry(5.6, 13).rotateX(-Math.PI / 2).translate(0, 0, 6.4), beamMat, HL); beams.frustumCulled = false; beams.count = 0; scene.add(beams);
 }
 
 // keep the base look so weather can be laid over it each frame (applyTime sets the time-of-day values first)
@@ -104,7 +111,7 @@ export function weatherTick(dt) {
   rain.visible = rn > .02 && !S.inside;
   // headlight pools for the nearest cars with drivers, at night (and in rain or fog, from dusk)
   const lit = Math.max(nf, (rn + fogNow) * .6 * (S.hour < 7.5 || S.hour > 17 ? 1 : .4));
-  beamMat.opacity = lit * .38; let n = 0;
+  beamMat.opacity = lit * .5; let n = 0;
   if (lit > .03) {
     const cx = camera.position.x, cz = camera.position.z;
     for (const c of cars) {

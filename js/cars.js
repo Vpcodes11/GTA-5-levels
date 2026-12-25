@@ -2,7 +2,7 @@
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { T, R, pick, clamp, wrap, mc_, std, paint } from './util.js';
-import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, blocks, HB, LO, ground, solid, randNode } from './world.js';
+import { scene, slabAt, CITY, SHORE, WORLD, near, nbrs, node, same, lanePt, nearestNode, nodeX, nodeZ, headMat, nf, blocks, HB, LO, ground, solid, randNode } from './world.js';
 import { S, plPos } from './state.js';
 import { peds, pl, knock, crossers, gawk } from './people.js';
 import { crime } from './police.js';
@@ -70,43 +70,43 @@ const rimGeo = merge([new T.CylinderGeometry(.2, .2, .16, 14), new T.CylinderGeo
 const policeGeo = { doors: merge([bx(.02, .34, 1.7, -.958, .66, 0), bx(.02, .34, 1.7, .958, .66, 0)]), bar: bx(1.1, .08, .3, 0, 1.52, -.15), siren: new T.BoxGeometry(.48, .12, .28) };
 const tailMat = std(0x701010, { emissive: 0xff2a2a, emissiveIntensity: .4 }), glassC = std(0x0b1016, { roughness: .05, metalness: .4, envMapIntensity: 1.8 }), tyre = std(0x1b1c20, { roughness: .92 }), burnt = mc_(0x1c1a18);
 const trimMat = std(0x141518, { roughness: .55 }), rimMat = std(0xb9bec4, { metalness: .9, roughness: .28 });
-export const sirR = std(0x400000, { emissive: 0xff1010, emissiveIntensity: 0 }), sirB = std(0x000040, { emissive: 0x2060ff, emissiveIntensity: 0 });
-export const CARC = [0xc8312b, 0xf2f2ee, 0x1d1f24, 0x2f6db3, 0xe6b422, 0x7a8288, 0x2e7d5b, 0xd96a26, 0x7b2d8a, 0x9fd3e0];
+export const sirR = std(0x6e0a0c, { emissive: 0xff1010, emissiveIntensity: 0, roughness: .12 }), sirB = std(0x0c2280, { emissive: 0x2060ff, emissiveIntensity: 0, roughness: .12 });
+// what people really drive: mostly white, black, silver and grey, then dark blues, reds and greens, and the odd bright one
+export const CARC = [0xe9e9e4, 0xe9e9e4, 0x141518, 0x141518, 0xa9adb0, 0xa9adb0, 0x5b6066, 0x34383d, 0x1f3358, 0x2a5f9e, 0x7d1a1c, 0xb3261f, 0x24473a, 0x9c8f78, 0x5a3a28, 0xd39a1e];
 // Police trim for the modelled sedan: a light bar and door decals projected onto the paint.
-const cruiserBar = new T.BoxGeometry(.39, .07, .18);
-const cruiserMount = new T.BoxGeometry(.87, .035, .21);
+const lens = (w, x) => new T.CapsuleGeometry(.05, w - .1, 4, 10).rotateZ(Math.PI / 2).scale(1, .95, 2.1).translate(x, 1.51, .05);
+const cruiserLens = [lens(.46, -.3), lens(.46, .3)], cruiserBlack = merge([bx(1.16, .03, .2, 0, 1.452, .05), bx(.05, .05, .1, -.42, 1.43, .05), bx(.05, .05, .1, .42, 1.43, .05), bx(.14, .09, .2, 0, 1.505, .05),
+  // push bumper: two uprights with rubber faces and three rails
+  ...[-.27, .27].flatMap(x => [bx(.06, .46, .07, x, .58, 2.5), bx(.05, .06, .16, x, .47, 2.42), bx(.05, .06, .16, x, .66, 2.42)]), ...[.42, .58, .76].map(y => new T.CylinderGeometry(.022, .022, .8, 8).rotateZ(Math.PI / 2).translate(0, y, 2.5)),
+  new T.CylinderGeometry(.006, .004, .7, 5).rotateX(-.35).translate(-.35, 1.62, -1.15)]);   // and the radio aerial
+const cruiserSpot = new T.CylinderGeometry(.062, .05, .1, 12).rotateX(Math.PI / 2).translate(.98, 1.08, 1.02);
 let cruiserDecals;
 let cruiserDoorMaterial;
 function addCruiserTrim(model, add) {
-  add(cruiserMount, mc_(0x161b22), 0, 1.442, .05, true);
-  add(cruiserBar, sirR, -.21, 1.49, .05);
-  add(cruiserBar, sirB, .21, 1.49, .05);
+  add(cruiserBlack, trimMat, 0, 0, 0, true); add(cruiserSpot, rimMat, 0, 0, 0);
+  add(cruiserLens[0], sirR, 0, 0, 0); add(cruiserLens[1], sirB, 0, 0, 0);
   if (!cruiserDoorMaterial) {
     const surface = document.createElement('canvas');
-    surface.width = 512;
-    surface.height = 92;
-    const ctx = surface.getContext('2d');
-    ctx.fillStyle = '#e4dfcf';
-    ctx.fillRect(0, 0, 512, 92);
-    ctx.fillStyle = '#253044';
-    ctx.fillRect(0, 79, 512, 13);
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 45px sans-serif';
-    ctx.fillText('POLICE', 256, 47);
-    ctx.font = 'bold 17px sans-serif';
-    ctx.fillText('SUNREACH BAY', 256, 70);
-    const map = new T.CanvasTexture(surface);
+    surface.width = 1024;
+    surface.height = 256;
+    const ctx = surface.getContext('2d');   // clear between the letters: the doors under it are white already
+    ctx.fillStyle = '#1a2440'; ctx.textAlign = 'center';
+    ctx.font = 'bold 128px "Arial Black", Arial, sans-serif'; ctx.fillText('POLICE', 560, 138, 640);
+    ctx.font = 'bold 34px Arial, sans-serif'; ctx.fillText('CITY OF SUNREACH BAY', 560, 186); ctx.fillRect(0, 212, 1024, 14); ctx.fillStyle = '#c49a3a'; ctx.fillRect(0, 230, 1024, 6);
+    // the badge: a seven-pointed star
+    ctx.beginPath(); for (let i = 0; i < 14; i++) { const r = i % 2 ? 40 : 72, a = i / 14 * Math.PI * 2 - Math.PI / 2; ctx.lineTo(128 + Math.cos(a) * r, 112 + Math.sin(a) * r); } ctx.fill(); ctx.fillStyle = '#1a2440'; ctx.beginPath(); ctx.arc(128, 112, 26, 0, 7); ctx.fill();
+    const map = new T.CanvasTexture(surface); map.anisotropy = 8;
     map.colorSpace = T.SRGBColorSpace;
-    cruiserDoorMaterial = std(0xffffff, { map, roughness: .5, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    cruiserDoorMaterial = std(0xffffff, { map, transparent: true, depthWrite: false, roughness: .4, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   }
   if (!cruiserDecals) {
     cruiserDecals = [];
     model.updateMatrixWorld(true);
     for (const side of [-1, 1]) for (const part of model.children) {
       if (part.material?.name !== 'Vehicle paint') continue;
-      const position = new T.Vector3(side * .91, .78, -.12);
+      const position = new T.Vector3(side * .91, .73, .05);
       const orientation = new T.Euler(0, side * Math.PI / 2, 0);
-      const geometry = new DecalGeometry(part, position, orientation, new T.Vector3(1.56, .24, .18));
+      const geometry = new DecalGeometry(part, position, orientation, new T.Vector3(1.6, .4, .3));
       if (geometry.attributes.position.count) cruiserDecals.push(geometry);
     }
   }
@@ -117,7 +117,7 @@ function addCruiserTrim(model, add) {
 // if the models are missing, use the procedural bodies above.
 export function makeCar(x, z, h, kind, color, sport) {
   const g = new T.Group(), police = kind === 'police', model0 = sport ? 'sport' : police ? 'sedan' : trafficStyle();
-  const colorValue = police ? 0x15171c : color || pick(CARC), model = makeVehicleModel(model0, colorValue), style = model || model0 === 'suv' ? model0 : 'sedan';
+  const colorValue = police ? 0x15171c : color || pick(CARC), model = makeVehicleModel(model0, colorValue, police), style = model || model0 === 'suv' ? model0 : 'sedan';
   const add = (geo, mat, sh) => { const m = new T.Mesh(geo, mat); m.castShadow = !!sh; m.receiveShadow = true; g.add(m); return m; };
   const addAt = (geo, mat, px, py, pz, sh) => { const m = add(geo, mat, sh); m.position.set(px, py, pz); return m; };
   const wheels = [];
@@ -560,11 +560,12 @@ function setFar(c, far) {
   c.far = far; for (const ch of c.g.children) if (ch !== c.lod && ch !== c.hz) ch.visible = !far; c.lod.visible = far;
   if (far && c.dead) c.lod.userData.paint.material = lodPaint(0x1c1a18);
 }
-export function cullFar(cam) {
+export function cullFar(cam, dt = .016) {
   const cx = cam.x, cz = cam.z, rc = DRAW.car * DRAW.car, rp = DRAW.ped * DRAW.ped, lo = (DRAW.lod - 3) ** 2, hi = (DRAW.lod + 3) ** 2;
   for (const c of cars) {
     const dx = c.x - cx, dz = c.z - cz, d2 = dx * dx + dz * dz; c.g.visible = c === S.myCar || d2 < rc;
     if (!c.g.visible || c.style === 'bus' || c.heavy) continue;
+    if (c.model && !c.far) c.model.look(c, dt, nf, c === S.myCar);   // driver, lamps, brake lights
     if (c === S.myCar) { if (c.far) setFar(c, false); continue; }
     if (!c.far && d2 > hi) setFar(c, true); else if (c.far && d2 < lo) setFar(c, false);
   }

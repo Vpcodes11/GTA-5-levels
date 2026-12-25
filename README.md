@@ -130,6 +130,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/hangouts.js` | Downtown hangouts staffed from the passing crowd: two hot-dog carts with a vendor and a moving queue, a busker with a guitar, an open case and a little audience, and after dark groups with drinks outside Tony's Pizza, Harbor Liquor and the 24 HR Mart |
 | `js/bench.js` | The `?bench` benchmark drive |
 | `js/vehicleModels.js` | Car models from the GLBs (supercar, sedan, taxi, SUV, pickup, courier van), the traffic mix, and damage looks: dents, cracked and blown-out glass, worn paint |
+| `js/carFinish.js` | Car paint (flake, clear coat, dust), tinted glass, switching lamps, number plates, drivers, police livery colours |
 | `js/handheldModels.js` | Pistol and SMG models in the player's hand |
 | `js/people.js` | Pedestrians (crossing on the walk phase, sitting, waiting at bus stops, phones, chatting in pairs, phone calls) and the player body |
 | `js/oldMission.js` | Old Mission's finished block (Cormorant Ave at Strand Blvd): Mission Fish Co. and its delivery door, Marea Café, the 1911 cannery ghost sign and plaque, salt and road wear, locals, its sounds. Loaded on approach |

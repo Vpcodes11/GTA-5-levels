@@ -99,8 +99,8 @@ export function buildStreets({ scene, blocks, addBox, nodes, HB, kerbRuns }) {
   const kerbs = [], gutters = [];
   for (const b of blocks) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const ry = nx ? 0 : Math.PI / 2;   // the kerb runs along the block's edge: north-south on the east and west sides
-    // Palm Grove's driveways cut through the kerb on its two avenues
-    const runs = nx && b.kind === 'houses' ? kerbRuns(b, nx, -HB, HB) : [[-HB, HB]]; for (const [p, q] of runs) kerbs.push([b.cx + nx * (HB - .16), .1, b.cz + nz * (HB - .16) + (nx ? (p + q) / 2 : 0), ry, 1, (q - p) / (2 * HB)]);
+    // the driveways of Palm Grove and Palmera Heights cut through the kerb on the avenues
+    const runs = nx && (b.kind === 'houses' || b.kind === 'villas') ? kerbRuns(b, nx, -HB, HB) : [[-HB, HB]]; for (const [p, q] of runs) kerbs.push([b.cx + nx * (HB - .16), .1, b.cz + nz * (HB - .16) + (nx ? (p + q) / 2 : 0), ry, 1, (q - p) / (2 * HB)]);
     gutters.push([b.cx + nx * (HB + .3), .004, b.cz + nz * (HB + .3), ry, 1, 1]);
   }
   const kerbGeo = new T.BoxGeometry(.32, .21, HB * 2 + .02), kerbMat = std(0xd2cdc3, { roughness: .82 });

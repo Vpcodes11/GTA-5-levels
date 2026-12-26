@@ -11,7 +11,7 @@ import { Flora, CELL as C, floraMaterial } from './yardPlants.js';
 import * as Y from './yards.js';
 import { grassTuft } from './parks.js';
 
-const HB = 16, IN = 13.2, LAWN = Y.LAWN, STRIP = [14.98, 15.69];   // half a block; where the pavement ends and the yards begin; the grass strip by the kerb
+export const IN = 13.2; const HB = 16, LAWN = Y.LAWN, STRIP = [14.98, 15.69];   // half a block; where the pavement ends and the yards begin; the grass strip by the kerb
 let seed = 71993;
 const fr = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const homes = [], homeCars = [], homeDrops = [], groveStats = { blocks: 0, tris: 0, plants: 0, panes: 0, ms: 0 };
@@ -68,9 +68,28 @@ const ROOF = { spanish: '#cfc6b6', mission: '#b8694a', monterey: '#b8694a', ding
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
 const plots = [], signs = { p: [], n: [], u: [], c: [], i: [] }, wire = { p: [], u: [], i: [] };
+// what one block is built into: K everything solid, G the panes, Q plants, M the lawn map, and lists of lamps, collision boxes and so on
+export function openPlot(cx, cz, mapB, r = fr) {
+  Y.signSheet(); mapB.push([cx, cz, 2 * IN, 2 * IN, '#93a869']);
+  return { K: new Kit(), G: new Panes(), Q: new Flora(), M: new Y.LawnMap(cx, cz), signs, wire, lamps: [], solids: [], keep: [], cuts: [], aprons: [], cars: homeCars, map: mapB, drops: [], beds: [], r, st: {}, cx, cz, spots: {}, taken: [] };
+}
+// the side of the block a point by the kerb belongs to: 0 north, 1 south, 2 west, 3 east
+const edge = (B, p) => { const x = p[0] - B.cx, z = p[2] - B.cz; return Math.abs(x) > Math.abs(z) ? x > 0 ? 3 : 2 : z > 0 ? 1 : 0; };
+export function closePlot(B, { addBox, ramps }) {
+  const { cx, cz } = B;
+  Y.ramps(B, IN); for (const s of B.solids) addBox(s); homeDrops.push(...B.drops); plots.push(B);
+  for (const [p, h, ramp] of B.cuts) if (ramp) { const d = Math.sign(p[0] - cx), c = p[2] - cz; ramps.push({ cx: B.cx, cz: B.cz, d, k0: c - h, k1: c + h, z0: p[2] - h + Y.RAMP.flare * .6, z1: p[2] + h - Y.RAMP.flare * .6, x: B.cx + d * HB }); }
+  // where the city may put its trees and hydrants: one spot a yard; along the kerb, clear of the drives
+  const cutsOn = side => B.cuts.filter(([p]) => edge(B, p) === side).map(([p, w]) => [side > 1 ? p[2] - cz : p[0] - cx, w]);
+  return {
+    yard: (lx, lz) => B.spots[lx + ',' + lz](),
+    kerb(side, u, what) {
+      const cuts = cutsOn(side), need = what === 'tree' ? 1.1 : .55, ok = v => cuts.every(([c, w]) => Math.abs(v - c) > w + need) && B.taken.every(([s, c]) => s !== side || Math.abs(v - c) > 1.6), a = Math.sin(cx + cz * 3 + side) > 0 ? 1 : -1;
+      const list = what === 'tree' && side > 1 ? [11.3 * a, -11.3 * a, 9.8 * a, -9.8 * a, 8.4 * a, -8.4 * a, 4.6 * a, -4.6 * a, 6.6 * a, -6.6 * a, 0] : Array.from({ length: 60 }, (_, k) => u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4), v = list.find(ok) ?? u; B.taken.push([side, v]);
+      if (what === 'tree') B.M.at0(side < 2 ? cx + v : cx + (side === 3 ? 15.3 : -15.3), side < 2 ? cz + (side ? 15.3 : -15.3) : cz + v, .62, Y.SOIL); return v; } };
+}
 export function plotBlock(cx, cz, { addBox, mapB, ramps }) {
-  const t0 = performance.now(), K = new Kit(), plan = PLAN[cz]; Y.signSheet(); mapB.push([cx, cz, 2 * IN, 2 * IN, '#93a869']);
-  const B = { K, G: new Panes(), Q: new Flora(), M: new Y.LawnMap(cx, cz), signs, wire, lamps: [], solids: [], keep: [], cuts: [], aprons: [], cars: homeCars, map: mapB, drops: [], beds: [], r: fr, st: {}, cx, cz, spots: {}, taken: [] };
+  const t0 = performance.now(), plan = PLAN[cz], B = openPlot(cx, cz, mapB), K = B.K;
   for (const [side, f] of [['E', 1], ['W', -1]]) plan[side].forEach((q, i) => {
     // n: on which side the neighbour is; s: the drive's side; turn: which way round the house is built
     const n = (i ? 1 : -1) * f, s = q.d * n, turn = (s ? s * (MIRROR[q.k] || 1) : 1) * (q.m || 1), R = REACH[q.k], pal = PALS[q.k][q.p], off = R && s ? -s * Math.min(1.9, 6 - R[-s * turn > 0 ? 1 : 0]) : 0;   // moved to one side of the lot, so a drive fits down the other
@@ -81,16 +100,7 @@ export function plotBlock(cx, cz, { addBox, mapB, ramps }) {
     const [mx, , mz] = K.world(off + (H.x0 + H.x1) / 2, 0, (H.z0 + H.z1) / 2); mapB.push([mx, mz, H.z1 - H.z0, H.x1 - H.x0, ROOF[q.k] || hex(pal.roof)]);
     B.spots[f + ',' + (i ? 1 : -1)] = Y.yard(B, H, q); q.x && q.x(B, H); K.end();
   });
-  Y.ramps(B, IN); for (const s of B.solids) addBox(s); homeDrops.push(...B.drops); plots.push(B); groveStats.ms += performance.now() - t0;
-  for (const [p, h, ramp] of B.cuts) if (ramp) { const d = Math.sign(p[0] - cx), c = p[2] - cz; ramps.push({ cx, cz, d, k0: c - h, k1: c + h, z0: p[2] - h + Y.RAMP.flare * .6, z1: p[2] + h - Y.RAMP.flare * .6, x: cx + d * HB }); }
-  // where the city may put its trees and hydrants: one spot a yard; along the kerb, clear of the drives
-  const cutsOn = side => B.cuts.filter(([p]) => side > 1 && Math.sign(p[0] - cx) === (side === 3 ? 1 : -1)).map(([p, w]) => [p[2] - cz, w]);
-  return {
-    yard: (lx, lz) => B.spots[lx + ',' + lz](),
-    kerb(side, u, what) {
-      const cuts = cutsOn(side), need = what === 'tree' ? 1.1 : .55, ok = v => cuts.every(([c, w]) => Math.abs(v - c) > w + need) && B.taken.every(([s, c]) => s !== side || Math.abs(v - c) > 1.6), a = Math.sin(cx + cz * 3 + side) > 0 ? 1 : -1;
-      const list = what === 'tree' && side > 1 ? [11.3 * a, -11.3 * a, 9.8 * a, -9.8 * a, 8.4 * a, -8.4 * a, 4.6 * a, -4.6 * a, 6.6 * a, -6.6 * a, 0] : Array.from({ length: 60 }, (_, k) => u + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4), v = list.find(ok) ?? u; B.taken.push([side, v]);
-      if (what === 'tree') B.M.at0(side < 2 ? cx + v : cx + (side === 3 ? 15.3 : -15.3), side < 2 ? cz + (side ? 15.3 : -15.3) : cz + v, .62, Y.SOIL); return v; } };
+  groveStats.ms += performance.now() - t0; return closePlot(B, { addBox, ramps });
 }
 
 // ---------------------------------------------------------------- the lawn: green where it is watered, straw where it is not, with bare soil, beds and gravel
@@ -115,7 +125,7 @@ float ln(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); r
 }
 // the grass strip along the kerb, broken where a path or a drive crosses it: [x0, x1, z0, z1] from the block's centre
 function strips(B) {
-  const out = []; for (let s = 0; s < 4; s++) { let run = [[-12.4, 12.4]]; if (s > 1) for (const [w, h] of B.cuts) if (Math.sign(w[0] - B.cx) === (s === 3 ? 1 : -1)) { const c = w[2] - B.cz; run = run.flatMap(([a, b]) => c + h <= a || c - h >= b ? [[a, b]] : [[a, c - h], [c + h, b]].filter(([i, j]) => j - i > .25)); }
+  const out = []; for (let s = 0; s < 4; s++) { let run = [[-12.4, 12.4]]; for (const [w, h] of B.cuts) if (edge(B, w) === s) { const c = s > 1 ? w[2] - B.cz : w[0] - B.cx; run = run.flatMap(([a, b]) => c + h <= a || c - h >= b ? [[a, b]] : [[a, c - h], [c + h, b]].filter(([i, j]) => j - i > .25)); }
     const k = s % 2 ? 1 : -1, lo = Math.min(k * STRIP[0], k * STRIP[1]), hi = Math.max(k * STRIP[0], k * STRIP[1]); for (const [a, b] of run) out.push(s < 2 ? [a, b, lo, hi] : [lo, hi, a, b]); } return out;
 }
 const sheet = (cx, cz, y, rects, uv) => { const p = [], u = [], n = [], x = []; for (const [x0, x1, z0, z1] of rects) { const o = p.length / 3; for (const [a, b] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) { p.push(cx + a, y, cz + b); n.push(0, 1, 0); u.push(a / 32 + .5, uv * b / 32 + .5); } x.push(o, o + 1, o + 2, o, o + 2, o + 3); } return { p, u, n, i: x }; };
@@ -130,7 +140,7 @@ function pavement(B) {
 // blades of grass near the camera, wherever the map says there is a lawn and nothing stands on it
 function grassOn(B) {
   const n = 256, used = new Uint8Array(n * n), at = v => Math.max(0, Math.min(n - 1, (v / 32 + .5) * n | 0)), mark = (x0, x1, z0, z1) => { for (let i = at(z0 - B.cz); i <= at(z1 - B.cz); i++) used.fill(1, i * n + at(x0 - B.cx), i * n + at(x1 - B.cx) + 1); };
-  for (const s of B.solids) if (s.x1 - s.x0 > .2 && s.z1 - s.z0 > .2) mark(s.x0, s.x1, s.z0, s.z1); for (const k of B.keep) mark(...k); for (const [w, h] of B.cuts) mark(w[0] - .8, w[0] + .8, w[2] - h, w[2] + h);
+  for (const s of B.solids) if (s.x1 - s.x0 > .2 && s.z1 - s.z0 > .2) mark(s.x0, s.x1, s.z0, s.z1); for (const k of B.keep) mark(...k); for (const [w, h] of B.cuts) edge(B, w) > 1 ? mark(w[0] - .8, w[0] + .8, w[2] - h, w[2] + h) : mark(w[0] - h, w[0] + h, w[2] - .8, w[2] + .8);
   const { geo, mat } = grassTuft(), N = 4200, im = new T.InstancedMesh(geo, mat, N), o = new T.Object3D(), c = new T.Color(); let k = 0;
   for (let i = 0; i < N * 3 && k < N; i++) {
     let x, z; if (fr() < .16) { const a = 12.3 * (fr() * 2 - 1), b = (STRIP[0] + fr() * (STRIP[1] - STRIP[0])) * (fr() < .5 ? -1 : 1); [x, z] = fr() < .5 ? [a, b] : [b, a]; } else { x = (fr() * 2 - 1) * IN; z = (fr() * 2 - 1) * IN; }
@@ -150,7 +160,7 @@ export function finishGrove(scene, renderer, mats) {
   const t0 = performance.now(), list = [], glass = glassMaterial();
   for (const B of plots) {
     const lamps = lampUniform(B.lamps.slice(0, LAMPS)), g = B.K.geometry(), hm = houseMaterial(renderer, lamps), near = still(new T.Mesh(g, hm)), far = still(new T.Mesh(coarse(g, B.K.fi), hm)), panes = still(new T.Mesh(B.G.geometry(), glass)), plants = still(new T.Mesh(B.Q.geometry(), porchLit(floraMaterial(), lamps))), lawn = still(new T.Mesh(lawnGeometry(B), lawnMaterial(B.M.done(), lamps))), grass = grassOn(B);
-    panes.castShadow = lawn.castShadow = false; far.visible = false; scene.add(near, far, panes, plants, lawn, grass); list.push({ x: B.cx, z: B.cz, near, far, panes, plants, grass }); groveStats.blocks++; groveStats.tris += B.K.tris; groveStats.plants += B.Q.tris; groveStats.panes += B.G.count;
+    panes.castShadow = lawn.castShadow = false; far.visible = false; scene.add(near, far, panes, plants, lawn, grass); list.push({ x: B.cx, z: B.cz, near, far, panes, plants, grass }); B.water && B.water.i.length && scene.add(B.water.mesh()); groveStats.blocks++; groveStats.tris += B.K.tris; groveStats.plants += B.Q.tris; groveStats.panes += B.G.count;
   }
   const walk = { p: [], u: [], n: [], i: [] }; for (const B of plots) { const o = pavement(B), k = walk.p.length / 3; walk.p.push(...o.p); walk.u.push(...o.u); walk.n.push(...o.n); for (const i of o.i) walk.i.push(k + i); }
   { const m = still(new T.Mesh(flatGeo(walk, [['normal', walk.n, 3], ['uv', walk.u, 2]]), mats.walk)); m.castShadow = false; scene.add(m); }

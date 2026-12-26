@@ -51,8 +51,8 @@ export function buildPowerLines() {
       const side = fr() < .5 ? 1 : -1, z = b.cz + side * (HB - .5);
       const tops = run(b.cx - HB + 1, z, b.cx + HB - 1, z);
       if (b.kind === 'houses' || b.kind === 'villas') for (const t of tops) if (t && fr() < .6) {
-        // to the weatherhead of the nearest house (js/palmGrove.js), sagging a little; the villas have none, theirs just heads for the roof
-        const u = (fr() - .5) * 6, near = b.kind === 'houses' ? homeDrops.filter(q => Math.abs(q[0] - b.cx) < HB && Math.abs(q[2] - b.cz) < HB).sort((p, q) => Math.hypot(p[0] - t[0], p[2] - t[1]) - Math.hypot(q[0] - t[0], q[2] - t[1]))[0] : null;
+        // to the weatherhead of the nearest house (js/palmGrove.js), or villa (js/villas.js), sagging a little
+        const u = (fr() - .5) * 6, near = homeDrops.filter(q => Math.abs(q[0] - b.cx) < HB && Math.abs(q[2] - b.cz) < HB).sort((p, q) => Math.hypot(p[0] - t[0], p[2] - t[1]) - Math.hypot(q[0] - t[0], q[2] - t[1]))[0];
         if (near) { const at = k => [t[0] + (near[0] - t[0]) * k, H - 1.4 + (near[1] - H + 1.4) * k - 1.4 * k * (1 - k), t[1] + (near[2] - t[1]) * k]; for (let k = 0; k < 8; k++) wire.push(...at(k / 8), ...at((k + 1) / 8)); }
         else wire.push(t[0], H - 1.4, t[1], t[0] + u, 4.6, b.cz + side * (HB - 9));
       }

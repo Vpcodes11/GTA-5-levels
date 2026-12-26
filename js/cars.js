@@ -150,7 +150,7 @@ export function removeCar(c) { scene.remove(c.g); c.model?.dispose(); const i = 
 export function place(c, dt) {
   c.spin += c.v * dt / (c.model ? c.model.radius : .36); c.g.position.set(c.x, slabAt(c.x, c.z) ? .18 : c.z > CITY.z1 ? .02 : 0, c.z); c.g.rotation.y = c.h;
   // on a driveway's ramp the axles stand at different heights
-  let slope = 0; const ramp = c.x < -157 && c.x > -195 && (rampAt(c.x + Math.sin(c.h) * 1.3, c.z + Math.cos(c.h) * 1.3) || rampAt(c.x, c.z) || rampAt(c.x - Math.sin(c.h) * 1.3, c.z - Math.cos(c.h) * 1.3));
+  let slope = 0; const ramp = (c.x < -157 && c.x > -195 || c.z < -160) && (rampAt(c.x + Math.sin(c.h) * 1.3, c.z + Math.cos(c.h) * 1.3) || rampAt(c.x, c.z) || rampAt(c.x - Math.sin(c.h) * 1.3, c.z - Math.cos(c.h) * 1.3));
   if (ramp) { const f = slabY(c.x + Math.sin(c.h) * 1.35, c.z + Math.cos(c.h) * 1.35), b = slabY(c.x - Math.sin(c.h) * 1.35, c.z - Math.cos(c.h) * 1.35); c.g.position.y = (f + b) / 2; slope = Math.atan2(b - f, 2.7); }
   for (const [p, w, f] of c.wheels) { p.rotation.y = f ? c.steer * .5 : 0; w.rotation.x = c.spin; }
   // Body lean: the visual group rolls out of turns and pitches under braking and acceleration on a soft spring.
@@ -515,14 +515,14 @@ export function initCars() {
   makeCar(19.05, 92, Math.PI, 'parked');
   parkAtHome();
 }
-// Palm Grove: a car on some of the driveways (js/palmGrove.js says where), and nobody parked across one
+// Palm Grove and Palmera Heights: a car on some of the driveways (js/palmGrove.js and js/villas.js say where), and nobody parked across one
 function parkAtHome() {
   for (const c of cars.filter(c => c.kind === 'parked')) {
-    const b = ramps.length && Math.abs(Math.abs(c.x + 176) - HB - 1.05) < .1 && blocks.find(b => b.kind === 'houses' && Math.abs(c.z - b.cz) < HB); if (!b) continue;
-    const d = Math.sign(c.x - b.cx), clear = z => ramps.every(r => r.d !== d || z < r.z0 - 2.7 || z > r.z1 + 2.7) && !cars.some(o => o !== c && Math.hypot(o.x - c.x, o.z - z) < 6), at = Array.from({ length: 90 }, (_, k) => c.z + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4).find(z => Math.abs(z - b.cz) < 11 && clear(z));
+    const b = ramps.length && blocks.find(b => (b.kind === 'houses' || b.kind === 'villas') && Math.abs(Math.abs(c.x - b.cx) - HB - 1.05) < .1 && Math.abs(c.z - b.cz) < HB); if (!b) continue;
+    const d = Math.sign(c.x - b.cx), clear = z => ramps.every(r => r.d !== d || r.cx !== b.cx || z < r.z0 - 2.7 || z > r.z1 + 2.7) && !cars.some(o => o !== c && Math.hypot(o.x - c.x, o.z - z) < 6), at = Array.from({ length: 90 }, (_, k) => c.z + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .4).find(z => Math.abs(z - b.cz) < 11 && clear(z));
     if (at === undefined) removeCar(c); else { c.z = at; place(c, 0); }
   }
-  for (const h of homeCars) makeCar(h.x, h.z, h.h, 'parked', h.col, false, h.style).home = true;
+  for (const h of homeCars) makeCar(h.x, h.z, h.h, 'parked', h.col, h.style === 'sport', h.style).home = true;
 }
 // Downtown kerbs: cars parked neatly in the bays between the parking meters, nose to tail in the direction of
 // traffic, close to the kerb. Not in front of bus stops. Own random stream, so the rest of the game is unchanged.

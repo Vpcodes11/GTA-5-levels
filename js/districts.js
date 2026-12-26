@@ -2,10 +2,10 @@
 // the Port Sunreach warehouses, container yards and docks, the two landmarks, and street furniture on every block.
 // Repeated parts are stamped into instanced meshes by world.js, so thousands of props cost a handful of draw calls.
 import { T, R, pick, std, rnd, srgb } from './util.js';
-import { leafy } from './foliage.js';
 import { buildFerris } from './ferris.js';
 import { buildDocks, slabs } from './docks.js';
 import { plotBlock } from './palmGrove.js';
+import { estate } from './villas.js';
 
 const ub = new T.BoxGeometry(1, 1, 1);
 // Bench seats and bus stops, filled in by the street furniture: { kind: 'sit' | 'stop', x, z, f (facing), cx, cz (block) }
@@ -33,9 +33,8 @@ const boxMap = canvasTex(256, 128, (g, w, h) => {
 });
 
 const M_ = {
-  hedge: leafy(std(0x4d6e3e, { roughness: .9 }), 4.2, .45, { contrast: .55, ground: .45 }), white: std(0xf4f1ea, { roughness: .6 }),
-  villa: std(0xd6cdbd, { roughness: .9 }), villaGlass: std(0x1c2c38, { roughness: .08, metalness: .6, envMapIntensity: 1.6 }), pool: std(0x39b4d6, { roughness: .05, metalness: .1, emissive: 0x0d4a5c, emissiveIntensity: .3 }),
-  deck: std(0xd8cfbf, { roughness: .8 }), rib: std(0xffffff, { map: ribMap, roughness: .6, metalness: .35 }), dark: std(0x2a2d33, { roughness: .7 }),
+  white: std(0xf4f1ea, { roughness: .6 }),
+  rib: std(0xffffff, { map: ribMap, roughness: .6, metalness: .35 }), dark: std(0x2a2d33, { roughness: .7 }),
   box: std(0xffffff, { map: boxMap, roughness: .55, metalness: .3 }), brick: std(0x9a4a36, { roughness: .9 }), tank: std(0xdedad2, { roughness: .4, metalness: .5 }),
   concrete: std(0xa9a49b, { roughness: .9 }), yellow: std(0xf2b51c, { roughness: .5, metalness: .3 }), red: std(0xc8312b, { roughness: .6 }),
   pole: std(0x3c3f44, { roughness: .5, metalness: .4 }), wood: std(0x8a6a48, { roughness: .9 }), green: std(0x2e5d3a, { roughness: .6 }),
@@ -46,7 +45,6 @@ const M_ = {
 slabs(M_.concrete);
 // traffic lights swap between these two lit materials, so the whole city changes in step
 export const litA = std(0x220000, { emissive: 0xff2a1a, emissiveIntensity: 1.5 }), litB = std(0x002200, { emissive: 0x2aff5a, emissiveIntensity: 1.5 });
-export const districtMats = { pool: M_.pool };
 const METAL = [0x8fa3b3, 0xb5643e, 0xd9d2c0, 0x5d8a8a, 0x9aa0a6, 0x7a8b6a].map(C), BOXES = [0xc8312b, 0x2f6db3, 0xe07b22, 0x2e7d5b, 0x8a8f96, 0x1d7a8a, 0xb8a032, 0x6e3a8a].map(C);
 const VILLA = [0xece4d4, 0xd9cbb2, 0xc9c2b8, 0xe6d8c8].map(C);
 const GOND = [0xa8322a, 0x2a5c8c, 0xc98a22, 0x2c7464].map(C);   // the Ferris wheel's gondolas
@@ -70,32 +68,11 @@ export function makeDistricts(ctx) {
       if (rnd() < .7) { const plant = rnd() < .5 ? tree : palm, [x, z] = lot.yard(lx, lz); rnd(); rnd(); rnd(); plant(x, z, .18); }
     }
   }
-  // ---------- Palmera Heights: villas with pools ----------
-  function villa(x, z, s) {
-    const g = group(), w = 14 * s, d = 10 * s;
-    const tone = pick(VILLA);
-    put(g, 'vwall', M_.villa, x, .18 + 2.4, z - 2, w, 4.8, d, tone);
-    put(g, 'vwall', M_.villa, x - w * .15, .18 + 4.8 + 2, z - 3, w * .6, 4, d * .7, tone);
-    put(g, 'vcap', M_.dark, x, .18 + 4.8 + .12, z - 2, w + .5, .24, d + .5);
-    put(g, 'vcap', M_.dark, x - w * .15, .18 + 8.8 + .12, z - 3, w * .6 + .5, .24, d * .7 + .5);
-    put(g, 'vglass', M_.villaGlass, x + w / 2 + .05, .18 + 2.4, z - 2, .12, 2.6, d * .6);
-    put(g, 'vglass', M_.villaGlass, x - w / 2 - .05, .18 + 2.4, z - 2, .12, 2.6, d * .6);
-    put(g, 'vglass', M_.villaGlass, x, .18 + 2.2, z - 2 + d / 2 + .05, w * .8, 3, .12);
-    put(g, 'vglass', M_.villaGlass, x - w * .15, .18 + 6.6, z - 3 + d * .35 + .05, w * .5, 2.4, .12);
-    put(g, 'deck', M_.deck, x, .24, z + d / 2 + 2, w * .9, .12, 5);
-    put(g, 'pool', M_.pool, x + w * .12, .31, z + d / 2 + 2, w * .5, .04, 3.2);
-    stamp(g); solidBox(x, z - 2, w, d, .18 + 4.8); solidBox(x - w * .15, z - 3, w * .6, d * .7, .18 + 8.8);
-    mapB.push([x, z - 2, w, d, '#d9d4cc'], [x + w * .12, z + d / 2 + 2, w * .5, 3.2, '#5fc0dc']);
-  }
+  // ---------- Palmera Heights: eight estates, each its own design ----------
+  // They come from js/villas.js, with their own random stream; the numbers drawn here are the ones the first plain villas drew.
   function villas(cx, cz) {
-    if (rnd() < .5) villa(cx, cz, 1.35);
-    else { villa(cx - 7.5, cz, .85); villa(cx + 7.5, cz, .85); }
-    const g = group();
-    for (const s of [-1, 1]) { put(g, 'hedge', M_.hedge, cx + s * 14.4, .95, cz, .8, 1.5, 28); put(g, 'hedge', M_.hedge, cx - 8 * s, .95, cz + 14.4, 11, 1.5, .8); put(g, 'hedge', M_.hedge, cx, .95, cz - 14.4, 28, 1.5, .8); }
-    stamp(g);
-    for (const s of [-1, 1]) { solidBox(cx + s * 14.4, cz, .8, 28, 1.7, false); solidBox(cx - 8 * s, cz + 14.4, 11, .8, 1.7, false); }
-    solidBox(cx, cz - 14.4, 28, .8, 1.7, false);
-    for (let n = 0; n < 3; n++) palm(cx + R(-12, 12), cz + pick([-11, 11]), .18);
+    const lot = estate(cx, cz, { addBox, mapB, ramps: ctx.ramps, pools: ctx.pools }), one = rnd() < .5; kerb = lot.kerb; pick(VILLA); if (!one) pick(VILLA);
+    for (const [x, z] of lot.palms) { R(-12, 12); pick([-11, 11]); palm(x, z, .18); }
   }
   // ---------- Port Sunreach: warehouses and container stacks ----------
   function containers(x, z, rows, cols, rot = 0) {
@@ -193,7 +170,7 @@ export function makeDistricts(ctx) {
     for (let s = 0; s < 4; s++) {
       const items = kind === 'port' || kind === 'works' ? ['hydrant'] : kind === 'houses' || kind === 'villas' ? ['hydrant', 'tree'] : ['bench', 'bin', 'hydrant', rnd() < .25 ? 'bus' : 'bin'];
       items.forEach((it, n) => {
-        let u = -9 + n * 6 + R(-1, 1); if (kind === 'houses') u = kerb(s, u, it);   // clear of the driveways
+        let u = -9 + n * 6 + R(-1, 1); if (kind === 'houses' || kind === 'villas') u = kerb(s, u, it);   // clear of the driveways
         const [x, z, ry] = side(s, u), dx = Math.sin(ry), dz = Math.cos(ry);
         // benches and bus stops are places for pedestrians to sit and wait (people.js); f faces the road
         if (it === 'bench') spots.push({ kind: 'sit', x, z, f: ry + Math.PI, cx, cz, side: s });

@@ -58,14 +58,18 @@ export function addBox(b) {
 }
 export const near = (x, z) => grid.get(Math.floor(x / GS) * 1000 + Math.floor(z / GS)) || EMPTY;
 export const slabAt = (x, z) => { const i = Math.round(x / P), j = Math.round(z / P); return i >= GX0 - 3 && i <= GX1 - 4 && j >= GZ0 - 3 && j <= GZ1 - 4 && Math.abs(x - i * P) < HB && Math.abs(z - j * P) < HB; };
-// driveways cut through the kerb (js/palmGrove.js): { cx, cz (block), d (side: 1 east, -1 west), k0, k1 (along the kerb from the block's centre), z0, z1, x (the road's edge) }
+// driveways cut through the kerb (js/palmGrove.js, js/villas.js): { cx, cz (block), d (side: 1 east, -1 west), k0, k1 (along the kerb from the block's centre), z0, z1, x (the road's edge) }
 export const ramps = [];
-export const rampAt = (x, z) => { if (x < -155) for (const r of ramps) if (z > r.z0 && z < r.z1 && (r.x - x) * r.d >= 0 && (r.x - x) * r.d < 1.3) return r; return null; };
+export const rampAt = (x, z) => { if (x < -155 || z < -160) for (const r of ramps) if (z > r.z0 && z < r.z1 && (r.x - x) * r.d >= 0 && (r.x - x) * r.d < 1.3) return r; return null; };
 // the height of the block's paving: .18, or the slope of a driveway's ramp down to the road
 export const slabY = (x, z) => { if (!slabAt(x, z)) return 0; const r = rampAt(x, z); return r ? .03 + .15 * (r.x - x) * r.d / 1.3 : .18; };
+// swimming pools you can wade into (js/villas.js): { x0, x1, z0, z1, r (true: an ellipse) }. The bed slopes down from the edge
+export const pools = [];
+const poolBed = (x, z) => { for (const q of pools) if (x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1) { const a = (q.x1 - q.x0) / 2, b = (q.z1 - q.z0) / 2, e = q.r ? (1 - Math.hypot((x - q.x0 - a) / a, (z - q.z0 - b) / b)) * Math.min(a, b) : Math.min(x - q.x0, q.x1 - x, z - q.z0, q.z1 - z); if (e > 0) return .2 - Math.min(1, e / 1.1) * 1.05; } return null; };
 // the stretches from u0 to u1 of a block's east or west kerb that no driveway cuts through
 export const kerbRuns = (b, d, u0, u1) => ramps.reduce((runs, r) => r.cx !== b.cx || r.cz !== b.cz || r.d !== d ? runs : runs.flatMap(([p, q]) => r.k1 <= p || r.k0 >= q ? [[p, q]] : [[p, r.k0], [r.k1, q]].filter(([i, j]) => j - i > .05)), [[u0, u1]]);
 export function ground(x, z, y) {
+  if (z < -160 && pools.length) { const q = poolBed(x, z); if (q !== null) return q; }
   let g = slabAt(x, z) ? slabY(x, z) : z > CITY.z1 ? Math.min(0.02, sandY(z) + .04) : 0;   // the beach slopes away at the water's edge
   for (const b of near(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && y >= b.top - 0.35) g = Math.max(g, b.top);
   return g;
@@ -627,7 +631,7 @@ export function buildWorld() {
   const detail = hasProps() ? (kind, x, z, ry) => { const g = new T.Group(); g.position.set(x, 0.18, z); g.rotation.y = ry; part(g, kind); stamp(g); } : null;
   // own random stream for the building detail pass, so the seeded city plan is untouched
   const fr = (seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; })(9071);
-  const D = makeDistricts({ M, stamp, addBox, mapB, ramps, palm, tree, building, scene, lampMat, piers, detail, roadSouth: CITY.z1 });
+  const D = makeDistricts({ M, stamp, addBox, mapB, ramps, pools, palm, tree, building, scene, lampMat, piers, detail, roadSouth: CITY.z1 });
   for (const i of IS) for (const j of JS) {
     const cx = i * P, cz = j * P, d = Math.hypot(i, (j + .5) * 1.1), beach = j === 2;
     if (i === 0 && j === -1) { blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB }); const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI); D.tower(cx, cz); D.furniture(cx, cz, 'core'); continue; }
@@ -656,7 +660,7 @@ export function buildWorld() {
     if (IS.includes(i) && JS.includes(j)) continue;
     const cx = i * P, cz = j * P, kind = kindOf(i, j);
     blocks.push({ cx, cz, x0: cx - HB, x1: cx + HB, z0: cz - HB, z1: cz + HB, kind });
-    if (kind !== 'houses') { const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), kind === 'port' || kind === 'works' ? D.yardMat : walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); }   // Palm Grove lays its own pavement, with driveways through it
+    if (kind !== 'houses' && kind !== 'villas') { const slab = new T.Mesh(new T.BoxGeometry(HB * 2, 0.18, HB * 2), kind === 'port' || kind === 'works' ? D.yardMat : walkMat); slab.position.set(cx, 0.09, cz); slab.receiveShadow = true; scene.add(slab); }   // Palm Grove and Palmera Heights lay their own pavement, with driveways through it
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) lamp(cx + sx * (HB - 0.8), cz + sz * (HB - 0.8), sz > 0 ? 0 : Math.PI);
     D[kind](cx, cz); D.furniture(cx, cz, kind);
   }

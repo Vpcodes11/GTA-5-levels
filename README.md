@@ -76,7 +76,8 @@ quality level, `&hour=21` for night and `&weather=rain` or `&weather=fog`. Nothi
 
 Sunreach Bay is about 600 m across. Downtown sits in the middle under Sunreach Tower. Old Mission and the shops surround it.
 - **Palm Grove** (west): 24 family homes in ten styles, from Craftsman bungalows and Spanish houses to a Victorian and a ranch, with porches, front yards, driveways and cars at home.
-- **Palmera Heights** (the hills to the north): villas with pools.
+- **Palmera Heights** (north): eight estates, each by a different architect: a Spanish casa, a glass pavilion, a Tuscan villa with a tower, stacked modern boxes, a streamlined 1930s house, Officer Hale's bunker, a columned mansion and a compound of timber pavilions. You can walk in through every gate and wade into every pool.
+- **The Sunreach Hills** (beyond the freeway): 220 homes in fifteen styles, no two the same, each fitted to its own piece of slope.
 - **Ironworks** (north-east): factories, smokestacks and tanks.
 - **Port Sunreach** (east): warehouses and container yards.
 - **Sunreach Docks** (south-east): walkable piers, gantry cranes, a moored cargo ship and a lighthouse.
@@ -107,9 +108,12 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `js/curtainWall.js` | The towers' curtain wall, drawn at start-up: floors of glass bays with spandrel panels and aluminium mullions, panes that differ a little in tint, a normal map, and night lights where whole floors of offices come on together |
 | `js/weathering.js` | `weathered()`: weathering for painted facades and the facade kit's plaster (duller paint than the chip, broad sun-fading, rain streaks down from the ledges, dirt at the foot of each wall); `mottled()`: broad lighter and darker patches on big flat ground (beach sand, dry fields, roofs). Both in world space, so no two walls or patches match |
 | `js/foliage.js` | `leafy()`: a world-space leaf pattern for tree crowns, palms and hedges (clumps, dark gaps, sun-bleached tips, a bumpy normal); `lumpyCrown()`: smooth, lumpy tree crowns instead of faceted balls |
-| `js/districts.js` | Outer districts (Palmera Heights, Ironworks, Port Sunreach, the docks; Palm Grove's homes come from `js/palmGrove.js`), Sunreach Tower, the Ferris wheel and street furniture |
+| `js/districts.js` | Outer districts (Ironworks, Port Sunreach, the docks; the homes of Palm Grove and Palmera Heights come from `js/palmGrove.js` and `js/villas.js`), Sunreach Tower, the Ferris wheel and street furniture |
 | `js/palmGrove.js` | Palm Grove: which home stands on each of the 24 lots (style, colours, yard, who is parked there), the pavement with its driveway ramps, the lawns, and the lighter version of each block drawn from a distance |
 | `js/houses.js`, `js/houseParts.js` | The ten home designs (Craftsman, Spanish, Mission, ranch, stucco box, Victorian, foursquare, Monterey, mid-century modern, apartments over a carport) and the parts they share: windows, doors, porches, steps, eaves, chimneys and clay-tile roofs |
+| `js/villas.js`, `js/villaKit.js` | Palmera Heights: the eight estates, one function each, and the parts they share (glass walls, flat roofs, pools, gates, garden furniture) |
+| `js/hillHomes.js` | The homes on the hills: fifteen styles, each home drawn up from its own random numbers and set on stilts or walls to suit the ground |
+| `js/pools.js` | Swimming pools: water you can see the tiles through, with moving light on them by day and lamps at night |
 | `js/houseKit.js`, `js/houseSurfaces.js` | What the homes are made of: the mesh builder, the surfaces (stucco, clapboard, shingle, brick, stone) with fading and chipped paint, and windows with curtains or blinds and rooms behind them, some lit after dark |
 | `js/yards.js`, `js/yardPlants.js` | Front yards: drives, paths, fences, garages, bins, mailboxes and other belongings; hedges, roses, bougainvillea, citrus, cactus and cypress |
 | `js/ferris.js` | The Ferris wheel: steel truss rims, braced A-frames, open gondolas and the night light show |
@@ -165,7 +169,7 @@ Stop a car inside a pink marker (S on the map) to start a street race against th
 | `assets/props/kenney-food/` | Food props on the burger kiosk (Kenney Food Kit, CC0, source in its README) |
 | `assets/animations/` | Shared animations (`idle`, `walk`, `run`, `jump`, `punch`, `fall`) |
 | `tools/` | Asset preparation scripts |
-| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), umbrellas and wet-road traffic (`rain-streets-test.js`), taxi hails (`taxi-hail-test.js`), pigeons (`pigeons-test.js`), deliveries (`deliveries-test.js`), hangouts (`hangouts-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), Mission Cove before and after plus a walk out along the pier (`cove-test.js`), Palm Grove's homes, front doors, driveways and parked cars (`palm-grove-test.js`), the benchmark (`bench-test.js`) |
+| `tests/` | Browser checks in headless Chromium: story playthroughs (Act 2, Act 3), Act 1 and weapons, side activities, cars, driving feel, crashes and kerbs, driver and crowd reactions, the bus, traffic lights, pedestrians, Downtown and Midtown street detail (`homes-test.js`: the estates and the hill homes; `midtown-test.js`: double parking, traffic offences, night shop light), a matched before/after drive for imported art (`downtown-drive.js`, `compare-shots.js`), a city tour, graphics views, characters, weather (`weather-test.js`), umbrellas and wet-road traffic (`rain-streets-test.js`), taxi hails (`taxi-hail-test.js`), pigeons (`pigeons-test.js`), deliveries (`deliveries-test.js`), hangouts (`hangouts-test.js`), walk-in shops and street events (`shops-test.js`), crowd chats and calls (`crowd-life-test.js`), Mission Cove before and after plus a walk out along the pier (`cove-test.js`), Palm Grove's homes, front doors, driveways and parked cars (`palm-grove-test.js`), the benchmark (`bench-test.js`) |
 | `docs/art-brief/` | The brief for the generated textures and images |
 
 Any missing asset falls back to the built-in look, so the game always runs.
